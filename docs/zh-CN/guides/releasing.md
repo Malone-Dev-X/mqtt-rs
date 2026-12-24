@@ -51,7 +51,8 @@ runner 的产物不保证逐字节相同。Rust 工具链由 `rust-toolchain.tom
 与解释器仍按声明的版本范围选择。
 
 每个 CLI target 都须有普通和自由线程两种 ABI wheel，wheel 平台标签须匹配该 target。
-CI 汇总显式要求 Linux x86_64、macOS arm64 与 Windows x86_64 三个目标。
+CI 汇总当前显式要求 Linux x86_64 与 Windows x86_64；因 GitHub 托管 macOS runner
+暂不可用，macOS arm64 暂时排除。
 手动汇总或复核完整发布矩阵时，对 `assemble` 和 `verify` 重复传入 `--expected-target`；
 省略该参数时，只验证目录中已声明的 CLI target，不推断缺少的平台。例如复核 Windows 单平台：
 

@@ -58,8 +58,9 @@ runners are not guaranteed to be byte-identical. `rust-toolchain.toml` pins Rust
 other tools and interpreters are selected within their declared version ranges.
 
 Every CLI target requires ordinary and free-threaded ABI wheels with matching
-platform tags. CI assembly explicitly requires Linux x86_64, macOS arm64, and
-Windows x86_64. Repeat `--expected-target` on `assemble` and `verify` to require
+platform tags. CI assembly currently requires Linux x86_64 and Windows x86_64;
+macOS arm64 is temporarily excluded while GitHub-hosted macOS runners are
+unavailable. Repeat `--expected-target` on `assemble` and `verify` to require
 the complete intended matrix. Without it, validation covers the CLI targets
 already present and cannot infer an omitted platform. For a Windows-only check:
 

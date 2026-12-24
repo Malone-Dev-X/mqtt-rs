@@ -114,8 +114,8 @@ title_en = "Release Preparation"
 title_zh = "发布准备"
 section = "guides"
 group = "operations"
-source_sha256 = "7cd867a20774df247032a2496cabd34e5d42b5cfe6fd7f526c055263aa8534eb"
-translation_sha256 = "2a843b273c737c4ceee9f70a315183e00cfa893c673b3e1713db31d3b36f5e9f"
+source_sha256 = "21fa97037a7b09334d77e0312ea9eac0363a29d674790d083bfb38783884317c"
+translation_sha256 = "1864e3ac7eafd2b5e98a3afb6491eb98568768572245fd502ad4c9478ede22fb"
 
 [[pages]]
 id = "rust-api"
