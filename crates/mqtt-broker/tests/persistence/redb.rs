@@ -10,11 +10,23 @@ impl DatabaseFile {
         )))
     }
     pub(super) fn shared(&self) -> TestResult<Arc<BrokerShared>> {
-        Ok(mqtt_broker::shared_with_backend(BrokerConfig {
-            store_backend: mqtt_broker::StoreBackend::Redb(self.0.clone()),
-            outbound_queue: 1,
-            ..BrokerConfig::default()
-        })?)
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            let result = mqtt_broker::shared_with_backend(BrokerConfig {
+                store_backend: mqtt_broker::StoreBackend::Redb(self.0.clone()),
+                outbound_queue: 1,
+                ..BrokerConfig::default()
+            });
+            match result {
+                Ok(shared) => return Ok(shared),
+                // An aborted connection task can leave a blocking store closure
+                // still dropping its redb handle; retry until that release lands.
+                Err(_) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
     }
 }
 impl Drop for DatabaseFile {
