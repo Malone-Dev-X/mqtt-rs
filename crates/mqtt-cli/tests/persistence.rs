@@ -79,19 +79,31 @@ fn start_ready(config: &std::path::Path) -> (Broker, String) {
     let _guard = START_LOCK
         .lock()
         .unwrap_or_else(|poison| poison.into_inner());
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let socket = listener.local_addr().unwrap().to_string();
-    drop(listener);
-    let broker = Broker::start(config, &format!("mqtt://{socket}"));
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        if let Ok(stream) = TcpStream::connect(&socket) {
-            drop(stream);
-            return (broker, socket);
+    // Outbound test connections can briefly claim the probed local port before the
+    // child binds it; retry with a fresh port when the child exits early.
+    for _ in 0..5 {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let socket = listener.local_addr().unwrap().to_string();
+        drop(listener);
+        let mut broker = Broker::start(config, &format!("mqtt://{socket}"));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if broker.0.try_wait().unwrap().is_some() {
+                break;
+            }
+            if TcpStream::connect(&socket).is_ok() {
+                if broker.0.try_wait().unwrap().is_none() {
+                    return (broker, socket);
+                }
+                break;
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
         }
-        assert!(Instant::now() < deadline, "CLI broker did not start");
-        std::thread::sleep(Duration::from_millis(10));
     }
+    panic!("CLI broker did not start after retrying port allocation");
 }
 
 fn peer(address: &str, clean: bool, resumed: bool) -> TcpStream {
