@@ -67,6 +67,7 @@ impl Database {
         drop(peer);
         task.await.unwrap();
         assert_eq!(shared.sessions.list_wills().unwrap().len(), 1);
+        quiesce(&shared).await;
     }
 }
 
@@ -127,6 +128,7 @@ async fn restart_resume_cancels_and_clean_start_publishes_durably() {
         assert_eq!(retained(&shared).is_some(), clean);
         drop(peer);
         task.await.unwrap();
+        quiesce(&shared).await;
         drop(shared);
         let shared = db.broker();
         assert!(shared.sessions.list_wills().unwrap().is_empty());
@@ -134,6 +136,7 @@ async fn restart_resume_cancels_and_clean_start_publishes_durably() {
         advance(31).await;
         assert_eq!(retained(&shared).is_some(), clean);
         assert_eq!(shared.sys_messages_recv.load(Ordering::Relaxed), 0);
+        quiesce(&shared).await;
     }
 }
 

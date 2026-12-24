@@ -77,6 +77,7 @@ async fn failed_recipient_lookup_leaves_all_queues_empty_for_restart() {
     Arc::get_mut(&mut shared).unwrap().sessions =
         Arc::new(FailSecondRead(sessions, AtomicUsize::new(0)));
     assert!(recover(&shared).await.is_err());
+    super::super::quiesce(&shared).await;
     drop(shared);
     let mut shared = db.broker();
     assert!(retained(&shared).is_none());
@@ -92,6 +93,7 @@ async fn failed_recipient_lookup_leaves_all_queues_empty_for_restart() {
     assert_eq!(original.list_wills().unwrap().len(), 1);
     Arc::get_mut(&mut shared).unwrap().sessions = original;
     recover(&shared).await.unwrap();
+    super::super::quiesce(&shared).await;
     drop(shared);
     let shared = db.broker();
     assert!(retained(&shared).is_some());

@@ -11,14 +11,30 @@ pub(super) async fn start(shared: &Arc<BrokerShared>) -> StoreResult<()> {
     if shared.pending_wills.dispatcher.set(()).is_err() {
         return Ok(());
     }
+    // Complete the first notification scan before returning; the spawned loop then
+    // stays Weak-only while idle, so dropping the last broker handle releases its
+    // redb file without racing an in-progress startup scan.
+    let mut cursor = None;
+    if let Err(error) = dispatch_once(shared, &mut cursor).await {
+        tracing::error!(%error, "Will notification dispatch failed");
+    }
     let weak = Arc::downgrade(shared);
     let wake = shared.pending_wills.wake.clone();
     let mut shutdown = shared.shutdown.subscribe();
     tokio::spawn(async move {
-        let mut cursor = None;
         loop {
             if *shutdown.borrow_and_update() {
                 return;
+            }
+            if cursor.is_none() {
+                tokio::select! {
+                    _ = shutdown.changed() => return,
+                    _ = wake.notified() => {}
+                    _ = tokio::time::sleep(Duration::from_secs(1)) => {}
+                }
+                if *shutdown.borrow_and_update() {
+                    return;
+                }
             }
             let Some(shared) = weak.upgrade() else {
                 return;
@@ -27,11 +43,6 @@ pub(super) async fn start(shared: &Arc<BrokerShared>) -> StoreResult<()> {
                 tracing::error!(%error, "Will notification dispatch failed");
             }
             drop(shared);
-            tokio::select! {
-                _ = shutdown.changed() => {},
-                _ = wake.notified() => {},
-                _ = tokio::time::sleep(Duration::from_secs(1)) => {},
-            }
         }
     });
     Ok(())

@@ -67,7 +67,7 @@ async fn unsubscribe_ack_survives_crash_without_disconnect_snapshot() -> TestRes
     let file = super::redb::DatabaseFile::new();
     {
         let shared = file.shared()?;
-        let mut peer = Peer::connect(shared, true, false).await?;
+        let mut peer = Peer::connect(shared.clone(), true, false).await?;
         peer.io
             .send(Packet::Subscribe(Subscribe {
                 packet_id: PacketId(1),
@@ -80,11 +80,12 @@ async fn unsubscribe_ack_survives_crash_without_disconnect_snapshot() -> TestRes
             .await?;
         assert!(matches!(peer.next().await?, Packet::Suback(_)));
         peer.crash().await?;
+        release_broker(shared).await;
     }
     {
         let shared = file.shared()?;
         assert_eq!(shared.router.client_filters("saved"), ["/saved/+"]);
-        let mut peer = Peer::connect(shared, false, true).await?;
+        let mut peer = Peer::connect(shared.clone(), false, true).await?;
         peer.io
             .send(Packet::Unsubscribe(Unsubscribe {
                 packet_id: PacketId(2),
@@ -94,6 +95,7 @@ async fn unsubscribe_ack_survives_crash_without_disconnect_snapshot() -> TestRes
             .await?;
         assert!(matches!(peer.next().await?, Packet::Unsuback(_)));
         peer.crash().await?;
+        release_broker(shared).await;
     }
     let shared = file.shared()?;
     assert!(shared.router.client_filters("saved").is_empty());
