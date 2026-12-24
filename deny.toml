@@ -1,0 +1,38 @@
+# cargo-deny 配置（许可证、漏洞与来源）。
+# 用法：cargo deny --locked check licenses advisories sources
+# 适配 cargo-deny 0.22.x schema（unexpected-keys 已按 0.22.0 校准）。
+
+[graph]
+# 全 feature 检查依赖图。
+all-features = true
+
+[bans]
+# 同 crate 多版本共存告警（旧版键 duplicate/skip-duplicates 在 0.22 已移除）。
+multiple-versions = "warn"
+# 通配符版本范围告警。
+wildcards = "warn"
+
+[licenses]
+# 允许许可白名单；其余须人工评审。
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    # Unicode 数据文件许可（idna/icu 经 url 传递），permissive。
+    "Unicode-3.0",
+    # 数据 crate 用的 CDLA 许可，permissive。
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+
+[advisories]
+# 记录但不阻断的低严重度 yanked（默认 advisory 数据库自动使用，无需 db-include-default）。
+yanked = "warn"
+
+[sources]
+# 仅允许 crates.io 注册表；未知注册表拒绝。
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://index.crates.io/"]

@@ -1,0 +1,28 @@
+/target
+.zvec-grep/
+.codegraph/
+.jj/
+.openchamber/
+.opencode/
+
+# Python (uv / maturin wheels)
+.venv*/
+.venv-uv
+__pycache__/
+*.pyc
+*.pyo
+site/
+/scripts/docs/.baseline/
+
+# Out-of-band release signing keys (never commit a private key)
+release-signing*.key
+*.epoch.key
+
+# zensical / tool output
+.cache/
+*.log
+err*.txt
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,130 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+use super::*;
+
+#[test]
+fn default_config_is_not_production_safe() {
+    // Default require_auth=false (allow-all) is unsafe for production (ADR-0015 operations guard).
+    assert!(!BrokerConfig::default().is_production_safe());
+}
+
+#[test]
+fn default_listener_is_loopback() {
+    // The library default is loopback; no public plaintext listener is exposed.
+    let c = BrokerConfig::default();
+    assert_eq!(c.listeners, vec!["mqtt://127.0.0.1:1883".to_string()]);
+    assert!(!c.has_external_plaintext_listener());
+}
+
+#[test]
+fn has_external_plaintext_listener_tiers_warning() {
+    // CLI severity: public plaintext listeners warrant warnings; loopback/TLS do not.
+    let c = BrokerConfig::default();
+    // Default listener (127.0.0.1, no TLS) → loopback → no public exposure → note.
+    assert!(!c.has_external_plaintext_listener());
+
+    let mut c = c.clone();
+    c.listeners = vec!["mqtt://0.0.0.0:1883".into()];
+    // Public plaintext → warning.
+    assert!(c.has_external_plaintext_listener());
+    // TLS material does not make a separate public plaintext listener safe.
+    c.tls_cert = Some("cert".into());
+    c.tls_key = Some("key".into());
+    assert!(c.has_external_plaintext_listener());
+
+    c.listeners = vec!["mqtts://0.0.0.0:8883".into()];
+    assert!(!c.has_external_plaintext_listener());
+}
+
+#[test]
+fn production_guard_requires_auth_and_acl_sources() {
+    let mut c = loopback_config();
+    assert!(c.is_production_safe());
+
+    c.auth_file = None;
+    assert!(!c.is_production_safe());
+    c.auth_file = Some("users.json".into());
+    c.acl_file = None;
+    assert!(!c.is_production_safe());
+}
+
+#[test]
+fn production_guard_rejects_empty_listener_set() {
+    let mut c = loopback_config();
+    c.listeners.clear();
+
+    assert!(!c.is_production_safe());
+}
+
+#[test]
+fn production_guard_allows_loopback_plaintext_with_auth_and_acl() {
+    let c = loopback_config();
+
+    assert!(c.is_production_safe());
+}
+
+#[test]
+fn production_guard_rejects_external_plaintext() {
+    let mut c = loopback_config();
+    c.listeners = vec!["mqtt://0.0.0.0:1883".into()];
+    assert!(!c.is_production_safe());
+}
+
+#[test]
+fn production_guard_allows_external_tls_with_auth_and_acl() {
+    let mut c = loopback_config();
+    c.listeners = vec!["mqtts://0.0.0.0:8883".into()];
+    c.tls_cert = Some("/path/cert".into());
+    c.tls_key = Some("/path/key".into());
+
+    assert!(c.is_production_safe());
+}
+
+#[test]
+fn production_guard_rejects_mixed_external_plaintext_and_tls() {
+    let mut c = loopback_config();
+    c.listeners = vec!["mqtt://0.0.0.0:1883".into(), "mqtts://0.0.0.0:8883".into()];
+    c.tls_cert = Some("/path/cert".into());
+    c.tls_key = Some("/path/key".into());
+
+    assert!(c.has_external_plaintext_listener());
+    assert!(!c.is_production_safe());
+}
+
+#[test]
+fn default_config_validates() {
+    assert!(BrokerConfig::default().validate().is_ok());
+}
+
+#[test]
+fn validate_reports_the_invalid_field() {
+    let c = BrokerConfig {
+        outbound_queue: 0,
+        ..BrokerConfig::default()
+    };
+
+    let error = c.validate().unwrap_err();
+
+    assert_eq!(error.field(), "outbound_queue");
+    assert!(error.to_string().contains("outbound_queue"));
+}
+
+#[test]
+fn zero_expiry_sweep_interval_is_rejected() {
+    // A zero interval panics inside tokio::time::interval, so it must fail here.
+    let c = BrokerConfig {
+        expiry_sweep_interval: std::time::Duration::ZERO,
+        ..BrokerConfig::default()
+    };
+
+    assert_eq!(c.validate(), Err(BrokerConfigError::ExpirySweepInterval));
+}
+
+fn loopback_config() -> BrokerConfig {
+    BrokerConfig {
+        listeners: vec!["mqtt://127.0.0.1:1883".into()],
+        require_auth: true,
+        auth_file: Some("users.json".into()),
+        acl_file: Some("acl.json".into()),
+        ..BrokerConfig::default()
+    }
+}

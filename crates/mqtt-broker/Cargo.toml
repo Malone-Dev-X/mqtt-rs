@@ -1,0 +1,60 @@
+[package]
+name = "rs-mqtt-broker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation.workspace = true
+readme.workspace = true
+authors.workspace = true
+description = "MQTT broker: connection actor, session registry, storage, auth/ACL"
+
+[lib]
+name = "mqtt_broker"
+
+[features]
+default = []
+# redb-store：跨崩溃持久化后端（入站/出站/保留/会话写盘，ADR-0012）。
+# shared_with_backend 按 BrokerConfig.store_backend 选择；未启用时拒绝 redb 配置。
+redb-store = ["dep:redb"]
+
+[dependencies]
+mqtt-proto = { workspace = true, features = ["std"] }
+mqtt-codec = { workspace = true }
+mqtt-session = { workspace = true }
+mqtt-router = { workspace = true }
+mqtt-transport = { workspace = true }
+bytes = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+dashmap = { workspace = true }
+parking_lot = { workspace = true }
+tracing = { workspace = true }
+metrics = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+futures = { workspace = true }
+# auth 文件加盐迭代 SHA-256 凭据哈希（v010 P0-4）
+sha2 = { workspace = true }
+rand = { workspace = true }
+# 可选持久化后端（feature `redb-store`；默认内存 store，ADR-0012）。
+redb = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+futures = { workspace = true }
+tokio-util = { workspace = true }
+mqtt-codec = { workspace = true }
+mqtt-proto = { workspace = true, features = ["std"] }
+mqtt-client = { workspace = true }
+tracing-subscriber = { workspace = true }
+divan = { workspace = true }
+
+[[bench]]
+name = "retained"
+harness = false
+
+[lints]
+workspace = true

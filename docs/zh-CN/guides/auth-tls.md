@@ -1,0 +1,218 @@
+# 认证与 TLS / mTLS（How-To）
+
+目标：让 broker 拒绝匿名客户端，并在生产用 TLS（含 mTLS）加密与验证对端。
+前置：本仓已构建 `mqtt`，证书夹具见 `crates/mqtt-py/tests/certs/`（CA + server + client，测试专用）。
+
+## 1. 用户名/密码认证档案（`--auth-file`）
+
+认证档案按用户匹配**加盐迭代 SHA-256 哈希**（不落明文口令）。每个条目含
+`salt`、`iterations`、`hash`（十六进制）。用 `mqtt auth-hash` 生成条目：
+
+```bash
+# 生成一个哈希条目并包入认证档案的 "users" 数组：
+entry="$(./target/debug/mqtt auth-hash alice 'secret1')"
+printf '{"users": [%s]}\n' "$entry" > users.json
+# users.json 不含明文口令 → chmod 600，勿入仓库/日志
+chmod 600 users.json
+
+./target/debug/mqtt broker --listen mqtt://127.0.0.1:1883 --auth-file ./users.json
+```
+
+加载时含明文 `password` 字段的旧条目会被拒绝（`AuthFileLegacyPlaintext`），
+需改用 `auth-hash` 重新生成。
+
+**拒绝行为**（fail-secure）：
+
+- 无凭据 / 错凭据 → v5 CONNACK `NotAuthorized`(0x87)、v3 `BadUserNamePassword`(0x04)。
+- 客户端侧：`mqtt pub -u mqtt://user:pass@127.0.0.1:1883 ...`（URI 内嵌凭据），
+  或 Python `pyrs_mqtt.Client(uri, username="alice", password="secret1")`。
+
+> [!NOTE]
+> 认证器为可插拔 `Authenticator` trait（默认 `AllowAllAuth` 仅 dev）。v5 增强认证
+> （AUTH 挑战/应答）的 `auth_challenge` 未实现 → 默认 `Reject`（fail-secure）。
+> 认证只验证凭据，不授予主题访问权限。CLI 使用 `--acl-file` 加载主题授权；自定义
+> Rust broker 可使用 `DenyAllAcl` 或实现自己的 ACL。
+
+### MQTT 5 首次增强认证（Rust）
+
+实现 `Authenticator::begin_enhanced_auth(&Connect)`，为支持的 Authentication Method
+返回新的 `Box<dyn EnhancedAuthSession>`。其 `step(&[u8]) -> AuthReply` 首先接收 CONNECT
+的 Authentication Data，随后接收每轮已通过协议校验的客户端回复。
+`AuthReply` 复用原有 `AuthResult` 并附带 `Bytes`：
+
+- `Continue` 发送 AUTH `ContinueAuthentication`（0x18）、原认证方法和挑战数据。
+- `Allow` 以 CONNACK `Success`、原认证方法及可选最终服务端数据完成认证；允许零轮 AUTH。
+- `Reject` 发送 CONNACK `NotAuthorized`（0x87），丢弃其附带数据。
+
+仅 MQTT 5 CONNECT 携带认证方法时才调用工厂。返回 `None` 则使用旧 `authenticate` 回调，
+其中只有 `Allow` 成功；已有实现无需添加新方法。工厂和 `step` 不负责网络 I/O 或可靠投递
+Session 的恢复。
+
+Rust 客户端以 `ProtocolVersion::V5` 配置
+`ClientConfig::enhanced_auth(EnhancedAuth::new(method, factory))`。每次连接尝试创建新的
+`AuthSession`，三个回调均须实现：`initial_data` 生成 CONNECT 数据，`respond` 回答每轮
+合法挑战，`finish` 校验最终 CONNACK 数据；缺失数据作为空切片传入。应用必须显式实现
+最终校验，只有成功后才发出 `Connected`、恢复 Session 和重放排队发布。
+`Client::connect` 在握手完成前返回句柄，网络／认证失败由后台驱动按配置退避重试。
+
+初始交换每轮 AUTH 必须使用原方法和 `ContinueAuthentication`，双方均在算法回调前校验。
+方法、原因码或业务报文非法即终止交换；broker 的协议拒绝使用 CONNACK
+`ProtocolError`（0x82）。客户端保留失败 CONNACK 的原始原因码，不要求其回显方法。
+broker 的认证／admission 共用一次 `connect_timeout`；客户端在传输建立后，为 CONNECT
+及全部 AUTH／CONNACK 工作共用一次 10 秒期限。挑战不会刷新期限。回调为同步调用，
+必须快速返回且不能阻塞 I/O；超时无法抢占阻塞中的回调。
+
+每个认证数据值最多 65535 字节。broker 算法回复超限时以 CONNACK
+`ImplementationSpecificError` 拒绝；客户端回调错误和数据超限均返回通用认证失败。
+broker 还按 CONNECT Maximum Packet Size 检查完整编码后的 AUTH 和成功 CONNACK，
+包括认证方法、最终数据及分配的 client ID；最终报文在接管或恢复 Session 前检查。
+报文超限时，仅在最小拒绝响应可容纳的情况下发送 CONNACK `PacketTooLarge`（0x95），
+否则直接关闭连接，不发送报文。
+新增认证包装类型的 Debug 隐去数据，握手错误、日志和客户端事件不包含认证字节。
+
+CONNACK 前尚未知服务端接收上限，客户端 CONNECT 和 AUTH 使用协议发送上限。
+CONNACK 后独立协商的对端上限约束全部发送，包含重认证。可选诊断属性可按需删除，
+认证方法与数据保持完整；详见[报文长度上限](../explanation/architecture.md#_5)。
+
+EOF、DISCONNECT、超时或停机均释放交换状态。broker 认证失败不会接管旧连接、恢复／删除
+其 Session 或激活新 CONNECT 的 Will；客户端失败保留原有投递 Session，下次尝试重新创建
+算法状态。ACL 身份仍使用 CONNECT 用户名（或 `anonymous`）与最终 client ID，算法不提供
+独立主体映射。
+
+运行自包含的 broker／client 示例：
+
+```bash
+cargo run -p rs-mqtt-broker --example enhanced_auth --locked
+```
+
+`crates/mqtt-broker/examples/enhanced_auth.rs` 演示两轮挑战、最终证明校验和 QoS 1 消息投递。
+固定字节仅说明 API 用法，不是生产凭据算法；当前不内置认证算法，不提供 Python／CLI
+回调桥接。[Mosquitto 互操作检查](../explanation/interop.md)用 `interop_auth` 验证外部 broker 的首次增强认证。
+
+### 已建立连接上的重认证
+
+接受携带认证方法的 MQTT 5 CONNECT 后，成功 CONNACK 回显原认证方法，对端可用 AUTH
+`Reauthenticate`（0x19）发起重认证，再用 `ContinueAuthentication`（0x18）继续，
+每轮均携带原认证方法。broker 先校验方法和顺序，再调用 `auth_challenge`：`Allow`
+完成认证，`Continue` 请求下一轮，`Reject` 发送 DISCONNECT `NotAuthorized`（0x87）。
+方法、方向或顺序错误发送 `ProtocolError`（0x82）并关闭连接。交换期间普通消息与
+保活继续工作。该旧钩子签名保持不变，仍不返回服务端挑战数据。首次交换对象在进入正常
+连接处理前释放，不在重认证中复用；Rust 客户端暂无主动发起重认证的命令。
+
+### 对外生产监听：认证 + ACL + TLS
+
+对外监听时应同时启用这三层保护。ACL principal 与认证用户名精确匹配；发布规则使用
+MQTT 主题过滤器，订阅规则必须与请求的过滤器完全一致。
+
+遗嘱主题在 CONNECT 时检查发布权限，实际发布前再次检查，retained 写入也受同一授权约束。
+ACL 身份使用最终的 client ID，包括服务器分配的 ID。活跃会话和持久会话均绑定认证主体；
+其他主体不能接管、恢复，也不能通过 Clean Start 删除它。重连会按当前 ACL 重新检查已有
+订阅，并等待旧连接结束后再恢复状态。旧版本中未保存主体的记录会被拒绝；应改用新的
+client ID，或停机后显式清理旧会话。开发模式下未提供用户名的连接共用 `anonymous` 主体。
+
+```bash
+# 两个文件包含安全配置；限制读写权限并勿提交到 Git。
+entry="$(./target/debug/mqtt auth-hash alice 'replace-with-a-secret')"
+printf '{"users": [%s]}\n' "$entry" > users.json
+cat > acl.json << 'EOF'
+{"principals": [{"principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"]}]}
+EOF
+chmod 600 users.json acl.json
+
+./target/debug/mqtt broker --listen mqtts://0.0.0.0:8883 \
+  --tls-cert ./certs/server.crt --tls-key ./certs/server.key \
+  --auth-file ./users.json --acl-file ./acl.json --production
+```
+
+客户端应使用与服务端证书匹配的主机名、`alice` 凭据，以及上面 ACL 授予的主题操作。
+`--production` 会拒绝缺少认证/ACL 来源、监听器为空、存在外网明文监听，或 TLS 监听器
+未配置证书/私钥路径的配置。
+
+## 2. TLS 单向（`mqtts://`）
+
+服务端配置证书/私钥（rustls）；客户端按方案校验：
+
+```bash
+# 服务端
+./target/debug/mqtt broker --listen mqtts://127.0.0.1:8883 \
+  --tls-cert ./certs/server.crt --tls-key ./certs/server.key
+
+# 客户端（CLI）：mqtts:// 启用证书验证，不假定私有 CA 已受信任
+./target/debug/mqtt sub -u mqtts://127.0.0.1:8883 'sensors/#' --count 1
+```
+
+> **CLI 客户端不暴露 TLS 材料参数**（`--tls-cert/--tls-key/--tls-client-ca` 仅 `broker` 子命令）；
+> 客户端侧证书/私钥/CA 经 `ClientConfig.transport_config`（Rust）或 Python `tls_set(...)`。
+> 不要假定 CLI 已信任私有／自签 CA；应使用显式配置 `ca_pem` 的 Python／Rust 客户端。
+
+Python 客户端显式 CA（防中间人；自签/私有 CA 必须）：
+
+```python
+c = pyrs_mqtt.Client("mqtts://127.0.0.1:8883", client_id="tls-1")
+c.tls_set(ca_pem=open("certs/ca.crt", "rb").read())
+c.connect()
+```
+
+!!! note "信任策略须显式配置（生产安全）"
+
+    未配置 CA 时客户端信任随二进制内置的 Mozilla 公共根证书；显式配置的 CA 会整体替换该信任库。
+    任何情况下 TLS 握手都会校验证书。`ca_pem` 非空但 0 张可解析证书 → fail-secure 报错（不静默降级）。
+
+## 3. mTLS（双向认证）
+
+服务端**要求**客户端出示由该 CA 签发且校验通过的证书（`WebPkiClientVerifier`，默认拒绝匿名）：
+
+```bash
+# 服务端：追加 --tls-client-ca（CA 文件）
+./target/debug/mqtt broker --listen mqtts://127.0.0.1:8883 \
+  --tls-cert ./certs/server.crt --tls-key ./certs/server.key \
+  --tls-client-ca ./certs/ca.crt
+```
+
+客户端证书/私钥经 Python（`tls_set`）或 Rust（`TransportConfig`，见后）：
+
+=== "Python"
+
+    ```python
+    c = pyrs_mqtt.Client("mqtts://127.0.0.1:8883", client_id="mtls-1")
+    c.tls_set(
+        ca_pem=open("certs/ca.crt", "rb").read(),
+        cert_pem=open("certs/client.crt", "rb").read(),
+        key_pem=open("certs/client.key", "rb").read(),
+    )
+    c.connect()
+    ```
+
+=== "Rust"
+
+    ```rust
+    use mqtt_client::ClientConfig;
+    use mqtt_transport::TransportConfig;
+
+    let config = ClientConfig {
+        uri: "mqtts://127.0.0.1:8883".into(),
+        client_id: "mtls-1".into(),
+        transport_config: TransportConfig {
+            ca_pem: Some(std::fs::read("certs/ca.crt")?),
+            client_cert_pem: Some(std::fs::read("certs/client.crt")?),
+            client_key_pem: Some(std::fs::read("certs/client.key")?),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    ```
+
+**行为**：无/错 client 证书在 TLS 握手阶段被拒（零投递）；有证书往返投递正常。
+证据：`crates/mqtt-py/tests/test_tls.py`（4 用例：单向往返 + 无 CA 零投递 + mTLS 往返 + 无证书零投递）。
+
+## 4. 生产收紧清单
+
+`--production` 会要求 `require_auth`、认证与 ACL 文件路径、至少一个监听器，并且每个监听器
+必须为回环明文或已配置证书/私钥路径的 TLS。即使另有 TLS 监听器，外网明文监听也会被拒绝。
+未启用 `--production` 时，开发启动仍可使用，并保留安全提示。此配置检查不会验证自定义
+Rust `Authenticator`/`Acl` 实现；文件权限和自定义策略仍须单独审查。
+
+## 相关
+
+- [安全态势（Explanation）](../explanation/security-posture.md)：同类产品已知 issue 对照与「已核验免疫」证据。
+- [协议合规（Explanation）](../explanation/conformance.md)：TLS／mTLS 握手、CA 材料校验与连接参数测试。

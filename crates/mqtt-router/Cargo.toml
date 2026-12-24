@@ -1,0 +1,30 @@
+[package]
+name = "rs-mqtt-router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation.workspace = true
+readme.workspace = true
+authors.workspace = true
+description = "MQTT subscription trie and shared-subscription selection (pure matching)"
+
+[lib]
+name = "mqtt_router"
+
+[dependencies]
+mqtt-proto = { workspace = true, features = ["std"] }
+bytes = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }
+parking_lot = { workspace = true }
+
+[dev-dependencies]
+divan = { workspace = true }
+
+[[bench]]
+name = "router"
+harness = false
+
+[lints]
+workspace = true

@@ -1,0 +1,33 @@
+[package]
+name = "rs-mqtt-session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation.workspace = true
+readme.workspace = true
+authors.workspace = true
+description = "MQTT single-connection protocol state machine (pure, injected time)"
+
+[lib]
+name = "mqtt_session"
+
+[features]
+default = ["std"]
+std = ["mqtt-proto/std", "thiserror/std", "bytes/std"]
+
+[dependencies]
+mqtt-proto = { workspace = true, default-features = false }
+bytes = { workspace = true, default-features = false }
+thiserror = { workspace = true, default-features = false }
+
+[dev-dependencies]
+divan = { workspace = true }
+
+[[bench]]
+name = "session"
+harness = false
+
+[lints]
+workspace = true

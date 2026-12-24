@@ -1,0 +1,412 @@
+{
+  "": {
+    "route": "",
+    "anchors": {
+      "__skip": "__skip",
+      "explanation": "_2",
+      "how-to-guides": "_1",
+      "mqtt-rust": "mqtt-rs",
+      "reference": "_3",
+      "tutorial": "tutorial"
+    }
+  },
+  "tutorial/getting-started": {
+    "route": "tutorial/getting-started/",
+    "anchors": {
+      "0": "0",
+      "1-broker": "1-broker",
+      "2-cli": "2-cli",
+      "3-retained": "3-retained",
+      "4-shared-subscriptions": "4-shared-subscriptions",
+      "5-python-pyrs_mqtt": "5-python-pyrs_mqtt",
+      "6": "6",
+      "__skip": "__skip",
+      "getting-started": "getting-started"
+    }
+  },
+  "guides/auth-tls": {
+    "route": "guides/auth-tls/",
+    "anchors": {
+      "1-auth-file": "1-auth-file",
+      "2-tls-mqtts": "2-tls-mqtts",
+      "3-mtls": "3-mtls",
+      "4": "4",
+      "_1": "_1",
+      "__skip": "__skip",
+      "__tabbed_1_1": "__tabbed_1_1",
+      "__tabbed_1_2": "__tabbed_1_2",
+      "tls-mtlshow-to": "tls-mtlshow-to"
+    }
+  },
+  "guides/bench": {
+    "route": "guides/bench/",
+    "anchors": {
+      "1-bench": "1-bench",
+      "23-content-tabs": "23-content-tabs",
+      "4-ci-perf_gate": "4-codspeed-codspeed",
+      "5-slo": "5-slo",
+      "_1": "_1",
+      "__skip": "__skip",
+      "__tabbed_1_1": "__tabbed_1_1",
+      "__tabbed_1_2": "__tabbed_1_2",
+      "how-to": "how-to"
+    }
+  },
+  "guides/persistence": {
+    "route": "guides/persistence/",
+    "anchors": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
+      "_1": "_1",
+      "__skip": "__skip",
+      "redb-how-to": "redb-how-to"
+    }
+  },
+  "guides/releasing": {
+    "route": "guides/releasing/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "__skip": "__skip",
+      "python-wheel-sdist": "python-wheel-sdist",
+      "rust-cli": "rust-cli"
+    }
+  },
+  "guides/shared-subs": {
+    "route": "guides/shared-subs/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "__skip": "__skip",
+      "cli": "cli",
+      "how-to": "how-to"
+    }
+  },
+  "guides/sys-topic": {
+    "route": "guides/sys-topic/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "__skip": "__skip",
+      "sys-how-to": "sys-how-to"
+    }
+  },
+  "explanation/architecture": {
+    "route": "explanation/architecture/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "_5": "_5",
+      "_6": "_6",
+      "__skip": "__skip",
+      "actor": "actor",
+      "lucide-sitemap": "lucide-sitemap",
+      "trait": "trait"
+    }
+  },
+  "explanation/bench-report": {
+    "route": "explanation/bench-report/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "__skip": "__skip",
+      "bench-slo": "bench-slo",
+      "debug2026-11-22": "debug2026-11-22",
+      "release": "release",
+      "slo": "slo"
+    }
+  },
+  "explanation/conformance": {
+    "route": "explanation/conformance/",
+    "anchors": {
+      "_1": "_1",
+      "_10": "_10",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "_5": "_5",
+      "_6": "_6",
+      "_7": "_7",
+      "_8": "_8",
+      "_9": "_9",
+      "__skip": "__skip",
+      "cli": "cli",
+      "mqtt-50": "mqtt-50",
+      "python-broker": "python-broker",
+      "qos": "qos"
+    }
+  },
+  "explanation/hci": {
+    "route": "explanation/hci/",
+    "anchors": {
+      "1-command-ergonomics": "1-command-ergonomics",
+      "2-error-messages": "2-error-messages",
+      "3-01234": "3-01234",
+      "4-stdout": "4-stdout",
+      "5-ssh-configtoml": "5-ssh-configtoml",
+      "6-python-api-paho": "6-python-api-paho",
+      "7": "7",
+      "7b": "7b",
+      "8": "8",
+      "__skip": "__skip",
+      "hci-cli-python": "hci-cli-python"
+    }
+  },
+  "explanation/implementation-comparison": {
+    "route": "explanation/implementation-comparison/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "__skip": "__skip",
+      "cli": "cli",
+      "mqtt": "mqtt",
+      "python-paho": "python-paho"
+    }
+  },
+  "explanation/interop": {
+    "route": "explanation/interop/",
+    "anchors": {
+      "1-ci-pr": "1-ci-pr",
+      "2-wsl": "2-wsl",
+      "3": "3",
+      "__skip": "__skip",
+      "brokerclient": "brokerclient"
+    }
+  },
+  "explanation/security-posture": {
+    "route": "explanation/security-posture/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "_5": "_5",
+      "__skip": "__skip",
+      "emqx2-advisories": "emqx2-advisories",
+      "issues": "issues",
+      "mosquitto7-advisories": "mosquitto7-advisories",
+      "nanomq22-advisoriespage-1": "nanomq22-advisoriespage-1"
+    }
+  },
+  "reference/api-python": {
+    "route": "reference/api-python/",
+    "anchors": {
+      "_1": "_1",
+      "__skip": "__skip",
+      "api": "_3",
+      "pyrs_mqtt": "pyrs_mqtt.publish",
+      "pyrs_mqtt.AsyncClient": "pyrs_mqtt.AsyncClient",
+      "pyrs_mqtt.AsyncClient.connect": "pyrs_mqtt.AsyncClient.connect",
+      "pyrs_mqtt.AsyncClient.publish": "pyrs_mqtt.AsyncClient.publish",
+      "pyrs_mqtt.AsyncClient.publish_properties": "pyrs_mqtt.AsyncClient.publish_properties",
+      "pyrs_mqtt.AsyncClient.reconnect_delay_set": "pyrs_mqtt.AsyncClient.reconnect_delay_set",
+      "pyrs_mqtt.AsyncClient.set_connect_timeout": "pyrs_mqtt.AsyncClient.set_connect_timeout",
+      "pyrs_mqtt.AsyncClient.set_on_connect": "pyrs_mqtt.AsyncClient.set_on_connect",
+      "pyrs_mqtt.AsyncClient.set_on_disconnect": "pyrs_mqtt.AsyncClient.set_on_disconnect",
+      "pyrs_mqtt.AsyncClient.set_on_log": "pyrs_mqtt.AsyncClient.set_on_log",
+      "pyrs_mqtt.AsyncClient.set_on_publish": "pyrs_mqtt.AsyncClient.set_on_publish",
+      "pyrs_mqtt.AsyncClient.set_on_subscribe": "pyrs_mqtt.AsyncClient.set_on_subscribe",
+      "pyrs_mqtt.AsyncClient.set_protocol_version": "pyrs_mqtt.AsyncClient.set_protocol_version",
+      "pyrs_mqtt.AsyncClient.set_will": "pyrs_mqtt.AsyncClient.set_will",
+      "pyrs_mqtt.AsyncClient.tls_set": "pyrs_mqtt.AsyncClient.tls_set",
+      "pyrs_mqtt.AsyncClient.username_pw_set": "pyrs_mqtt.AsyncClient.username_pw_set",
+      "pyrs_mqtt.Client": "pyrs_mqtt.Client",
+      "pyrs_mqtt.Client.connect": "pyrs_mqtt.Client.connect",
+      "pyrs_mqtt.Client.loop_forever": "pyrs_mqtt.Client.loop_forever",
+      "pyrs_mqtt.Client.loop_start": "pyrs_mqtt.Client.loop_start",
+      "pyrs_mqtt.Client.publish": "pyrs_mqtt.Client.publish",
+      "pyrs_mqtt.Client.publish_properties": "pyrs_mqtt.Client.publish_properties",
+      "pyrs_mqtt.Client.reconnect_delay_set": "pyrs_mqtt.Client.reconnect_delay_set",
+      "pyrs_mqtt.Client.set_connect_timeout": "pyrs_mqtt.Client.set_connect_timeout",
+      "pyrs_mqtt.Client.set_on_connect": "pyrs_mqtt.Client.set_on_connect",
+      "pyrs_mqtt.Client.set_on_disconnect": "pyrs_mqtt.Client.set_on_disconnect",
+      "pyrs_mqtt.Client.set_on_log": "pyrs_mqtt.Client.set_on_log",
+      "pyrs_mqtt.Client.set_on_message": "pyrs_mqtt.Client.set_on_message",
+      "pyrs_mqtt.Client.set_on_publish": "pyrs_mqtt.Client.set_on_publish",
+      "pyrs_mqtt.Client.set_on_subscribe": "pyrs_mqtt.Client.set_on_subscribe",
+      "pyrs_mqtt.Client.set_protocol_version": "pyrs_mqtt.Client.set_protocol_version",
+      "pyrs_mqtt.Client.set_will": "pyrs_mqtt.Client.set_will",
+      "pyrs_mqtt.Client.tls_set": "pyrs_mqtt.Client.tls_set",
+      "pyrs_mqtt.Client.username_pw_set": "pyrs_mqtt.Client.username_pw_set",
+      "pyrs_mqtt.Events": "pyrs_mqtt.Events",
+      "pyrs_mqtt.Events.next": "pyrs_mqtt.Events.next",
+      "pyrs_mqtt.Message": "pyrs_mqtt.Message",
+      "pyrs_mqtt.SubscribeOptions": "pyrs_mqtt.SubscribeOptions",
+      "pyrs_mqtt.multiple": "pyrs_mqtt._PublishNamespace.multiple",
+      "pyrs_mqtt.single": "pyrs_mqtt._PublishNamespace.single",
+      "python-api-mkdocstrings": "python-api"
+    }
+  },
+  "reference/api": {
+    "route": "reference/api/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "__skip": "__skip",
+      "api-reference": "rust-api",
+      "python-pyrs_mqtt": "python",
+      "rust-crate": "_1"
+    }
+  },
+  "reference/cli": {
+    "route": "reference/cli/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "__skip": "__skip",
+      "bench": "bench",
+      "broker": "broker",
+      "cli-reference": "cli-reference",
+      "completions": "completions",
+      "config": "config",
+      "pub": "pub",
+      "sub": "sub"
+    }
+  },
+  "architecture": {
+    "route": "explanation/architecture/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "_5": "_5",
+      "_6": "_6",
+      "__skip": "__skip",
+      "actor": "actor",
+      "lucide-sitemap": "lucide-sitemap",
+      "trait": "trait"
+    }
+  },
+  "bench-report": {
+    "route": "explanation/bench-report/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "__skip": "__skip",
+      "bench-slo": "bench-slo",
+      "debug2026-11-22": "debug2026-11-22",
+      "release": "release",
+      "slo": "slo"
+    }
+  },
+  "conformance": {
+    "route": "explanation/conformance/",
+    "anchors": {
+      "_1": "_1",
+      "_10": "_10",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "_5": "_5",
+      "_6": "_6",
+      "_7": "_7",
+      "_8": "_8",
+      "_9": "_9",
+      "__skip": "__skip",
+      "cli": "cli",
+      "mqtt-50": "mqtt-50",
+      "python-broker": "python-broker",
+      "qos": "qos"
+    }
+  },
+  "hci": {
+    "route": "explanation/hci/",
+    "anchors": {
+      "1-command-ergonomics": "1-command-ergonomics",
+      "2-error-messages": "2-error-messages",
+      "3-01234": "3-01234",
+      "4-stdout": "4-stdout",
+      "5-ssh-configtoml": "5-ssh-configtoml",
+      "6-python-api-paho": "6-python-api-paho",
+      "7": "7",
+      "7b": "7b",
+      "8": "8",
+      "__skip": "__skip",
+      "hci-cli-python": "hci-cli-python"
+    }
+  },
+  "interop": {
+    "route": "explanation/interop/",
+    "anchors": {
+      "1-ci-pr": "1-ci-pr",
+      "2-wsl": "2-wsl",
+      "3": "3",
+      "__skip": "__skip",
+      "brokerclient": "brokerclient"
+    }
+  },
+  "security-posture": {
+    "route": "explanation/security-posture/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "_5": "_5",
+      "__skip": "__skip",
+      "emqx2-advisories": "emqx2-advisories",
+      "issues": "issues",
+      "mosquitto7-advisories": "mosquitto7-advisories",
+      "nanomq22-advisoriespage-1": "nanomq22-advisoriespage-1"
+    }
+  },
+  "adr": {
+    "route": "adr/",
+    "anchors": {
+      "__skip": "__skip",
+      "adr": "_1"
+    }
+  },
+  "adr/ADR-0017": {
+    "route": "records/adr/ADR-0017/",
+    "anchors": {
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "__skip": "__skip",
+      "adr-0017topic-alias-retain-handling-01": "adr-0017topic-alias-retain-handling-01",
+      "client-v5-connect": "client-v5-connect",
+      "retain-handling": "retain-handling",
+      "topic-alias": "topic-alias"
+    }
+  },
+  "releases/0.1.0-validation": {
+    "route": "records/releases/0.1.0-validation/",
+    "anchors": {
+      "010": "010",
+      "2026-11-30": "2026-11-30",
+      "_1": "_1",
+      "_2": "_2",
+      "_3": "_3",
+      "_4": "_4",
+      "_5": "_5",
+      "__skip": "__skip"
+    }
+  },
+  "adr/README": {
+    "route": "adr/",
+    "anchors": {
+      "__skip": "__skip",
+      "adr": "_1"
+    }
+  },
+  "adr/index": {
+    "route": "adr/",
+    "anchors": {
+      "__skip": "__skip",
+      "adr": "_1"
+    }
+  }
+}

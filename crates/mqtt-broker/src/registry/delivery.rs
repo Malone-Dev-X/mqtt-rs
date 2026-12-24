@@ -1,0 +1,30 @@
+//! Queue byte ownership is released on dequeue or when the connection is dropped.
+
+use crate::deliver::RoutedPublish;
+
+#[derive(Debug)]
+/// Publication awaiting a connection actor, owning its byte and metric charges.
+pub struct QueuedPublish {
+    pub(crate) publish: RoutedPublish,
+    pub(crate) _bytes: tokio::sync::OwnedSemaphorePermit,
+    pub(crate) _metrics: crate::metrics::QueueCharge,
+    pub(crate) expiry: Option<std::time::Instant>,
+}
+
+impl QueuedPublish {
+    pub(crate) fn into_publish(self) -> RoutedPublish {
+        self.into_publish_at(std::time::Instant::now())
+    }
+
+    pub(crate) fn into_publish_at(mut self, now: std::time::Instant) -> RoutedPublish {
+        if self.expiry.is_none() {
+            return self.publish;
+        }
+        self.publish.msg.properties = crate::actor::offline::remaining_properties(
+            &self.publish.msg.properties,
+            self.expiry,
+            now,
+        );
+        self.publish
+    }
+}

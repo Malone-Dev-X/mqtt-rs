@@ -1,0 +1,353 @@
+# CI 门禁：每里程碑必过。
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy, llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.15'
+
+      - name: translation and documentation gates
+        run: |
+          uv run --no-project python scripts/check_i18n.py
+          uv run --no-project python -m unittest discover -s scripts/tests
+          uv run --no-project python -m unittest discover -s scripts/docs/tests
+          uv run --no-project scripts/docs/build.py --strict --output target/i18n-site-root
+          uv run --no-project scripts/docs/build.py --strict --site-url https://example.invalid/mqtt-rs/ --output target/i18n-site-subpath
+
+      - name: release signing tests
+        run: uv run --no-project --with cryptography python -m unittest discover -s scripts/tests -p 'test_release_sign.py'
+
+      - name: install quality gate tools
+        run: cargo install cargo-deny cargo-llvm-cov cargo-fuzz --locked
+
+      - name: fmt
+        run: cargo fmt --all -- --check
+
+      - name: clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: test
+        run: cargo test --workspace --all-features --locked
+
+      - name: persistent store regression
+        run: cargo test -p rs-mqtt-broker --features redb-store --locked
+
+      # ADR-0015 安全姿态回归：固化 2 条「已核验免疫」（O(N) property 解析 / 解码必终止）
+      # + 默认宽松策略守卫（is_production_safe）。按名跑，防回归删除。
+      - name: security-posture regression
+        run: |
+          set -euo pipefail
+          python scripts/ci_named_test.py rs-mqtt-proto insert_multiple_is_linear_not_quadratic
+          python scripts/ci_named_test.py rs-mqtt-codec decode_connect_1000_user_properties_ok
+          python scripts/ci_named_test.py rs-mqtt-codec decode_properties_linear_not_quadratic
+          python scripts/ci_named_test.py rs-mqtt-broker default_config_is_not_production_safe
+          python scripts/ci_named_test.py rs-mqtt-broker production_guard_
+
+      - name: rustdoc (no warnings)
+        # rustdoc 门禁：捕获输出，出现 ^warning/^error 即 fail（非 vacuous）。
+        run: |
+          set -euo pipefail
+          out="$(cargo doc --workspace --no-deps --document-private-items 2>&1)" || { echo "$out"; exit 1; }
+          echo "$out"
+          if echo "$out" | grep -qE '^(warning|error)' ; then
+            echo "::error::rustdoc emitted warnings/errors (rustdoc 无警告)"
+            exit 1
+          fi
+          echo "doc clean"
+
+      - name: cargo-deny
+        run: cargo deny --locked check licenses advisories sources
+
+      # 覆盖率阈值：proto/codec/session/router ≥ 90%，broker/client/transport/cli/i18n ≥ 80%。
+      # 使用工具原生的行覆盖率阈值；测试、报告生成或阈值失败均直接使步骤失败。
+      # 需 Linux runner + llvm-tools（Windows 开发机 instrumented test 无法运行，本环境不验证）。
+      # mqtt-py 的覆盖主要由 pytest 驱动，不在 Rust 行覆盖门禁内。
+      - name: coverage threshold check (per-crate)
+        run: |
+          set -euo pipefail
+          declare -A MIN=(
+            [rs-mqtt-proto]=90 [rs-mqtt-codec]=90 [rs-mqtt-session]=90 [rs-mqtt-router]=90
+            [rs-mqtt-broker]=80 [rs-mqtt-client]=80
+            [rs-mqtt-transport]=80 [rs-mqtt-cli]=80 [rs-mqtt-i18n]=80
+          )
+          for c in "${!MIN[@]}"; do
+            min=${MIN[$c]}
+            echo "$c: required line coverage >= ${min}%"
+            cargo llvm-cov -p "$c" --locked --fail-under-lines "$min"
+          done
+
+      - name: fuzz 冒烟（短跑）
+        run: |
+          set -euo pipefail
+          rustup toolchain install nightly --profile minimal
+          # 构建 + 短跑；失败即让 CI 变红（fuzz 冒烟门禁）
+          cargo +nightly fuzz build
+          cargo +nightly fuzz run codec_decode -- -max_total_time=60
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+      - uses: Swatinem/rust-cache@v2
+      - name: check declared minimum Rust version
+        run: cargo +1.100.0 check --workspace --all-features --locked
+      - name: check no_std feature inheritance on MSRV
+        run: cargo +1.100.0 check -p rs-mqtt-proto -p rs-mqtt-session --no-default-features --locked
+
+  # Platform parity: Rust tests previously ran only on Linux, while Windows
+  # path/terminal behavior is part of the project's own validation history.
+  windows-rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # mqtt-py needs an interpreter DLL; the Python matrix covers it on Windows.
+      - name: workspace tests excluding Python bindings
+        run: cargo test --workspace --all-features --locked --exclude rs-mqtt-py
+
+  python-localization:
+    name: Python ${{ matrix.python }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.9', '3.15t']
+    defaults:
+      run:
+        shell: bash
+    env:
+      MQTT_PUBLIC_TESTS: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+      - name: install isolated build and test tools
+        run: |
+          uv venv .venv-ci --python '${{ matrix.python }}'
+          uv pip install --python .venv-ci 'maturin>=1.16,<2'
+          uv pip install --python .venv-ci -r crates/mqtt-py/pyproject.toml --extra test
+      - name: build CLI, Cargo catalog package, and sdist-backed wheel
+        run: |
+          cargo build --release --locked -p rs-mqtt-cli
+          cargo package --locked -p rs-mqtt-i18n
+          python_bin="$(uv python find .venv-ci)"
+          repo_root="$PWD"
+          uv run --no-project --python .venv-ci maturin sdist -m crates/mqtt-py/Cargo.toml --out target/i18n-dist
+          sdist_root="$(mktemp -d)"
+          tar -xzf target/i18n-dist/pyrs_mqtt-0.1.0.tar.gz --strip-components=1 -C "$sdist_root"
+          # Cargo's sdist prunes workspace-only lock entries; normalize that copy offline before enforcing --locked.
+          (cd "$sdist_root" && cargo metadata --offline --format-version 1 >/dev/null)
+          # The sdist's root pyproject needs the marker staged at the package path.
+          "$python_bin" scripts/prepare_sdist_wheel.py "$sdist_root"
+          (cd "$sdist_root" && uv run --no-project --python "$python_bin" maturin build --release --locked -m crates/mqtt-py/Cargo.toml -i "$python_bin" --out "$repo_root/target/i18n-dist")
+      - name: verify and install packaged catalogs
+        run: |
+          for wheel in target/i18n-dist/*.whl; do
+            uv run --no-project --python .venv-ci python scripts/verify_i18n_artifacts.py --crate target/package/rs-mqtt-i18n-0.1.0.crate --sdist target/i18n-dist/pyrs_mqtt-0.1.0.tar.gz --wheel "$wheel"
+            uv pip install --python .venv-ci "$wheel"
+          done
+          cli=target/release/mqtt
+          if [[ '${{ runner.os }}' == Windows ]]; then cli="$cli.exe"; fi
+          uv run --no-project --python .venv-ci python scripts/verify_installed_i18n.py --cli "$cli" --python "$(uv python find .venv-ci)"
+      - name: installed Python regression suite
+        run: |
+          cli=target/release/mqtt
+          if [[ '${{ runner.os }}' == Windows ]]; then cli="$cli.exe"; fi
+          export MQTT_TEST_BROKER="$GITHUB_WORKSPACE/$cli"
+          uv run --no-project --python .venv-ci python -m pytest crates/mqtt-py/tests -q -rs
+      - name: free-threaded import keeps the GIL disabled
+        if: matrix.python == '3.15t'
+        run: uv run --no-project --python .venv-ci python -c 'import sys, pyrs_mqtt; assert not sys._is_gil_enabled()'
+
+  # 目标 P3：no_std+alloc 边界门禁——纯类型/校验 crate（mqtt-proto）须能在无 std（仅 alloc）
+  # 下编译，证明 no_std 适配未回归（ADR-0016：session 需时钟抽象、router/codec/broker/client 需 I/O → std）。
+  no-std-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2
+      - name: build mqtt-proto / mqtt-session without std (no_std + alloc)
+        run: cargo build -p rs-mqtt-proto -p rs-mqtt-session --no-default-features
+
+  # 目标 P5：端到端负载/SLO 由手工 Rust 工具观测；确定性 CPU 微基准由
+  # `.github/workflows/codspeed.yml` 的 CodSpeed Rust/Python 任务接管。
+  # 目标 P4：跨 Broker/Client 互操作回归基线（仓库内闭环）——broker↔客户端引擎 QoS 边界、
+  # 混沌（重连/乱序/慢消费者/接管/QoS2 恰好一次）、遗嘱、离线队列、增强认证、保留消息。
+  # 外部工具矩阵（mosquitto/EMQX/paho）归 WSL/手动，见 docs/en/explanation/interop.md（ADR-0016）。
+  interop-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cross-connection baseline (broker <-> client engine)
+        run: cargo test -p rs-mqtt-broker --test integration
+      - name: client engine unit baseline
+        run: cargo test -p rs-mqtt-client
+
+  # Single required status check for branch rules; it fails if any PR gate is skipped,
+  # cancelled, or unsuccessful. Tag-only release jobs are excluded by design.
+  matrix-verdict:
+    name: Test matrix (all legs)
+    if: always()
+    needs: [gate, msrv, windows-rust, python-localization, no-std-build, interop-regression]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require every CI leg to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check_matrix_verdict.py
+
+  # Release artifacts and signing run only for version tags, so ordinary PRs
+  # (including forks without RELEASE_SIGNING_KEY) never need release credentials.
+  release-shared:
+    name: Release shared artifacts
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.15'
+      - name: build workspace crates and Python sdist
+        run: uv run --no-project python scripts/package_release.py build-shared --output target/release-shared
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-shared
+          path: target/release-shared/
+          if-no-files-found: error
+          retention-days: 7
+
+  release-platform:
+    name: Release artifacts (${{ matrix.os }})
+    needs: release-shared
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-shared
+          path: target/release-shared
+      - name: install wheel build interpreters
+        run: uv python install 3.9 3.15t
+      - name: build host CLI archive and both Python ABIs
+        run: |
+          python39="$(uv python find 3.9)"
+          python315t="$(uv python find 3.15t)"
+          sdist="$(ls target/release-shared/pyrs_mqtt-*.tar.gz)"
+          uv run --no-project --python 3.12 python scripts/package_release.py build-platform \
+            --output target/release-platform \
+            --sdist "$sdist" \
+            --python "$python39" \
+            --python "$python315t"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-platform-${{ matrix.os }}
+          path: target/release-platform/
+          if-no-files-found: error
+          retention-days: 7
+
+  release-assemble:
+    name: Assemble and verify release directory
+    needs: [release-shared, release-platform]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.15'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-shared
+          path: target/release-shared
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-platform-*
+          path: target/release-platforms
+          merge-multiple: true
+      - name: assemble manifest and checksum-verified release directory
+        run: |
+          uv run --no-project python scripts/package_release.py assemble \
+            --output target/release-dist \
+            --input target/release-shared \
+            --input target/release-platforms \
+            --expected-target x86_64-unknown-linux-gnu \
+            --expected-target aarch64-apple-darwin \
+            --expected-target x86_64-pc-windows-msvc
+      - name: sign SHA256SUMS and release-manifest.json (ed25519)
+        env:
+          # Out-of-band release private key (base64 ed25519); never committed. See releasing.md.
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "RELEASE_SIGNING_KEY secret is not configured" >&2
+            exit 1
+          fi
+          key_file="$(mktemp)"
+          printf '%s' "$RELEASE_SIGNING_KEY" > "$key_file"
+          uv run --no-project --with cryptography python scripts/package_release.py sign \
+            --output target/release-dist --private-key "$key_file"
+          rm -f "$key_file"
+      - name: verify final release directory and signatures
+        run: |
+          uv run --no-project --with cryptography python scripts/package_release.py verify \
+            --output target/release-dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: target/release-dist/
+          if-no-files-found: error
+          retention-days: 14

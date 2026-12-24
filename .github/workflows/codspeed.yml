@@ -1,0 +1,64 @@
+name: CodSpeed Benchmarks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-benchmarks:
+    name: Rust benchmarks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo-codspeed
+        run: cargo install cargo-codspeed --version 6.2.0 --locked
+      - name: Build Rust benchmarks
+        run: cargo codspeed build
+      - name: Run Rust benchmarks
+        uses: CodSpeedHQ/action@v5
+        with:
+          mode: simulation
+          run: cargo codspeed run
+
+  python-benchmarks:
+    name: Python benchmarks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v7
+      - name: Build and install Python wheel with benchmark extra
+        run: |
+          set -euo pipefail
+          uv venv .venv-codspeed --python 3.13
+          python_bin="$(uv python find .venv-codspeed)"
+          uv pip install --python "$python_bin" 'maturin>=1.16,<2'
+          uv pip install --python "$python_bin" -r crates/mqtt-py/pyproject.toml --extra benchmark
+          uv run --no-project --python "$python_bin" maturin build --release --locked -m crates/mqtt-py/Cargo.toml -i "$python_bin" --out target/codspeed-dist
+          uv pip install --python "$python_bin" --reinstall target/codspeed-dist/*.whl
+      - name: Run Python benchmarks
+        uses: CodSpeedHQ/action@v5
+        with:
+          mode: simulation
+          run: .venv-codspeed/bin/python -m pytest crates/mqtt-py/benchmarks --codspeed

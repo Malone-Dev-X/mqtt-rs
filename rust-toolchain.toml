@@ -1,0 +1,6 @@
+[toolchain]
+# 锁定工具链（重大升级须 ADR）。
+# Builds and the CI minimum-version gate use Rust 1.100.0.
+channel = "1.100.0"
+profile = "default"
+components = ["rustfmt", "clippy"]

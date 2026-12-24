@@ -1,0 +1,250 @@
+# 架构 :lucide-network:
+
+> 协议类型、编解码、会话和路由各自独立，由 broker 与客户端引擎编排，传输层提供字节流。
+
+吞吐与投递数学模型（路由无关、只在 broker 终止）：
+
+$$
+\text{fanout} = \frac{\text{delivered}}{\text{published}} \qquad
+\text{expected\_delivered} = \text{published} \times \text{fanout}
+$$
+
+（`fanout` 为每条消息的目标订阅者数，`published` 为发布条数，见 [Bench 报告](bench-report.md)的关键指标。）
+
+## 依赖图（无环） :lucide-sitemap:
+
+图中沿用源码组件名；Cargo package 使用 `rs-mqtt-*`，Rust library target 保留 `mqtt_proto` 等名称，CLI binary 仍为 `mqtt`，Python 模块仍为 `pyrs_mqtt`。
+箭头由被依赖的 crate 指向使用方，仅列出 workspace 内的普通依赖，不含测试依赖。
+
+```mermaid
+graph LR
+    proto(mqtt-proto) --> codec(mqtt-codec)
+    proto --> session(mqtt-session)
+    proto --> router(mqtt-router)
+    proto --> broker(mqtt-broker)
+    proto --> client(mqtt-client)
+    proto --> cli(mqtt-cli)
+    proto --> pycore(mqtt-py-core)
+    proto --> pyr(mqtt-py)
+    codec --> broker
+    codec --> client
+    session --> broker
+    session --> client
+    router --> broker
+    transport(mqtt-transport) --> broker
+    transport --> client
+    transport --> cli
+    transport --> pyr
+    broker --> cli
+    client --> cli
+    client --> pyr
+    pycore --> pyr
+    i18n(mqtt-i18n) --> cli
+    i18n --> pyr
+```
+
+## 纯度边界
+
+| crate | 纯度 | 理由 |
+|---|---|---|
+| `mqtt-proto` | 纯类型 + 自校验，零 I/O、零 tokio、时间不读时钟 | 协议「体」，可被 codec/session/router 安全复用 |
+| `mqtt-session` | 纯状态机，事件进/动作出，`now: Instant` 注入 | 全路径确定性测试（注入时钟） |
+| `mqtt-router` | 纯匹配（Trie + 保留索引 + 共享订阅），无 channel/网络 | 匹配结果由 broker 侧执行 |
+| `mqtt-codec` | 帧编解码（tokio-util Codec），零业务逻辑 | 粘包/半包/变长整数边界 |
+
+## 连接 Actor
+
+`rs-mqtt-i18n` 为 std 专用展示组件，使用不可变上下文为 CLI／Python 格式化嵌入式语言资源。
+领域错误与 `no_std` 状态机不依赖环境语言状态。
+
+每连接一个 Actor，轮询入站报文与**有界**投递通道（默认 1024 条）；关闭及接管使用独立控制信号：
+
+- **握手**：原始字节缓冲读首个 CONNECT 帧 → `probe_connect_version` 探测内嵌级别
+  （v5 CONNECT 含 Properties 段，无法用单一 codec 先解任意版本）→ 用协商版本重建 codec。
+- **Auth/ACL**：CONNECT 后经 `Authenticator`/`Acl` 钩子裁决；默认 allow-all，仅适合开发，生产需显式配置认证与授权策略。
+- **首次增强认证**：可选 `begin_enhanced_auth` 工厂为 admission 创建独占的
+  `EnhancedAuthSession`；握手驱动负责 MQTT 方法／方向／顺序校验及 `AuthReply` 挑战／最终
+  数据传输，在身份检查、lease、连接接管和 Session 恢复前完成。整个 admission 共用一次
+  `connect_timeout` 并可由停机取消；无交换对象时沿用原 `authenticate` 行为。
+  ACL 主体仍来自 CONNECT 用户名。
+- **客户端认证**：`EnhancedAuth` 为每次尝试创建新的 `AuthSession`。
+  `initial_data`／`respond`／`finish` 负责算法，握手负责报文校验与一次 10 秒
+  CONNECT／AUTH／CONNACK 期限；最终校验先于投递 Session 协调、`Connected` 和重放。
+  取消或失败释放算法状态，并保留上一次投递 Session。
+- **重认证**：连接 Actor 保存本次 CONNECT 的认证方法和就绪／等待应答阶段；成功 CONNACK
+  回显原认证方法。先校验 AUTH 的方法、
+  方向和顺序，再调用 `auth_challenge`；成功与继续响应均携带原认证方法。重认证期间普通报文
+  继续流转；认证方法和阶段不写入 Session，重连时重新建立。
+- **会话接管**：同 client_id 新连接使旧连接以 v5 Reason 0x8E（Session Taken Over）关闭，
+  并等待其存储与 Will 清理结束；注册表在清理完成后才移除旧实例。
+- **出站**：持久订阅者的 QoS 1／2 投递在发布方收到确认前进入有界消息存储队列，在线时同样执行；
+  通道仅唤醒重放，原子提升将所有权交接给出站交换。其他投递使用有界通道。溢出策略为
+  {drop_new, drop_old, **disconnect（默认）**}，存储队列的 drop_old 淘汰最旧消息。
+- **慢消费者**：队列满按策略断开并计数 `slow_consumer_disconnects`。
+
+## 存储 trait（可插拔）
+
+`SessionStore` / `MessageStore` / `RetainedStore`，默认使用内存实现；可选 `redb-store` feature
+启用基于 `redb` 的持久化。
+启用持久化时入站 QoS1 先落盘后 PUBACK、QoS2 先落盘后 PUBREL 投递并清理、出站先落盘后发送。
+
+两个共享状态工厂复用同一 Auth/ACL 与 RoundRobin 路由装配路径。`default_shared` 始终使用内存，
+仅 `shared_with_backend` 按 `store_backend` 选择存储。Builder 对每个存储执行一次观测包装，
+并恢复一次会话；存储和安全配置错误均在绑定监听器前返回。
+
+自定义 `MessageStore` 必须显式实现 `put_outbound_state` 与 `list_outbound_state`，完整保留
+`StoredOutbound` 的 `publish`、`phase`、`sequence` 字段；这两个方法不再提供默认实现。
+仅处理 PUBLISH 的 `put_outbound`、`list_outbound` 仍可使用，但无法保留等待 PUBCOMP 的
+QoS 2 交换阶段或原始发送顺序。已有自定义后端需要补上两个状态方法；内置内存和 redb
+后端已实现它们。redb 继续按原有兼容规则读取旧 PUBLISH-only 记录。
+
+## 背压与资源上限
+
+broker 接收上限固定为 1 MiB，经 `MqttCodec::with_default_limit` 强制执行，并在 MQTT 5
+CONNACK 中声明；它不是 `BrokerConfig` 配置项。客户端接收上限使用 `ClientConfig.max_packet_size`，
+全部协议版本均由接收编解码器执行，MQTT 5 另在 CONNECT 中声明；零值在连接传输前拒绝。
+双向上限独立：CONNECT 限制 broker 发送，CONNACK 限制客户端发送。对端省略 Maximum Packet Size
+时使用 `u32::MAX`，仍受 MQTT Remaining Length 协议上限约束；零值非法。
+
+长度包含完整控制报文的固定头、Remaining Length 前缀、主题、包编号、属性及载荷，等于上限时允许发送。
+Session 在占用编号、配额、字节预算或别名前校验 PUBLISH，编解码器在追加任何输出前检查最终编码帧。
+自动 Topic Alias 的额外字节导致超限时省略该元数据。在线新建的 PUBLISH、SUBSCRIBE、UNSUBSCRIBE
+超限时在本地返回 `ClientError::PacketTooLarge { size, max }`，连接继续可用。
+
+客户端已接受的消息在重连上限变小时保留顺序、编号和有界存储；受阻 PUBLISH 阻止后续发布越过，
+可容纳的独立 PUBREL 仍可完成。消息可能等待至兼容连接出现或应用关闭，不新增取消或本地丢弃接口。
+
+broker 按接收方丢弃超限实时及 retained 投递，保留 retained 存储和其他接收方。已连接接收方的长度检查
+先于队列准入，超限投递不会触发慢消费者断连，也不会在 DropOld 下淘汰可容纳的排队消息。
+实时 `$SYS` 更新也在进入在线队列前执行相同的接收方长度检查。离线队首必须先原子丢弃
+再推进，恢复的超限 PUBLISH 必须先清除持久记录再重放；等待 PUBCOMP 的交换保留 PUBREL。
+清理存储失败时关闭该连接，后续消息不能越过。共享订阅保持既有接收方选择，不因超限选择替代者。
+
+诊断控制报文可删除可选 Reason String 和 User Property 以满足上限，保留原因码、确认条目及认证方法／数据。
+必要内容仍无法容纳时关闭连接，PUBLISH 内容不会裁剪。接收超限帧时尝试发送可容纳的 MQTT 5
+`DISCONNECT(PacketTooLarge)` 后关闭；该响应也超限时静默关闭。MQTT 3 保持直接关闭的行为。
+无属性的正常 MQTT 5 DISCONNECT 使用两字节形式，对端上限为二字节时仍能优雅关闭并抑制客户端遗嘱。
+
+其他默认值：topic 层级 ≤64；
+每会话订阅 ≤1024；本端 Receive Maximum 64；出站队列 1024；离线队列 10000 条 / 64MiB；
+每个 Session 额外限制为 10,000 条出站 QoS 交换及 64MiB，完成前持续记账，与投递通道及
+Receive Maximum 分开。投递通道另有 64MiB 字节预算，均计入主题和动态属性值，排除分配器
+开销及预留容量。
+可配项（`BrokerConfig`）：`max_clients`、`max_pending_connections`、`outbound_queue`、
+`max_outbound_entries`、`outbound_queue_max_bytes`、`offline_queue_max_entries/bytes`、
+`overflow_policy`、`connect_timeout`、`receive_maximum`、`topic_alias_max`、`max_subscriptions`、
+`expiry_sweep_interval`、`retained_max_entries/bytes`（保留消息预算，0 = 不限）、
+`will_outbox_max_entries/bytes`、工作线程与发布限速字段，以及认证、TLS 与存储配置。
+完整字段列表及默认值见[配置文件](../reference/configuration.md)。
+
+最多 128 个传输／MQTT 握手共享从 TCP 接入到准入完成的十秒预算；活跃额度在认证后获取，
+满额时允许合法接管替换旧连接。关闭 listener 后停止准入并等待其所有连接任务结束。
+每连接预算随 `max_clients` 倍增，离线会话另有预算及过期时间；这些限制不等于全局进程 RSS 上限。
+
+## 客户端引擎
+
+引擎私有模块分别承载公共句柄、命令暂存、CONNECT 协商、在线连接循环、动作执行与重连退避。
+`mqtt_client::Client` 仍为公共入口；Session 持有协议状态，引擎负责 I/O 和调度。
+
+`Client::connect(config)` 在调用方的 Tokio 运行时中启动驱动任务，并返回客户端句柄与事件接收端。
+返回时不保证网络握手已完成，应用通过 `ClientEvent::Connected` 确认连接成功。
+驱动提供自动重连（指数退避 + 抖动，上限可配）、有界离线缓存和事件流
+（`Message` / `Connected` / `Disconnected` / `Published`）。重连后 inflight 以 DUP=1 重放。
+ClientConfig 在线预算默认为 10,000 条未完成 QoS 发布及 64MiB，超限在接收前返回错误；
+离线重放等待 Session 容量后再交接所有权。命令暂存最多 256 条，独立使用
+`outbound_queue_max_bytes` 字节预算；初始握手期间同样计费，超额在入队前返回 `OutboundQueueFull`。
+`EventReceiver` 替代原 Tokio 接收器，提供 `recv`、`try_recv`、`close`、`len`、`is_empty` 和 `is_closed`。
+事件队列最多 256 条／64MiB，消息及发布完成事件在取出或丢弃前持续占用额度。
+队列满时，驱动等待可用空间，可能推迟入站 QoS 1 的 PUBACK 和下一次套接字读取。
+应用等待依赖入站报文的命令完成时，应并发消费事件。
+单条事件超过全部预算时停止驱动。取出后由应用持有的事件不计入该队列预算。
+关闭或丢弃接收器表示放弃后续事件，客户端仍可使用。
+同一 Session 的出站 PUBLISH、SUBSCRIBE、UNSUBSCRIBE 共享非零 Packet ID 占用域；
+入站方向独立。SUBACK／UNSUBACK 仅释放对应种类的控制请求，等待者取消或超时不会
+提前释放线上请求的 ID。标识符耗尽时拒绝新控制请求，已接受发布保持排队，控制 ACK
+释放标识符后继续发送。重建连接清理控制请求，未完成发布仍按会话恢复规则保留。
+订阅和退订分别等待匹配的成功 SUBACK 与 UNSUBACK，确认等待最多十秒；拒绝、原因条目数
+不符、超时或断连均返回错误。MQTT 5 的 No Subscription Existed 同样视为退订成功，
+MQTT 3 UNSUBACK 不含原因条目。
+已建立连接的发送统一在成功后更新出站活动时间；退订写入或 flush 失败返回原始传输错误，
+并结束当前连接以进入既有重连流程。
+显式关闭绕过命令队列，为全部支持的协议版本
+发送 DISCONNECT 并等待驱动退出。Python 绑定在独立后台线程中持有 Tokio 运行时，详见
+[Python 等待与回调上限](../reference/api-python.md#_1)。
+
+Python 两种外观各自组合 `ConnectionOptions`，由同一映射将协议、认证、Will、MQTT 5 能力、
+重连延迟及 TLS 设置应用到 `ClientConfig`。同步外观独立持有 URI、client ID 和 keep alive。
+其只读能力属性在未指定时仍返回 `None`，仅在连接时应用引擎默认值。
+
+MQTT 5 CONNACK 的 Server Keep Alive 覆盖请求的心跳周期，零表示禁用。Topic Alias 上限
+按方向独立协商：CONNECT 限制 broker 向客户端发送的别名，CONNACK 限制反方向，省略即为零。
+`SessionConfig.topic_alias_max` 使用对端声明的接收上限限制本端出站别名，
+`inbound_topic_alias_max` 表示本端接收上限。
+入站别名在应用投递或存储前解析并移除，双向映射在重连时清空。
+
+`mqtt_proto::ServerCapabilities` 统一描述 CONNACK 的 Maximum QoS、Retain Available、
+Wildcard Subscription Available、Subscription Identifier Available 和 Shared Subscription Available。
+每次连接替换 Session 中的快照；属性省略时恢复 QoS 2 和功能可用的默认值。
+新建请求使用不可用功能时，在分配报文或控制包编号前返回 `ClientError::UnsupportedByServer`，
+连接继续可用。Maximum QoS 仅限制 PUBLISH，UNSUBSCRIBE 始终可用；
+MQTT 5 订阅标识符经值域校验后写入 SUBSCRIBE 属性。
+
+重连降低发布能力时，已接收的 QoS 1／2 消息保持原语义、顺序、字节记账和未完成包编号。
+不兼容 PUBLISH 等待后续兼容连接再发送，包含有界离线队列和 Session 队列中的消息。
+队首受阻时后续排队消息不能越过，容量可能持续占用；此等待不会触发重连或成功完成事件。
+已经等待 PUBCOMP 的 QoS 2 交换仍可发送 PUBREL 并完成。
+
+URI 凭据按百分号编码解码为 UTF-8，`+` 保持原字符；非 UTF-8 值拒绝。
+`ClientConfig.username` 或 `password` 任一显式设置时，整对显式凭据覆盖 URI 凭据。
+WS/WSS 请求保留编码后的路径和查询串（含参数顺序），HTTP URL 不携带 userinfo。
+
+传输层内部按客户端连接、监听绑定、TLS 材料、WebSocket 协商和字节流适配拆分，
+公共类型与函数仍由 `mqtt_transport` 导出。WebSocket 服务端从子协议列表中选择 `mqtt`，
+支持重复头字段，未提供时返回 HTTP 400；客户端要求服务端选择 `mqtt`。
+读取跳过空二进制帧、拒绝文本消息，空读取缓冲立即完成；写入仅在底层发送端就绪后接收字节。
+
+## 可观测性
+
+tracing 每连接 span（client_id、remote_addr）；日志卫生：默认不记载荷与凭据。
+Broker 指标均以 `mqtt_` 为前缀：
+
+- `mqtt_publish_recv_total{qos}` 在发布 ACL 接受应用消息后计数，包含 Will；QoS 2 在
+  PUBREL 时到达此边界，重复协议包不重复计数。接收不承诺每个订阅者均已收到。
+- `mqtt_publish_enqueued_total`、`mqtt_offline_enqueued_total` 分别计成功进入数据投递
+  channel 和消息存储队列的次数；后者包含持久订阅者在线 QoS 1／2 投递，唤醒标记不计数。
+- `mqtt_publish_sent_total{qos}` 仅在 PUBLISH 成功完成传输写出及 flush 后计数，包含
+  retained、离线、系统主题及重连投递；不代表对端已收到。`mqtt_publish_acknowledged_total`
+  对每次成功完成的 QoS 1／2 交换仅计一次，`mqtt_publish_rejected_total` 计对端拒绝。
+  QoS 0 不计确认。
+- `mqtt_packet_too_large_dropped_total` 计按接收方发生的本地报文超限丢弃；持久化条目在清理成功后计数，
+  不计入成功发送、确认或对端拒绝。
+- `mqtt_bytes_total{direction}` 使用 `received`／`sent`，在接收／写出边界计载荷字节，
+  不含 MQTT 头部或传输帧。`$SYS` 的接收／发送消息及字节计数使用相同边界。
+- `mqtt_dropped_outbound_total` 计数据通道准入拒绝，`mqtt_offline_dropped_total` 计存储队列
+  新消息拒绝，包含持久在线投递。存储接口返回错误时，`mqtt_store_errors_total{store,operation}` 每次接口调用计一次。
+  拒绝与存储失败均不计为成功写出或确认。
+- `mqtt_queue_depth`／`mqtt_queue_bytes` 计在线 channel 持有的条数／数据字节；
+  `mqtt_session_queue_depth`／`mqtt_session_buffered_bytes` 计活跃 Session 等待条数／
+  持有的出站数据字节；`mqtt_inflight` 计活跃入站及出站 QoS 交换。
+  出队、丢弃和连接退出均释放相应 gauge 记账。
+- `mqtt_active_connections` 反映连接注册表；`mqtt_persistent_sessions` 是最近一次成功
+  枚举存储的记录数快照，在启动及过期 sweep 时刷新，已过期但未删除的记录仍计入。
+  `mqtt_route_match_duration_seconds` 记录直方图样本，`mqtt_slow_consumer_disconnects`
+  按连接统计首次溢出断开请求，`mqtt_protocol_errors_total` 计畸形帧及状态机协议错误关闭。
+  调试级别（`mqtt broker -v`）记录该请求的 `client_id`、`unix_ms`、`reason_code`（151，超出配额）
+  和 `refusal`（`full`、`byte_limit` 或 `offline_queue`）。`depth` 和 `capacity` 采自记录时的在线通道，
+  并发出队可能改变深度。
+  `mqtt_outbound_refusals_total` 按 `reason` 区分槽位满 `full`、字节额度不足 `byte_limit` 及通道关闭 `closed`。
+
+指标假定每个 recorder 只有一个 broker。存储快照可能滞后一个 sweep 周期，活跃 gauge
+不包含已断开连接的持久交换。离线淘汰／过期有独立存储行为，不能由在线拒绝计数推导。
+
+## 边界与扩展点
+
+- 集群/跨节点路由、规则引擎：`Router` 的 `Recipient` 抽象 + 存储 trait。
+- QUIC：保留在 `transport` 的扩展边界，当前未实现。
+- WS/WSS 服务端监听：`transport` 已实现 `Listener` 与 MQTT 子协议校验；认证仍由 broker 配置决定。
+- 认证档案：`Authenticator`/`Acl` trait；默认 builder 为 allow-all，CLI 可加载认证文件，
+  生产守卫要求显式认证并使用 TLS 或回环监听。默认监听为回环（`mqtt://127.0.0.1:1883`），
+  库入口 `accept_loop`／`accept_loop_tls` 对非 production-safe 配置返回
+  `BrokerError::UnsafeListener`，除非置 `BrokerConfig.allow_insecure_listener`（仅限本地开发）。

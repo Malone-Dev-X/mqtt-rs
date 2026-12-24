@@ -1,0 +1,22 @@
+[package]
+name = "rs-mqtt-i18n"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation.workspace = true
+authors.workspace = true
+description = "Embedded, thread-safe English and Simplified Chinese localization for mqtt-rs"
+
+[lib]
+name = "mqtt_i18n"
+
+[dependencies]
+fluent-bundle = "=0.16.0"
+fluent-syntax = "=0.12.0"
+sys-locale = "=0.3.2"
+unic-langid = "=0.9.6"
+
+[lints]
+workspace = true

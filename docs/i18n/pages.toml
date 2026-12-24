@@ -1,0 +1,245 @@
+supported_languages = ["en", "zh-CN"]
+
+[[pages]]
+id = "home"
+en = "docs/en/index.md"
+zh-CN = "docs/zh-CN/index.md"
+title_en = "Home"
+title_zh = "首页"
+section = "root"
+source_sha256 = "e0c4bccbd4ac7b7f4b20bbb780671db9cd1b06ef683e027506d055edb7bb0156"
+translation_sha256 = "92d7abc9b53e9b6f89b1631e8929cda40c424641cc7b7cb24eab7d97b0b2a93e"
+
+[[pages]]
+id = "getting-started"
+en = "docs/en/tutorial/getting-started.md"
+zh-CN = "docs/zh-CN/tutorial/getting-started.md"
+title_en = "Getting started"
+title_zh = "快速开始"
+section = "root"
+source_sha256 = "d0382f451c9ed81961a041291643b9a99268cc83b02fdb5c29e8e5d17de46b70"
+translation_sha256 = "f54b939e159fd6a87a439457e7fd03c0d9c847bf4a7c6d15c00af35dd345c68f"
+
+[[pages]]
+id = "auth-tls"
+en = "docs/en/guides/auth-tls.md"
+zh-CN = "docs/zh-CN/guides/auth-tls.md"
+title_en = "Authentication and TLS"
+title_zh = "认证与 TLS"
+section = "guides"
+source_sha256 = "c670c04a9f281bdada2b1557f871926a5704eb9254f6d2823f225fb082906554"
+translation_sha256 = "1ff7ca7f51a0a536256ba118142247bbefdaabe450a28ef5a2ad4a4d340f5c1f"
+
+[[pages]]
+id = "shared-subs"
+en = "docs/en/guides/shared-subs.md"
+zh-CN = "docs/zh-CN/guides/shared-subs.md"
+title_en = "Shared subscriptions"
+title_zh = "共享订阅"
+section = "guides"
+source_sha256 = "3783fcc6943a52c9eee2e0251130d27d402da4b96e1eb2ca097b68a3a96daecf"
+translation_sha256 = "fb862cfd4f98e1386f7cd3e6d8d4eb15fe58269f2841f3308b7f162ba487974c"
+
+[[pages]]
+id = "persistence"
+en = "docs/en/guides/persistence.md"
+zh-CN = "docs/zh-CN/guides/persistence.md"
+title_en = "Persistence (redb)"
+title_zh = "持久化（redb）"
+section = "guides"
+source_sha256 = "ee6a9bab789be724f35b2ab8c42e427f804c06fd6248c054dfc721a66e83ba33"
+translation_sha256 = "de812e462d9c782a608c4b59a8d0da51cf80dbdfbb8ec9956e41ecafc2793d1e"
+
+[[pages]]
+id = "sys-topic"
+en = "docs/en/guides/sys-topic.md"
+zh-CN = "docs/zh-CN/guides/sys-topic.md"
+title_en = "$SYS topics"
+title_zh = "$SYS 系统主题"
+section = "guides"
+source_sha256 = "1de05d04edf601fe18ab76e2ad0c94c0a886b2b65300e4b6629968895cdcecd8"
+translation_sha256 = "33c7a066cb487a8d32a7168e8f8c4f9e77696fd4ee0ff92e8b7bf2b2a52443cb"
+
+[[pages]]
+id = "bench"
+en = "docs/en/guides/bench.md"
+zh-CN = "docs/zh-CN/guides/bench.md"
+title_en = "Benchmarking"
+title_zh = "压测与性能门禁"
+section = "guides"
+source_sha256 = "6cbc0baebd1eef68099de13992c53442b5fa1aa727228aec7ef5197ab6047f8c"
+translation_sha256 = "3cba2fcb5f1ff569d2915f5da415f428e3ab63ab141abdb95b9509c54e9a7818"
+
+[[pages]]
+id = "releasing"
+en = "docs/en/guides/releasing.md"
+zh-CN = "docs/zh-CN/guides/releasing.md"
+title_en = "Release preparation"
+title_zh = "发布准备"
+section = "guides"
+source_sha256 = "da4151b51f7156c2515094721a574158d04b0abdc46ac3c79eeb01843e2bb3d5"
+translation_sha256 = "4638e9031943577c5c7173eebaf0a3ba9fdf765f58e1a4bc47f74ac8bc7a3ae8"
+
+[[pages]]
+id = "architecture"
+en = "docs/en/explanation/architecture.md"
+zh-CN = "docs/zh-CN/explanation/architecture.md"
+title_en = "Architecture"
+title_zh = "架构"
+section = "explanation"
+source_sha256 = "15b158eed54483a6e97adb0f39a8ceb5e7ba1ed3295176274570ad5c2f6c2b1a"
+translation_sha256 = "9483575aa60ff5596a824cde75ac911b7271e0b4846700d81001a6c602030671"
+
+[[pages]]
+id = "conformance"
+en = "docs/en/explanation/conformance.md"
+zh-CN = "docs/zh-CN/explanation/conformance.md"
+title_en = "Protocol conformance"
+title_zh = "协议合规"
+section = "explanation"
+  source_sha256 = "2839b7bd9e7ea67a116ac6ebb23d4a37c04be850d2dc176544748e3437876894"
+  translation_sha256 = "b0f6e2369b03a488c65aef7dfc995f35ad8d68f6a3f1eb800ea578b02d5ef914"
+
+[[pages]]
+id = "security-posture"
+en = "docs/en/explanation/security-posture.md"
+zh-CN = "docs/zh-CN/explanation/security-posture.md"
+title_en = "Security posture"
+title_zh = "安全态势"
+section = "explanation"
+source_sha256 = "fd8d614a81c886257fa987176e4b2cfae4afedad8d2ebcfad4cdf7faefd4fd76"
+translation_sha256 = "fdb44e912815dfcbd00155076714c47004cf390757f5201cdfd9bfe4b12d720b"
+
+[[pages]]
+id = "interop"
+en = "docs/en/explanation/interop.md"
+zh-CN = "docs/zh-CN/explanation/interop.md"
+title_en = "Interoperability"
+title_zh = "互操作"
+section = "explanation"
+source_sha256 = "3ddf4251d2d89c227355a3a847279dbc839ed8f83d1bc932333a547c02d5fb66"
+translation_sha256 = "10ebd48c6b1efe107cf7a8164ef82e12c047ee8c4feb5c2044dd46f7642ab86e"
+
+[[pages]]
+id = "implementation-comparison"
+en = "docs/en/explanation/implementation-comparison.md"
+zh-CN = "docs/zh-CN/explanation/implementation-comparison.md"
+title_en = "Implementation comparison"
+title_zh = "实现能力对比"
+section = "explanation"
+source_sha256 = "59f30ddde489c85a5b7574b7a0d671f884332250b193fae2288af64ab696b02f"
+translation_sha256 = "fd8e608fda027080185dc685f24642fcb8f78153bfa7b35f3e995dd679a28e0e"
+
+[[pages]]
+id = "hci"
+en = "docs/en/explanation/hci.md"
+zh-CN = "docs/zh-CN/explanation/hci.md"
+title_en = "HCI evaluation"
+title_zh = "人机交互评估"
+section = "explanation"
+source_sha256 = "1c3f1b6c8fe8eab4238fda199f700d276f74685c4315cede1794418a7900d7c4"
+translation_sha256 = "d599242e0e9abaf2c4ce5d5dbc01d2f23972dcd323c33940b1f2347a639cade3"
+
+[[pages]]
+id = "bench-report"
+en = "docs/en/explanation/bench-report.md"
+zh-CN = "docs/zh-CN/explanation/bench-report.md"
+title_en = "Benchmark report"
+title_zh = "性能报告"
+section = "explanation"
+source_sha256 = "a620ab221c3fee6cdd59940d641e8af6a5a5d9435663b390d788f0128d75f36e"
+translation_sha256 = "c692351832b9c44cba02f8779330664a47bddaa0d486ee7be1645d1dfd9233e2"
+
+[[pages]]
+id = "cli"
+en = "docs/en/reference/cli.md"
+zh-CN = "docs/zh-CN/reference/cli.md"
+title_en = "CLI reference"
+title_zh = "CLI 参考"
+section = "reference"
+source_sha256 = "bf4e253005064902ce17b53c8b09190cfc559f1277ab6f072bd44c92bb773f72"
+translation_sha256 = "83cb9be5009e258179295e718765f55547d8f1faa5d48cf15232806af5bc6856"
+
+[[pages]]
+id = "configuration"
+en = "docs/en/reference/configuration.md"
+zh-CN = "docs/zh-CN/reference/configuration.md"
+title_en = "Configuration files"
+title_zh = "配置文件"
+section = "reference"
+source_sha256 = "b05d76c9848320e769cc462591cd3edb1f8e0914ccc12ef8dce2b787504037fb"
+translation_sha256 = "4b0b6d3e33e2548f70d4907f9e2c204e318a2551d6febd60be55cdf74cfb60a8"
+
+[[pages]]
+id = "api"
+en = "docs/en/reference/api.md"
+zh-CN = "docs/zh-CN/reference/api.md"
+title_en = "Rust API"
+title_zh = "Rust API"
+section = "reference"
+source_sha256 = "3e5df2ed0b8a56411d3b20c237e1764a2b9be54f455ab89787300f2aa342bd3f"
+translation_sha256 = "1c7505faab8a09756cf96e639f175508c4951a7663b54193ac0b90572ec548d2"
+
+[[pages]]
+id = "api-python"
+en = "docs/en/reference/api-python.md"
+zh-CN = "docs/zh-CN/reference/api-python.md"
+title_en = "Python API"
+title_zh = "Python API"
+section = "reference"
+source_sha256 = "8c0fc1e53e44c20ace7cb5c87c26dff93436da88c0ae45804528c9f0305019db"
+translation_sha256 = "af55773823c41b392b8d23c40697484f07ee7f141426f3c1d0b1a28dbb0384b9"
+
+[[pages]]
+id = "localization"
+en = "docs/en/reference/localization.md"
+zh-CN = "docs/zh-CN/reference/localization.md"
+title_en = "Localization"
+title_zh = "本地化"
+section = "reference"
+source_sha256 = "839e1ba2731e359c0568408db54588dd6540d9fa6c38d51756579257bfff99ba"
+translation_sha256 = "bde21763180a84db9b8bfb54909611a3766ea50efc4c095017219e7dd5cb0fd8"
+
+[[pages]]
+id = "glossary"
+en = "docs/en/reference/glossary.md"
+zh-CN = "docs/zh-CN/reference/glossary.md"
+title_en = "Glossary"
+title_zh = "词汇表"
+section = "reference"
+source_sha256 = "6a0719ebd74f71f110f502ffe67b2f10cc7b048da665afc7042bd88925b006ae"
+translation_sha256 = "776c36315c89b297dbb04b9d423a49dfbd8f3948a4b49691492bca9968a5a16e"
+
+[[pages]]
+id = "adr"
+en = "docs/en/adr/index.md"
+zh-CN = "docs/zh-CN/adr/index.md"
+title_en = "Architecture decisions"
+title_zh = "架构决策"
+section = "history"
+source_sha256 = "b6a4519369613e2d7b85a43b45c97f0af49e8f19966a25444bb007c89a1990df"
+translation_sha256 = "f960ba7dbf46e92c40472c2d08a3baf112566702f88f4ea1f35b1d4eb1060fef"
+
+[[pages]]
+id = "release-evidence"
+en = "docs/en/history/releases.md"
+zh-CN = "docs/zh-CN/history/releases.md"
+title_en = "Release evidence"
+title_zh = "发布证据"
+section = "history"
+source_sha256 = "c2e06ba37c9b6af5acdd16618eeff6926f806f6f5f09db23d92c3340e177bf7a"
+translation_sha256 = "b194135a3856aff22e939fcdd0fc7cd3bafce3ea99c86bd1b7b9b60a5e84a6ce"
+
+[[pages]]
+id = "readme"
+en = "README.md"
+zh-CN = "README.zh-CN.md"
+source_sha256 = "99e1eb7d1608142fd298f33718441260c76bf8800d248453d9f033666193046b"
+translation_sha256 = "177609f95fedb572c92ec8da79c150f307498b3afa9b1b0111e86f82107ffadb"
+
+[[pages]]
+id = "python-readme"
+en = "crates/mqtt-py/README.md"
+zh-CN = "crates/mqtt-py/README.zh-CN.md"
+source_sha256 = "bcf16d95859bff0cca134c853c760760b7e24ce746dc98b6c8e3398972da13f3"
+translation_sha256 = "5a7cd22fc1c525b9d4a92915b5ca28db4ff8fce380eb67e7e3c6874424f50de3"

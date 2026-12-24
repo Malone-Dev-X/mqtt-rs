@@ -1,0 +1,140 @@
+# Configuration files
+
+`mqtt` reads two independent TOML configuration surfaces:
+
+- A broker configuration file passed explicitly with `mqtt broker --config <FILE>`.
+- A per-user client connection-profile file managed by `mqtt config`.
+
+## Broker configuration
+
+Pass `--config broker.toml` to `mqtt broker`. Missing fields use `BrokerConfig::default()`.
+CLI options that are present override matching TOML values: `--listen`, `--max-clients`,
+`--auth-file`, `--acl-file`, `--tls-cert`, `--tls-key`, `--tls-client-ca`, and
+`--publish-rate-limit-*` replace the corresponding fields. A non-empty `auth_file` or
+`--auth-file` enables `require_auth`. Configuration is validated before listeners bind.
+
+Duration fields use a TOML inline table with `secs` and `nanos`, not an integer.
+
+```toml
+listeners = ["mqtts://0.0.0.0:8883"]
+max_clients = 50000
+max_pending_connections = 128
+outbound_queue = 1024
+max_outbound_entries = 10000
+outbound_queue_max_bytes = 67108864
+offline_queue_max_entries = 10000
+offline_queue_max_bytes = 67108864
+will_outbox_max_entries = 10000
+will_outbox_max_bytes = 67108864
+retained_max_entries = 10000
+retained_max_bytes = 67108864
+overflow_policy = "disconnect"
+connect_timeout = { secs = 10, nanos = 0 }
+receive_maximum = 64
+topic_alias_max = 0
+max_subscriptions = 1024
+expiry_sweep_interval = { secs = 30, nanos = 0 }
+worker_threads = 0
+
+tls_cert = "./certs/server.crt"
+tls_key = "./certs/server.key"
+tls_client_ca = "./certs/ca.crt"
+auth_file = "./users.json"
+acl_file = "./acl.json"
+require_auth = true
+# store_backend = { redb = "data.mqtt.redb" }  # requires the redb-store feature
+```
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `listeners` | `["mqtt://127.0.0.1:1883"]` | Listener URIs (`mqtt`, `mqtts`, `ws`, `wss`); at least one is required. |
+| `max_clients` | `50000` | Concurrent client limit; must be positive. |
+| `max_pending_connections` | `128` | Global transport/MQTT handshake concurrency; must be positive. |
+| `outbound_queue` | `1024` | Per-connection outbound queue entries; must be positive. |
+| `max_outbound_entries` | `10000` | Held QoS exchanges per Session; must be positive. |
+| `outbound_queue_max_bytes` | `67108864` | Delivery-queue and Session byte budget; must be in `1..=u32::MAX`. |
+| `offline_queue_max_entries` | `10000` | Per-session offline queue entry limit. |
+| `offline_queue_max_bytes` | `67108864` | Per-session offline queue byte limit. |
+| `will_outbox_max_entries` | `10000` | Global Will notification outbox entries (redb only). |
+| `will_outbox_max_bytes` | `67108864` | Global Will notification outbox bytes (redb only). |
+| `retained_max_entries` | `10000` | Global retained-topic budget; 0 disables this dimension. |
+| `retained_max_bytes` | `67108864` | Global retained data-byte budget; 0 disables this dimension. |
+| `overflow_policy` | `"disconnect"` | Slow-consumer policy: `"disconnect"`, `"drop_new"`, or `"drop_old"`. |
+| `connect_timeout` | `{ secs = 10, nanos = 0 }` | Accept-to-admission budget including authentication. |
+| `receive_maximum` | `64` | Local MQTT 5 Receive Maximum; must be positive. |
+| `topic_alias_max` | `0` | Local MQTT 5 Topic Alias Maximum; 0 disables inbound aliases. |
+| `max_subscriptions` | `1024` | Per-session subscription limit; must be positive. |
+| `tls_cert`, `tls_key` | omitted | Server certificate and private key for `mqtts`/`wss`; provide both together. |
+| `tls_client_ca` | omitted | Client CA PEM for mutual TLS; requires the certificate/key pair. |
+| `require_auth` | `false` | Authentication switch; production-safe configurations require it. |
+| `auth_file` | omitted | Hashed `--auth-file` credentials JSON; a non-empty path enables authentication. |
+| `acl_file` | omitted | Principal-specific publish/subscribe ACL JSON. |
+| `expiry_sweep_interval` | `{ secs = 30, nanos = 0 }` | Background session/offline/retained expiry sweep interval; must be positive. |
+| `worker_threads` | `0` | Tokio worker threads; 0 uses the system default; `--workers` overrides the runtime count. |
+| `store_backend` | `"memory"` | `"memory"` or `{ redb = "path" }`; redb requires the `redb-store` feature. |
+| `publish_rate_limit_per_conn` | omitted | Per-connection inbound PUBLISH limit in messages/second; omit or 0 disables. |
+| `publish_rate_limit_global` | omitted | Global inbound PUBLISH limit in messages/second; omit or 0 disables. |
+| `allow_insecure_listener` | `false` | Library listener-guard opt-out; the CLI sets it after its own `--production`/warning check. |
+
+Invalid resource limits, a missing TLS certificate/key pair, or an unsafe `--production`
+configuration fail before any listener binds. See [authentication and TLS](../guides/auth-tls.md)
+and [security posture](../explanation/security-posture.md) for credential formats and the
+production guard.
+
+## CLI connection profiles
+
+`mqtt config` manages client connection profiles in a per-user TOML file. Path resolution
+uses the first available option:
+
+1. `MQTT_CLI_HOME`, used directly as the TOML file path.
+2. `%USERPROFILE%/.mqtt/cli.toml`.
+3. `.mqtt-cli.toml` in the current directory.
+
+```bash
+mqtt config add dev --uri mqtt://127.0.0.1:1883 --username alice --ca ./ca.pem
+mqtt config use dev
+mqtt config list
+mqtt config remove dev
+```
+
+`config add` creates or replaces a named profile; `use` sets the top-level `default`;
+`list` prints the TOML file; `remove` deletes the profile and clears `default` if it
+matched. The generated format is:
+
+```toml
+default = "dev"
+
+[profiles.dev]
+name = "dev"
+uri = "mqtt://127.0.0.1:1883"
+username = "alice"
+ca = "./ca.pem"
+# cert = "./client.crt"
+# key = "./client.key"
+```
+
+| Field | Meaning |
+| --- | --- |
+| `default` | Default profile name when no explicit URI or `--profile` is given. |
+| `profiles.<name>.name` | Profile name stored in the entry. |
+| `profiles.<name>.uri` | MQTT connection URI applied to client commands. |
+| `profiles.<name>.ca` | CA certificate path stored with the profile. |
+| `profiles.<name>.cert` | Client certificate path stored with the profile. |
+| `profiles.<name>.key` | Client private key path stored with the profile. |
+| `profiles.<name>.username` | Username stored with the profile. |
+
+For `pub`, `sub`, and `bench`, URI precedence is: explicit `-u/--uri`, then `-p/--profile`,
+then `default`, then `mqtt://127.0.0.1:1883`. `broker`, `config`, `auth-hash`, and
+`completions` do not resolve profile URIs.
+
+> [!NOTE]
+> Current CLI client commands apply only the profile `uri`. The optional `ca`, `cert`,
+> `key`, and `username` fields are stored for profile metadata but are not automatically
+> applied as TLS or authentication settings. Use the Python or Rust client APIs for custom
+> client TLS material; CLI connection credentials are supplied through URI userinfo.
+
+## Related
+
+- [CLI reference](cli.md).
+- [Persistence guide](../guides/persistence.md): broker `store_backend`.
+- [Authentication and TLS](../guides/auth-tls.md).

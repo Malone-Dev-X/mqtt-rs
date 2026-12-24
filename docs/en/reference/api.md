@@ -1,0 +1,119 @@
+# Rust API reference
+
+Generate complete canonical Rustdoc with `cargo doc --workspace --no-deps`
+(`target/doc/<target>/index.html`). The matrix identifies package names, library
+targets, and roles; the declarations below are extracted from actual Rust definitions
+at documentation build time. Private implementation details in a declaration do not
+make them public APIs. Rustdoc remains the comprehensive member-level reference.
+
+## Package matrix
+
+| Cargo package | Rust target | Role |
+| --- | --- | --- |
+| `rs-mqtt-proto` | `mqtt_proto` | Validated protocol values; zero I/O, `no_std + alloc` |
+| `rs-mqtt-codec` | `mqtt_codec` | Framing and tokio-util Codec, no business logic |
+| `rs-mqtt-session` | `mqtt_session` | Injected-time connection state machine, `no_std + alloc` |
+| `rs-mqtt-router` | `mqtt_router` | Subscription Trie, retained index, shared matching |
+| `rs-mqtt-transport` | `mqtt_transport` | TCP/TLS/WS byte streams and listeners |
+| `rs-mqtt-broker` | `mqtt_broker` | Actors, registry, storage, authentication/ACL |
+| `rs-mqtt-client` | `mqtt_client` | Reconnection, bounded offline buffering, events |
+| `rs-mqtt-py-core` | `mqtt_py_core` | Internal pure Python-binding logic, not a separate Python API |
+| `rs-mqtt-cli` | `mqtt` binary | broker/pub/sub/bench/config/auth-hash/completions; [CLI reference](cli.md) |
+| `rs-mqtt-py` | `pyrs_mqtt` | PyO3 sync/asyncio bindings; [Python reference](api-python.md) |
+| `rs-mqtt-i18n` | `mqtt_i18n` | Shared std-only embedded localization catalogs and immutable contexts |
+
+## Python boundary
+
+`Client` supports connect/publish/subscribe/subscribe_many/unsubscribe/disconnect,
+Paho-style loop methods, callback setters, TLS, timeout/backoff, credentials, and
+Will configuration. `AsyncClient` methods remain synchronous; `Events.next()` is
+blocking. One-shot helpers are available as `pyrs_mqtt.publish.single/multiple`.
+The authoritative signatures and every
+member's paired description are in the [Python reference](api-python.md).
+
+Build with `maturin build -m crates/mqtt-py/Cargo.toml`, then install the compatible
+wheel with `uv pip install target/wheels/pyrs_mqtt-*.whl`.
+
+## Examples
+
+- Rust: `crates/mqtt-client/examples/{basic_pubsub,event_pump,mqtt31}.rs` and
+  `crates/mqtt-broker/examples/{soak,retained_perf,enhanced_auth}.rs`.
+- Python: `examples/python/{sync_example,async_example,pub_sub_retain,pub_sub_lwt,pub_sub_shared,pub_sub_mqtt31,pub_sub_mqttv5,pub_sub_tls}.py`.
+- Interop: `examples/interop_paho.py`, `examples/cli/quickstart.sh`, `examples/bench_mpub.sh`.
+- Complete example inventory and prerequisites: repository `examples/README.md`.
+- [Tutorial](../tutorial/getting-started.md); crate `lib.rs` Rustdoc explains internal contracts.
+
+## Initial enhanced authentication
+
+The broker exports `AuthReply` and `EnhancedAuthSession`, created by the optional
+`Authenticator::begin_enhanced_auth` factory; existing authentication and
+reauthentication callbacks keep their signatures. The client exports `EnhancedAuth`
+and `AuthSession` with required `initial_data`, `respond` and `finish` methods.
+Final verification precedes Session recovery and `Connected`; factories create new
+state on every attempt. See the [authentication guide](../guides/auth-tls.md) for
+wire checks, data limits, deadlines, cancellation and the runnable example.
+
+`ClientConfig` gains `enhanced_auth: Option<EnhancedAuth>` (default `None`). Builder
+and `..Default::default()` construction remain usable; complete struct literals
+must add the field. MQTT 3.1/3.1.1 configurations reject enhanced authentication
+before network access or factory invocation. Python/CLI callbacks and client
+reauthentication initiation are not exposed.
+
+## Packet-size APIs and source compatibility
+
+`Publish::encoded_len(version)` measures a complete PUBLISH;
+`Properties::encoded_len(version)` includes the MQTT 5 property-length prefix and
+returns zero for MQTT 3. Both are allocation-free. The codec exposes
+`encoded_packet_len(&packet, version)` and `fit_optional_diagnostics(packet, version, max)`
+using its serializer. The latter removes only permitted optional diagnostic properties.
+
+`MqttCodec::new(version, max)` and `with_default_limit(version)` still configure
+receive limits only. `set_outbound_max_packet_size(max)` configures the independent
+writer limit; `outbound_max_packet_size()` reads it. Its default is `u32::MAX`.
+Oversized encoding leaves the destination buffer unchanged.
+
+`SessionConfig` adds `max_packet_size: u32` (outbound, default `u32::MAX`) and
+`protocol_version: ProtocolVersion` (default V5). Complete struct literals must add
+both fields; MQTT 3 Session users must select the matching version. The
+`max_packet_size(max)` builder and `Session::validate_outbound(&message)` support
+admission before state changes. Both connection Actors set the version and peer limit.
+
+`CodecError::PacketTooLarge` changes from `{ max }` to `{ size: usize, max: u32 }`;
+`SessionError` and `ClientError` add the same variant. Downstream exhaustive enum
+matches and field patterns may require updates. CLI and Python render localized
+diagnostics through their existing error/exception paths. See
+[limits and reconnect behavior](../explanation/architecture.md#backpressure-and-limits).
+
+## Typed error details and source compatibility
+
+Library errors use `thiserror` for typed variants and original `source()` chains.
+CLI command failures use a separate, safe `miette` presentation object; runtime
+events use structured `tracing`. Library `Display` remains deterministic English.
+CLI/Python adapters translate known variants and sanitize dynamic display values
+and causes without changing the stored Rust errors. OS/dependency wording remains
+opaque; authentication/ACL and enhanced-auth callback failures remain generic.
+
+This pre-1.0 change intentionally refines public Rust error payloads:
+
+- `ClientError::Connect` takes `ClientConnectError` (typed transport or `Opaque`),
+  and `ClientError::Codec` takes `ClientCodecError` (typed codec/session or `Opaque`).
+  Conversions retain the established packet-size, I/O, and protocol categories.
+- Broker protocol, store, builder, auth-file, and ACL-file details use typed
+  payloads; broker transport wraps `TransportError`. Backend/file/JSON failures
+  retain their original sources.
+- `TransportError::TlsConfig` takes `TlsConfigError`; `TlsMaterial` retains the
+  dependency source instead of a pre-rendered string.
+
+Downstream constructors and exhaustive matches must use these payloads. Inspect
+variants/sources rather than matching `Display`. CLI exit codes, Python exception
+classes, MQTT data/reason codes, persistence semantics, and `no_std` core support
+remain unchanged. `mqtt_i18n::sanitize_diagnostic` is a presentation helper, not
+a mutation of the source chain or application data.
+
+## Documented public declarations
+
+The inventory independently checks project-owned crate-root declarations and re-exports for paired descriptions.
+Error variants have paired explanations. Standard Rust `Display` remains
+deterministic English; presentation adapters supply localized diagnostics.
+
+<!-- API:RUST -->

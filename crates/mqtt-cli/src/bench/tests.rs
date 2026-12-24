@@ -1,0 +1,80 @@
+use super::Counters;
+
+mod publisher;
+mod subscriber;
+
+#[test]
+fn publisher_shares_preserve_the_worker_budget() {
+    for (rate, connections) in [(10, 3), (2, 5), (10000, 1000), (u32::MAX, 2)] {
+        let shares: Vec<_> = (0..connections)
+            .map(|index| super::publisher_rate(rate, connections, index))
+            .collect();
+        assert_eq!(
+            shares.iter().copied().map(u64::from).sum::<u64>(),
+            u64::from(rate)
+        );
+        assert!(shares.iter().all(|share| share.abs_diff(shares[0]) <= 1));
+    }
+}
+
+#[test]
+fn missing_and_malformed_worker_counts_are_distinct_from_zero() {
+    use super::workers::parse_u64_line;
+    assert!(matches!(
+        parse_u64_line("delivered: 0 (0%)", "delivered:"),
+        Ok(0)
+    ));
+    assert!(parse_u64_line("published: 1", "delivered:").is_err());
+    assert!(parse_u64_line("delivered: ?", "delivered:").is_err());
+}
+
+#[test]
+fn latency_storage_stays_bounded_as_publications_accumulate() {
+    let counters = Counters::new();
+    let mut samples = counters
+        .latencies
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    for value in 0..131_072 {
+        samples.push(f64::from(value));
+    }
+    assert!(
+        samples.len() <= 65_536,
+        "sample storage grew to {}",
+        samples.len()
+    );
+}
+
+#[tokio::test]
+async fn publisher_waits_for_connack_before_starting_duration()
+-> Result<(), Box<dyn std::error::Error>> {
+    use super::{PublisherCfg, Xorshift, bench_publisher};
+    use std::{sync::Arc, time::Duration};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let mut publisher = tokio::spawn(bench_publisher(PublisherCfg {
+        uri: format!("mqtt://{}", listener.local_addr()?),
+        rate: 1,
+        duration: 1,
+        payload: vec![1],
+        qos: mqtt_proto::QoS::AtMostOnce,
+        counters: Arc::new(Counters::new()),
+        quiet: true,
+        generate: false,
+        worker: 0,
+        rng: Box::new(Xorshift(1)),
+        conn_index: 0,
+    }));
+    let (_stream, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept()).await??;
+    let waiting = tokio::time::timeout(Duration::from_millis(1500), &mut publisher)
+        .await
+        .is_err();
+    if waiting {
+        publisher.abort();
+        let _ = publisher.await;
+    }
+    assert!(
+        waiting,
+        "benchmark duration elapsed without receiving CONNACK"
+    );
+    Ok(())
+}

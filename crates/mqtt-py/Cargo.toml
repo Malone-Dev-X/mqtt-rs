@@ -1,0 +1,38 @@
+[package]
+name = "rs-mqtt-py"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation.workspace = true
+readme = "README.md"
+authors.workspace = true
+description = "Python bindings for mqtt-rs (pyo3, sync + asyncio)"
+
+# cdylib packages the wheel; rlib supports tests and doctests.
+[lib]
+name = "pyrs_mqtt"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mqtt-client = { workspace = true }
+mqtt-codec = { workspace = true }
+mqtt-session = { workspace = true }
+mqtt-i18n = { workspace = true }
+mqtt-proto = { workspace = true, features = ["std"] }
+mqtt-py-core = { workspace = true }
+mqtt-transport = { workspace = true }
+bytes = { workspace = true, features = ["std"] }
+tokio = { workspace = true }
+futures = { workspace = true }
+tracing = { workspace = true }
+pyo3 = { workspace = true, features = ["multiple-pymethods"] }
+pyo3-async-runtimes = { workspace = true }
+
+[features]
+# ABI floors (abi3-py39 + abi3t-py315) come from the workspace pyo3 dependency;
+# maturin enables extension-module mode for wheel builds and Rust tests link to Python.
+
+[lints]
+workspace = true

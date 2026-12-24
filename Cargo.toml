@@ -1,0 +1,120 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/mqtt-proto",
+    "crates/mqtt-codec",
+    "crates/mqtt-session",
+    "crates/mqtt-router",
+    "crates/mqtt-transport",
+    "crates/mqtt-broker",
+    "crates/mqtt-client",
+    "crates/mqtt-i18n",
+    "crates/mqtt-cli",
+    "crates/mqtt-py-core",
+    "crates/mqtt-py",
+]
+
+# mqtt-py 的 wheel 由 maturin 单独打包（cdylib）；此处仍纳入 workspace 以便
+# `cargo test --workspace` 覆盖其 GIL/类型测试（ADR-0009：纳入 workspace 测试，wheel 仍走 maturin）。
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/Malone-Dev-X/mqtt-rs"
+documentation = "https://malone-dev-x.github.io/mqtt-rs/en/"
+readme = "README.md"
+authors = ["mqtt-rs authors"]
+
+[workspace.dependencies]
+# 协议/字节核心
+# 依赖别名保留现有源码导入名；`package` 是统一的 rs-mqtt-* 发布名。
+# no_std 依赖在 workspace 关闭默认特性，std 消费方显式启用。
+mqtt-proto = { package = "rs-mqtt-proto", version = "0.1.0", path = "crates/mqtt-proto", default-features = false }
+mqtt-codec = { package = "rs-mqtt-codec", version = "0.1.0", path = "crates/mqtt-codec" }
+mqtt-session = { package = "rs-mqtt-session", version = "0.1.0", path = "crates/mqtt-session" }
+mqtt-router = { package = "rs-mqtt-router", version = "0.1.0", path = "crates/mqtt-router" }
+mqtt-transport = { package = "rs-mqtt-transport", version = "0.1.0", path = "crates/mqtt-transport" }
+mqtt-broker = { package = "rs-mqtt-broker", version = "0.1.0", path = "crates/mqtt-broker" }
+mqtt-client = { package = "rs-mqtt-client", version = "0.1.0", path = "crates/mqtt-client" }
+mqtt-i18n = { package = "rs-mqtt-i18n", version = "0.1.0", path = "crates/mqtt-i18n" }
+mqtt-py-core = { package = "rs-mqtt-py-core", version = "0.1.0", path = "crates/mqtt-py-core" }
+
+bytes = { version = "1.10", default-features = false }
+thiserror = { version = "2.0", default-features = false }
+tokio = { version = "1.54.1", default-features = false, features = ["rt-multi-thread", "macros", "io-util", "net", "sync", "time", "signal"] }
+tokio-util = { version = "0.7", default-features = false, features = ["codec"] }
+tracing = "0.1"
+# 可执行文件的全局分配器：可归还积压后的空闲页（ADR-0019）。
+mimalloc = "3.7"
+
+# 异步传输
+tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["rustls-tls-webpki-roots"] }
+http = "1"
+url = "2.5"
+
+# 并发/存储
+dashmap = "6.1"
+parking_lot = "0.13"
+# 持久化后端：redb（纯 Rust 嵌入式 KV，mqtt-broker 可选 feature `redb-store`；ADR-0012）。
+redb = "5.0.1"
+
+# 配置/CLI
+clap = { version = "4.6.9", features = ["derive"] }
+clap_complete = "4.5"
+# CLI 工程选型：交互 dialoguer / 进度 indicatif / 终端能力与颜色 console / 应用层诊断 miette
+dialoguer = "0.12"
+indicatif = "0.18"
+console = "0.16"
+miette = { version = "7", features = ["fancy-no-backtrace"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1.2"
+
+# 可观测
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+metrics = "0.25"
+
+# 加密（auth 文件加盐迭代 SHA-256 凭据哈希，v010 P0-4）
+sha2 = "0.11"
+
+# 测试
+proptest = "1.8"
+futures = "0.3"
+rand = "0.10"
+
+# 基准：CodSpeed 的 Divan 兼容层，源码以 divan 名称导入。
+divan = { package = "codspeed-divan-compat", version = "6.2.0" }
+
+# Python 绑定（mqtt-py / maturin）
+# 0.30 起修 RUSTSEC-2026-0176/0177（PyList/PyTuple nth 越界读、new_closure 缺 Sync 界）。
+# 0.27→0.30 无破坏性变更（mqtt-py 编译 + 3 单测过，见 ADR-0013）。
+# 稳定 ABI：普通 CPython 最低为 Python 3.9，自由线程 CPython 最低为 Python 3.15。
+pyo3 = { version = "0.30.1", features = ["experimental-async", "auto-initialize", "abi3-py39", "abi3t-py315"] }
+pyo3-async-runtimes = { version = "0.30", features = ["tokio-runtime"] }
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"
+
+[profile.bench]
+inherits = "release"
+
+# Workspace unsafe-code policy, also explicitly enforced by mqtt-py.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+undocumented_unsafe_blocks = "deny"

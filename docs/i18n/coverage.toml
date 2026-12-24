@@ -1,0 +1,57 @@
+# Every current owned runtime surface is scanned; tests are not runtime presentation.
+runtime_sources = [
+    "crates/mqtt-cli/src/**/*.rs",
+    "crates/mqtt-py/src/**/*.rs",
+]
+runtime_exclude = ["**/tests.rs", "**/tests/**"]
+
+# Multilingual payloads and fixture strings are preserved; only comments/docstrings are checked here.
+canonical_sources = [
+    "crates/**/*.rs",
+    "crates/mqtt-py/**/*.py",
+    "crates/mqtt-py/*.pyi",
+]
+
+# Each invariant entry below requires a literal, a precise category, and a reason.
+# Project-owned human diagnostics must use the catalogs instead of an exclusion.
+[[invariants]]
+path = "crates/mqtt-cli/src/bench/publisher.rs"
+value = "bench-w{worker}-pub-{conn_index}"
+kind = "protocol-token"
+reason = "Generated MQTT client identifier used to keep benchmark publishers distinct."
+
+[[invariants]]
+path = "crates/mqtt-cli/src/i18n/metadata.rs"
+value = "cli-color-{v}"
+kind = "binding-metadata"
+reason = "Dynamic catalog lookup key; the displayed color description comes from the selected locale."
+
+[[invariants]]
+path = "crates/mqtt-py/src/publish_helper.rs"
+value = "publish"
+kind = "binding-metadata"
+reason = "Stable Python submodule name exposed as part of the public binding API."
+
+[[invariants]]
+path = "crates/mqtt-py/src/publish_helper.rs"
+value = "mqtt-rs-helper-{}-{}"
+kind = "protocol-token"
+reason = "Generated MQTT client identifier keeps concurrent one-shot helpers distinct."
+
+[[invariants]]
+path = "crates/mqtt-cli/src/bench/subscriber.rs"
+value = "SUB-STALL client_id={} t_ms={} gap_ms={} real_div_ms={}"
+kind = "machine-output"
+reason = "No-space structured benchmark stall diagnostic parsed from stderr; not operator-localized text."
+
+[[invariants]]
+path = "crates/mqtt-cli/src/broker/metrics.rs"
+value = "metrics recorder already installed; skipping snapshot logging"
+kind = "machine-output"
+reason = "Structured tracing warning for the process-global recorder, not a localized user-facing error."
+
+[[invariants]]
+path = "crates/mqtt-cli/src/broker/metrics.rs"
+value = "broker metrics snapshot"
+kind = "machine-output"
+reason = "Structured tracing event name carrying the metric `line`; values stay machine-readable."

@@ -1,0 +1,76 @@
+# rumdl configuration file
+
+# Inherit settings from another config file (relative to this file's directory)
+# extends = "../base.rumdl.toml"
+
+# Global configuration options
+[global]
+# List of rules to disable (uncomment and modify as needed)
+# disable = ["MD013", "MD033"]
+# MD033 — AGENTS.md may contain non-HTML angle markers
+# MD041 — AGENTS.md starts with a section heading
+# MD075 — ADR tables may omit a header row
+# 本仓库中文标题常长，允许标题周围无空行
+extend-disable = ["MD022", "MD033", "MD041", "MD075", "MD028"]
+
+# List of rules to enable exclusively (replaces defaults; only these rules will run)
+# enable = ["MD001", "MD003", "MD004"]
+
+# Additional rules to enable on top of defaults (additive, does not replace)
+# Use this to activate opt-in rules like MD060, MD063, MD072, MD073, MD074
+# extend-enable = ["MD060", "MD063"]
+
+# Additional rules to disable on top of the disable list (additive)
+# extend-disable = ["MD041"]
+
+# 本仓库使用 Zensical（MkDocs 系）。启用 mkdocs flavor，
+# 让 rumdl 理解 admonition/内容 tabs/mkdocstrings 等语法，避免误报。
+flavor = "mkdocs"
+
+# 项目内非源文件不 lint。
+exclude = [
+    ".git",
+    ".github",
+    "site/",
+    "target/",
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+
+    # 项目指令文件（非用户面文档）。
+    "AGENTS.md",
+]
+
+# 尊重 gitignore（site/ 已被忽略，再保险一次）。
+respect-gitignore = true
+
+# Rule-specific configurations (uncomment and modify as needed)
+
+# [MD003]
+# style = "atx"  # Heading style (atx, atx_closed, setext)
+
+# [MD004]
+# style = "asterisk"  # Unordered list style (asterisk, plus, dash, consistent)
+
+# [MD007]
+# indent = 4  # Unordered list indentation
+
+# [MD013]
+# line-length = 100  # 行宽（中文 + 表格，80 偏紧）
+# code-blocks = false
+# tables = false
+# headings = true
+
+[MD013]
+line-length = 160
+code-blocks = false
+tables = false
+
+# [MD007] 嵌套缩进 4 格（与 mkdocs 兼容；本仓 Python 代码亦 4 格）。
+[MD007]
+indent = 4
+
+# 项目指令文件（非用户面文档），不参与 lint。
+[per-file-flavor]
+"AGENTS.md" = "none"

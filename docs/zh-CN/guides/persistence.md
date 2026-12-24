@@ -1,0 +1,108 @@
+# 持久化：redb 跨崩溃保留（How-To）
+
+目标：broker 重启后恢复**已提交**数据（会话、离线消息、出站交换、入站持久化、保留消息）。
+默认后端是内存（无跨崩溃保留）；`redb-store` feature 提供嵌入式 KV 持久化（ADR-0012）。
+
+## 1. 启用
+
+redb 是可选 feature，需构建时开启：
+
+```bash
+cargo build -p rs-mqtt-cli --features redb-store
+```
+
+> [!NOTE]
+> CLI 的 `redb-store` feature 启用 broker 后端。配置选择 `Redb` 而未编译该 feature 时，
+> 启动会在绑定任何 listener 之前失败。
+
+程序化（Rust，`BrokerConfig`）：
+
+```rust
+use mqtt_broker::{BrokerConfig, StoreBackend, shared_with_backend};
+
+let cfg = BrokerConfig {
+    store_backend: StoreBackend::Redb("data.mqtt.redb".into()),
+    ..BrokerConfig::default()
+};
+let shared = shared_with_backend(cfg)?;
+```
+
+CLI 配置文件（`--config broker.toml`，serde 外部标记）：
+
+```toml
+# broker.toml
+store_backend = { redb = "data.mqtt.redb" }
+```
+
+完整的 broker TOML 字段、默认值及 CLI 覆盖规则见[配置文件](../reference/configuration.md)。
+
+## 2. 语义
+
+- **会话**：保存主体和完整订阅选项，包括 QoS、No Local、RAP、Retain Handling 和 Subscription Identifier。
+  过滤器保留空层级和共享前缀；订阅变化在 SUBACK／UNSUBACK 前提交。启动恢复经过 ACL 检查的路由，
+  使重启后的离线新消息在发布方收到确认前落盘。
+- **离线消息**：由 `MessageStore` 持有，每条消息在同一后端事务中从离线队列转入出站交换，之后才发送 PUBLISH。
+  重放遵循对端接收窗口，尚未交接的消息继续留在存储中。持久订阅者在线时的 QoS 1／2 投递也先进入该队列，
+  再确认发布方，避免断开／接管丢弃等待消息；在线时同样使用 `offline_queue_max_entries/bytes` 上限及溢出策略。
+- **入站 QoS1**：先落盘，PUBACK 写出后清理；**QoS2**：先落盘后 PUBREC，收到 PUBREL 时投递一次，
+  清理入站记录提交后才发送 PUBCOMP。入站与出站编号相互独立。
+  QoS 1 PUBLISH 复用尚待 PUBREL 的入站 QoS 2 编号时，原记录保持不变。
+  MQTT 5 返回 PUBACK `0x91`（报文标识符已占用），MQTT 3.1.1 关闭连接。
+- **出站**：保存原 PUBLISH、握手阶段和发送序号；收到成功 PUBREC 后，先保存等待 PUBCOMP 的阶段再发 PUBREL。
+  恢复使用原编号，等待 PUBCOMP 时重发 PUBREL，否则以 DUP=1 重发 PUBLISH；存储保留完整主题，不保存连接别名。
+- **重放窗口**：遵守新连接窗口，编号回绕后仍按原发送顺序恢复；超过连接通道或窗口容量的记录继续保留。
+  PUBREL 不消耗 PUBLISH 配额。Clean Start 和会话过期清除两个方向的交换状态。
+- **会话保留**：MQTT 5 Clean Start 只重置旧会话，新会话断线保留由 Session Expiry Interval 决定；
+  MQTT 3 仍按 Clean Session 处理。
+- **延迟遗嘱**：保留消息、持久接收者队列、通知 outbox 与遗嘱删除联合提交；会话代次防止旧路由投向新会话。
+  会话删除原子清理元数据、交换、离线队列与持久唤醒通知。
+  `will_outbox_max_entries` 和 `will_outbox_max_bytes` 限制独立通知预算；持久唤醒按会话合并，
+  非持久通知绑定原连接与启动代次。非持久通知先提交删除，再向通道尝试一次，之后崩溃可能丢失该投递，
+  不提供端到端恰好一次保证。
+- **Message Expiry**：后台 `sweep_once` 定时清理过期离线/保留消息（`mqtt_{offline,retained}_expired_purged_total` 计数）。
+  删除会话时持有同 client-ID 准入锁，跳过活跃／清理中实例并重新检查当前期限；retained 删除在写事务中
+  重新检查期限，保留初次扫描后提交的新值。
+  会话、离线和 retained 期限以墙钟毫秒写盘、以单调时间在进程内计时；停机时间计入过期。
+  主机墙钟变化会影响重启时重建的期限。
+- **失败传播**：存储方法返回 `StoreResult`，区分记录不存在、后端失败与记录损坏；读取或提交失败会阻止依赖该操作的确认或发送。
+  首次订阅的 retained 投递进入完整动作执行器，保留属性、QoS 和 RETAIN=1。
+- **保留消息预算**：`retained_max_entries` 和 `retained_max_bytes` 限制保留主题总数与计费字节数（0 = 不限；
+  默认 10 000 条 / 64 MiB）。计费 = UTF-8 主题 + 载荷 + 编码后属性。
+  超限时 RETAIN=1 的 PUBLISH 被拒绝：QoS 1 返回 PUBACK `0x97`，QoS 2 返回 PUBREC `0x97`；
+  已有保留值保持不变。
+
+## 3. 验证与限制
+
+- `redb_stores_survive_restart`：写 → drop → 重开断言 4 类数据在（跨重启保留）。
+- `tests/persistence.rs`：重开 redb 后通过真实连接完成 QoS 1／2 交换，覆盖 PUBREL 阶段、入站 QoS 2、
+  原编号／顺序及窗口为 1 的恢复。
+- 在对端收到 PUBREC 或 PUBREL 后中止连接任务并重开 redb，验证入站消息仅投递一次、
+  出站 PUBREL 沿用原包编号，并在握手完成后再次重开确认待处理记录已清除。
+- 旧 PUBLISH-only 记录继续可读；旧实现未保存的阶段与顺序无法重建，按等待 PUBACK／PUBREC 和编号顺序解释。
+- 客户端只在内存中保留重连状态；Session Present 为真时恢复交换，新 broker 会话则重新发布应用消息，
+  可能重复先前投递。broker 的 redb 不提供客户端磁盘存储。
+- 缺少主体的旧会话不能建立归属，因此拒绝恢复。旧 `queued_outbound` 元数据不是持久离线队列；
+  当前离线消息只通过 `MessageStore` 保存。非空旧队列会使启动／恢复失败，保留原数据，须显式迁移。
+- 回归覆盖单窗口重放、完整订阅快照、重开后的过期、离线新消息持续落盘、retained 交换、后端读取／同步提交失败、
+  损坏记录和原子离线交接；真实 CLI 进程强制结束后重启验证 retained 恢复。
+- 确定性回归还覆盖在线投递恢复、暂停旧实例清理、过时过期扫描、PUBCOMP 前入站清除失败、
+  恢复后包 ID 复用及扫描与删除之间替换 retained。
+- `cargo test --locked -p rs-mqtt-broker --features redb-store --lib store_redb::tests`
+  在会话、离线、出站、入站和保留消息五类表的后端写入时注入 `StorageFull`，重开后核对上次提交值并验证恢复写入。
+- `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` 在连接仍打开时强制终止 broker，
+  覆盖 SUBACK、离线发布确认、部分 QoS 1 确认、PUBREC、PUBREL 和 QoS 2 完成后的恢复，核对顺序、DUP、报文 ID 及握手阶段。
+- **保留预算回归**：`store::retained::tests` 覆盖内存后端的含旧计费、拒绝保留旧值、预算内替换与过期计费复用；
+  `store_redb::retained::tests` 对应覆盖写事务内拒绝、`can_set` 读事务一致性，以及重开保留
+  超预算存量而不删除。`actor::tests::retained_quota` 验证 clean-start 与持久会话下 QoS 1
+  PUBACK `0x97`、QoS 2 PUBREC `0x97`、PUBREL 批次拒绝保持交换挂起且不发出成功 PUBCOMP，
+  以及 `0x97` 拒绝后报文 ID 复用。
+- Will 发布与启动期 Will 恢复对保留配额拒绝保持容忍：跳过保留写入（计入
+  `mqtt_retained_quota_rejected_total` 并记录日志），订阅者仍收到 Will；配额拒绝不会
+  使 CONNECT 握手失败，也不中断兄弟 Will 记录的恢复。
+- 这些检查不证明多接收者扇出的整体原子性、所有指令点的崩溃行为、真实文件系统写满或 SLO 级持久化吞吐。
+  存储调用仍在 Actor 中同步执行，其延迟影响需要测量。
+
+## 相关
+
+- [架构（Explanation）](../explanation/architecture.md)：存储 trait（`SessionStore`/`MessageStore`/`RetainedStore`）。
+- [协议合规（Explanation）](../explanation/conformance.md)：ADR-0012 持久化 + 崩溃重放测试。

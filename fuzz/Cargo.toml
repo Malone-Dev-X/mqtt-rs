@@ -1,0 +1,23 @@
+[package]
+name = "mqtt-rs-fuzz"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+mqtt-codec = { package = "rs-mqtt-codec", path = "../crates/mqtt-codec" }
+mqtt-proto = { package = "rs-mqtt-proto", path = "../crates/mqtt-proto" }
+bytes = "1"
+
+[[bin]]
+name = "codec_decode"
+path = "fuzz_targets/codec_decode.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = true

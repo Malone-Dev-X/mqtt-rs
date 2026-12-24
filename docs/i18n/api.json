@@ -1,0 +1,2777 @@
+{
+  "python": {
+    "pyrs_mqtt.Message": {
+      "en": "An MQTT message value carrying topic, bytes, QoS, retained flag, and user properties.",
+      "zh-CN": "MQTT 消息值，包含主题、载荷字节、QoS、保留标记和用户属性。",
+      "signature_sha256": "4b6f551bde8210126d0de255dc0c5c142a078c3c5cf46e427da3c6d5366ef797",
+      "source_sha256": "f0d2eebb3a33ae51afed85781627c1c4eb4ee60e08b1ea35c597dcdc77452875",
+      "translation_sha256": "9bb02601539be0d94c7828b1b41774637de8c0c608cd4e6416de259e453c3b39"
+    },
+    "pyrs_mqtt.Message.topic": {
+      "en": "Validated MQTT topic name; application data is never translated.",
+      "zh-CN": "经过校验的 MQTT 主题名，应用数据不翻译。",
+      "signature_sha256": "d8967f6ddb2abf0eeb208881f55c33653cbc5597df7e166b6c2349cfb48ed271",
+      "source_sha256": "21d0271c34865f0268d3603e7b202e3bf882184713e1d37132022bd638adb496",
+      "translation_sha256": "999082aebec722308f340a9b2469a611d1bb3c4d4fe175dd1520689e5c1c80bf"
+    },
+    "pyrs_mqtt.Message.payload": {
+      "en": "Original message payload bytes, preserved without localization.",
+      "zh-CN": "原始消息载荷字节，不受本地化影响。",
+      "signature_sha256": "d848667b1f843098d307019d94b0e4cfd4e61b1aa5d91181509073ad22ec62db",
+      "source_sha256": "08b3e70a15a6db7ce985a48af8bebc5e21bb5af43bec741db0d8bc7dc6641c2f",
+      "translation_sha256": "8e127edcd1e6c24f9b60980a78474fb59c71e2e983616fa17659151518b373f8"
+    },
+    "pyrs_mqtt.Message.qos": {
+      "en": "Quality of service: 0 at most once, 1 at least once, 2 exactly once at the protocol level.",
+      "zh-CN": "服务质量：0 至多一次、1 至少一次、2 协议层恰好一次。",
+      "signature_sha256": "d9068c191837b440f62a02f68f78c70174833bda01c123cf44301ad3f82e56bc",
+      "source_sha256": "4d4826e577ae10e35b1ad6f5de39106b857aee1a4a53457a61eadb8f87cd2930",
+      "translation_sha256": "b56f1b5a36d63f7d8fc21bfa7e79598ad3a2305553a4678c73ccc280a97bac42"
+    },
+    "pyrs_mqtt.Message.retain": {
+      "en": "Whether this message is retained; empty retained payload deletes the stored value.",
+      "zh-CN": "消息保留标记；空保留载荷用于删除已存的保留值。",
+      "signature_sha256": "ac245493dda05af95fffe9b43383ac7d1706d7c3f3061204aa7f849a596cbf0a",
+      "source_sha256": "a6b9ad5fd5c79e68aade5fed805d0f27d3b6ca0e988cf076c0ed356acf5b3df1",
+      "translation_sha256": "1f79c2ba6304d8eeff5324c757ec3e16724e7d55d4d621d054fb22a0a7682507"
+    },
+    "pyrs_mqtt.Message.properties": {
+      "en": "MQTT 5 User Property key/value pairs, preserved as application values.",
+      "zh-CN": "MQTT 5 User Property 键值对，按应用原值保留。",
+      "signature_sha256": "c29a3f2916156d06feba34fdf7bbd6cd33af99e51295a9703053f9a807060e8c",
+      "source_sha256": "d37e14bf4e347ccfb1da293f0cf34816981ffe118442592284d470a75788ea39",
+      "translation_sha256": "60317342e0273501655c0a71b77bf4c2a6b19768b87144abcf28f048a3959fe4"
+    },
+    "pyrs_mqtt.Message.__init__": {
+      "en": "Construct a message with QoS 0, 1 or 2. Invalid QoS values within the byte range raise ValueError.",
+      "zh-CN": "使用 QoS 0、1 或 2 创建消息。字节范围内的非法 QoS 抛出 ValueError。",
+      "signature_sha256": "40e499e9c61f06b644b8d05e73209d457f92f7c524ee82dc491424998d41c28b",
+      "source_sha256": "cd38da81173b070396d4623e4a5496c2b156e3c16933673c1a7d9f7c90a88b34",
+      "translation_sha256": "eb4d2a4a4b65c103c046624e9bf60f9b164dbd161f52c5737f3396f8b398f96c"
+    },
+    "pyrs_mqtt.Message.__repr__": {
+      "en": "Return the diagnostic representation; message values are not localized.",
+      "zh-CN": "返回诊断表示，消息值本身不本地化。",
+      "signature_sha256": "df0698fefc1f28bc1a2c759ea42b903afe51113ca99f475a285617507bd0da72",
+      "source_sha256": "0ef0a6f394feb3ebf85b281c9423f1a430f1a54445dd9d2d26d5b13953adcaff",
+      "translation_sha256": "b693c0ede1c9d95fedc2628834133e32337895b523fd3f6e13739999f9319852"
+    },
+    "pyrs_mqtt.Message.bytes": {
+      "en": "Return the payload bytes without text decoding.",
+      "zh-CN": "返回载荷字节，不进行文本解码。",
+      "signature_sha256": "e66035afeafc72e94ab33c15d13820078a5730aeaebc565bfa1b22605426bae0",
+      "source_sha256": "b6efb634ef034299bb5ea67c8a53d635895f0a51fa0d07b9e7437dbe826d0d41",
+      "translation_sha256": "85f974849c1f88adac6f5023a83b95a9dd00126fa6080c2e347ba9fd1313dbff"
+    },
+    "pyrs_mqtt.SubscribeOptions": {
+      "en": "Typed dictionary for subscription QoS and MQTT 5 delivery options; every key is optional.",
+      "zh-CN": "订阅 QoS 与 MQTT 5 投递选项的类型字典，全部键均可省略。",
+      "signature_sha256": "d88fc6087f7f6f62fa7d3cc6edf6d544a9516a56aa1ebb76d2541226f3aba3ab",
+      "source_sha256": "3b2bc18169bd384e7a103095e8350c8c5089b930477b2bae259e748344389a81",
+      "translation_sha256": "a1b537524c3406e92097cdbc108d37e100c77cc551e448d878458a4c08557093"
+    },
+    "pyrs_mqtt.SubscribeOptions.qos": {
+      "en": "Quality of service: 0 at most once, 1 at least once, 2 exactly once at the protocol level.",
+      "zh-CN": "服务质量：0 至多一次、1 至少一次、2 协议层恰好一次。",
+      "signature_sha256": "224a417c0a2933b859d14527b1327aa649c639ee5d09cdba5d4fc2182b7501f3",
+      "source_sha256": "4d4826e577ae10e35b1ad6f5de39106b857aee1a4a53457a61eadb8f87cd2930",
+      "translation_sha256": "b56f1b5a36d63f7d8fc21bfa7e79598ad3a2305553a4678c73ccc280a97bac42"
+    },
+    "pyrs_mqtt.SubscribeOptions.no_local": {
+      "en": "MQTT 5: suppress delivery back to the publishing client when true.",
+      "zh-CN": "MQTT 5：为真时不向发布消息的同一客户端回送。",
+      "signature_sha256": "38af74a74c6c0f464abf6cf99cac6a2703b2e612004d78a65440ed2c78ad7d34",
+      "source_sha256": "025b648d1fe6071f171ae84ef44d94ce676d114d9f41368e9fdef2d737f1ba74",
+      "translation_sha256": "5bf705dcab55649bedaacac64ee33e42b71c50e039072bfc2e7bfc0290c38514"
+    },
+    "pyrs_mqtt.SubscribeOptions.retain_as_published": {
+      "en": "MQTT 5: preserve the publisher's retain bit on live delivery.",
+      "zh-CN": "MQTT 5：活跃投递时保留发布者的 retain 位。",
+      "signature_sha256": "b9c4b5b02d6cab2977113b0a5f96ffd83f020339299f7c537e82f366e347a8a4",
+      "source_sha256": "dedd6eddd72079ab81a9536685e0494dd755a59b834b505f4440102ba9ef28eb",
+      "translation_sha256": "64331222c4328c825b14fc39e52d903d1c46a5ef42b275926e50bb21d9265e4e"
+    },
+    "pyrs_mqtt.SubscribeOptions.retain_handling": {
+      "en": "MQTT 5 retained delivery: 0 always, 1 only a new subscription, 2 never.",
+      "zh-CN": "MQTT 5 保留投递：0 总是、1 仅新订阅、2 从不。",
+      "signature_sha256": "d17b02d36c48fd600af37ee1c1ccb814ece4396f948aeb0d27f7fca1146ab0b8",
+      "source_sha256": "75ed23f7a3efc6be0073738cafcbb5ed4bc970b1111b6c2af1a4cb10327194fe",
+      "translation_sha256": "bec7d22b90b8fe2d95ffcd2c26a47be33824006121d8f4847a7b76d71ab4510c"
+    },
+    "pyrs_mqtt.SubscribeOptions.subscription_id": {
+      "en": "Optional MQTT 5 subscription identifier; None omits it.",
+      "zh-CN": "可选 MQTT 5 订阅标识符；None 表示不发送。",
+      "signature_sha256": "89b27a8f0f5dd96f1add4f681a8f5f19b53149fbb2226b8aaaf6777dc0189466",
+      "source_sha256": "290bf07ce5be7b028059f80e036091e48c6d409cc82c01c84642c91a4217e10d",
+      "translation_sha256": "36fd74adf5d2969d7925164ff9ea12562620064482f27e7648b1bdf823458a47"
+    },
+    "pyrs_mqtt.Client": {
+      "en": "Synchronous client backed by a dedicated background Rust/Tokio engine.",
+      "zh-CN": "由独立后台 Rust／Tokio 引擎驱动的同步客户端。",
+      "signature_sha256": "3359aaba8131c3622aec02b83c12d9dec91687faac82796313a0cf3c99c69a63",
+      "source_sha256": "4acbbb8364e4dd6a59a045cadde58438ab7753a1620412c2d1b84f1a0625ab83",
+      "translation_sha256": "c18058a8763a4f3b536e16baedd7a9253d1d3d574984888524c3da4b20db8fb8"
+    },
+    "pyrs_mqtt.Client.client_id": {
+      "en": "Client identifier selected at construction; not translated.",
+      "zh-CN": "构造时指定的客户端标识符，不翻译。",
+      "signature_sha256": "e8903b6be0181ed75e0bfe482d700b9352e9e32dbcc8b662b4cb512c2722eff6",
+      "source_sha256": "7ba4cbe9d56cbe6971a43b8fb43bac8177310ba84bbec3567b3aabab655a72c9",
+      "translation_sha256": "4001372d3c923a4c0c3e18efccf341fa0a97aa9daf305fd8c01e926435cca180"
+    },
+    "pyrs_mqtt.Client.session_expiry_interval": {
+      "en": "Optional MQTT 5 session lifetime in seconds; configure before connecting.",
+      "zh-CN": "可选 MQTT 5 会话过期间隔，单位秒；连接前配置。",
+      "signature_sha256": "9619bbbf53c38d74d36575afcca74fe42d17e2fd07c997103f1ad3e67bf028f6",
+      "source_sha256": "36cb5fce2ef3a0ccefce0078acf6f804e33a3571242b062335eadb1179050531",
+      "translation_sha256": "38d7f3746b97c4effb6da8b474f2758ee03f147e7493c45e65c37390eb96541e"
+    },
+    "pyrs_mqtt.Client.receive_maximum": {
+      "en": "Read-only local MQTT 5 inbound inflight quota, configured at construction.",
+      "zh-CN": "构造时配置的本端 MQTT 5 入站未确认消息配额，只读。",
+      "signature_sha256": "aa1493c0cc4ec1064bfe8c59cf380ca732b7c63aef715ffa7fff29b91d015f5b",
+      "source_sha256": "f7ca62cc21e74dab42b28cc1707a2745be94ebf5a2a17453ce14c8d4abd839f3",
+      "translation_sha256": "ec46fe85f3a77bbf5ac42ad127ef440947447db342ebb0d461e2785581b3f94b"
+    },
+    "pyrs_mqtt.Client.max_packet_size": {
+      "en": "Read-only local receive limit in complete packet bytes, configured at construction and advertised in MQTT 5 CONNECT; independent of the negotiated outbound limit, zero is rejected before connection.",
+      "zh-CN": "构造时配置的本端完整报文接收字节上限，只读，在 MQTT 5 CONNECT 中声明；独立于协商的出站上限，零值在连接前拒绝。",
+      "signature_sha256": "5db32912eb48590dbbfba5210a9f2826d06aaef433c9cb333d729cdf4e6f8122",
+      "source_sha256": "41d1952e0e1976ad41e04dc723518142733a25b156c1b058c6b58ff13cdbaa61",
+      "translation_sha256": "79029b2176c16d83e351774c44355cdae60016bbcd75ab58e90de32eca570193"
+    },
+    "pyrs_mqtt.Client.topic_alias_max": {
+      "en": "Read-only optional local MQTT 5 Topic Alias Maximum, configured at construction.",
+      "zh-CN": "构造时配置的可选本端 MQTT 5 Topic Alias Maximum，只读。",
+      "signature_sha256": "310a914ec9512240830a56b5a840a4dba5fbc7373a006746cdb8f0d6602f4d09",
+      "source_sha256": "ce44d21b1a3da3fbca0f05f83d33b26aa2e3b04234824da1d4fde504c9ccea4a",
+      "translation_sha256": "eb9e1baa733eaea7e107da7036f6335250bc777e9c660158fedb7016af2e2431"
+    },
+    "pyrs_mqtt.Client.__init__": {
+      "en": "Construct Client with the signature below; client/helper language is keyword-only and defaults to en.",
+      "zh-CN": "按下方签名构造 Client；客户端／辅助函数的 language 为仅关键字参数，默认 en。",
+      "signature_sha256": "70ae2858cc75dcaaec2869bf0c8e43a51f3a8fd324ba46330f5f4b884f596c39",
+      "source_sha256": "8d2ca8c1ebea18603c3933d4c9f78ba931cf24e50f9a11bfbb7057efd50ccf3b",
+      "translation_sha256": "5512047781e34efd66ca8dee9cf097c4517838819c2c9909e74ba6a3f0fad047"
+    },
+    "pyrs_mqtt.Client.language": {
+      "en": "Read-only resolved language, en or zh-CN, snapshotted at construction for all background diagnostics.",
+      "zh-CN": "只读的已解析语言 en 或 zh-CN，构造时保存快照并用于全部后台诊断。",
+      "signature_sha256": "bf3c7c55b60be768ab37bf1be775b90730adf3f70fe7f6dfd9911f65db604cc9",
+      "source_sha256": "623ea4daacbe6d40599d17dfb5775f7b0c6c7527ffdc89cb5038e94436c54c48",
+      "translation_sha256": "34dbbc038a2912de185c2ae8cddfced6c38fea2f1e637c69fa756bfc40807792"
+    },
+    "pyrs_mqtt.Client.connect": {
+      "en": "Initialize the background engine. This does not guarantee CONNACK; on_connect confirms handshake success.",
+      "zh-CN": "初始化后台引擎；返回不代表已收到 CONNACK，通过 on_connect 确认握手成功。",
+      "signature_sha256": "d0d8500efd92110f6b39247b1380c1379ebf813cb0058b2a9cdb274511fbeb73",
+      "source_sha256": "791c5a6bdb8917ab6b7a79a14cd96208cbe7b0611833a375d92c12c4f1266332",
+      "translation_sha256": "1a37541963b93105ce7a1c9826c40eb42f34ebaed9c1c3de6a723e3519883228"
+    },
+    "pyrs_mqtt.Client.username_pw_set": {
+      "en": "Set authentication credentials before connecting. None omits the password.",
+      "zh-CN": "连接前设置认证凭据；None 表示无密码。",
+      "signature_sha256": "ea53c5776c5a4155bee409fe8e797a8d3b37fe721fc3e8c50a9b2e6923d764ac",
+      "source_sha256": "2f58f7bcf6823dcfa67ef119018a955d0d1f6e4edb1a0cc31539318c250f2ed7",
+      "translation_sha256": "c07ea47d47038c1a8ae1e29fef78cdbea1f779e6a95a46349b667b8182f1ef32"
+    },
+    "pyrs_mqtt.Client.set_will": {
+      "en": "Set the Last Will topic, payload, QoS, and retained flag before connecting.",
+      "zh-CN": "连接前设置遗嘱的主题、载荷、QoS 和保留标记。",
+      "signature_sha256": "41e85003529bc6bd3fc27422f1a06afda8f35cbcc1d10c355077a5398cecb1ad",
+      "source_sha256": "2ffa5265167545013b3b79a7f18bdf76dd2739effdac06b2ea97f098c2221d56",
+      "translation_sha256": "8669f9b4163b3702f8fbec34cc290e4c0f647ff04e150d514358a0b13993ff3e"
+    },
+    "pyrs_mqtt.Client.set_protocol_version": {
+      "en": "Before connecting select 3/3.1, 4/3.1.1 (default), or 5/5.0. Invalid values raise ValueError.",
+      "zh-CN": "连接前选择 3／3.1、4／3.1.1（默认）或 5／5.0；非法值抛出 ValueError。",
+      "signature_sha256": "071c8d735b2904c118063e9f352ab30ce0935f209efa9de79c407df02b883f7b",
+      "source_sha256": "e1d6812ada53274ed9b9d60f3cbf5f8dec47c9b0c8c26c912de8770d30588fe5",
+      "translation_sha256": "cea6de01cca39c1bd2f49d4c0b6d55de3202f9ee75fb4ca9bcda2949b9e0e2d0"
+    },
+    "pyrs_mqtt.Client.on_message": {
+      "en": "Read the current message callback; register or clear it using set_on_message.",
+      "zh-CN": "读取当前消息回调；通过 set_on_message 注册或清除。",
+      "signature_sha256": "81bb8349517551cd11b085fcaa4305fa7969d0415c39e21446083376edb4cbde",
+      "source_sha256": "64e337a5a666184fab88e777087eb523701d97cd527c65f4142583d31611be9d",
+      "translation_sha256": "7fcde63ca205332b37f5e1346f5dbff1b92cf66094b790a5c6d1d0aad766a86f"
+    },
+    "pyrs_mqtt.Client.on_connect": {
+      "en": "Read the current successful-connection callback; use set_on_connect to change it.",
+      "zh-CN": "读取连接成功回调；通过 set_on_connect 修改。",
+      "signature_sha256": "a4fee2f324dd17cfc631aa46594dadc8d0c3f4c24db6e3f94849d3ff21d25303",
+      "source_sha256": "e5018965d06e035d25c11228fbbc4443a66ab6fb4a9b920fd298c21c3e31c672",
+      "translation_sha256": "339969adc496ef8c7fc54025043bbca7dabeed6b47827317ef523b73bc7036f7"
+    },
+    "pyrs_mqtt.Client.on_publish": {
+      "en": "Read the publish-status callback. It does not prove PUBACK/PUBCOMP receipt.",
+      "zh-CN": "读取发布状态回调；它不能证明收到 PUBACK／PUBCOMP。",
+      "signature_sha256": "7657b05e0a6169b3102844bfbfe2c0a7e2c29efb77676fc28690dce799100fbd",
+      "source_sha256": "bc41bb9f117a4df5393b25576338a7b50376c3ecb289315c6d7562954672ba3e",
+      "translation_sha256": "dea7c9cbbfd80b61fa04c6ea117bd5d008dff434cb01facad021c37728847a59"
+    },
+    "pyrs_mqtt.Client.on_subscribe": {
+      "en": "Read the successful-subscription callback (filter and granted QoS).",
+      "zh-CN": "读取订阅成功回调，参数为过滤器和授予的 QoS。",
+      "signature_sha256": "4174e9a0f30dc4e171a58fd64813aed7819fdd4671829f1405bb0d2333d001a9",
+      "source_sha256": "945406c85ec44574904a2e3bd2ad8e49b19429ce81c56bf89307c4dfb2026fe3",
+      "translation_sha256": "fd7d264bb202633a8834a50bdfbfb566652d32092e56b87fc41f58113dc74aec"
+    },
+    "pyrs_mqtt.Client.on_disconnect": {
+      "en": "Read the disconnection callback; use set_on_disconnect to change it.",
+      "zh-CN": "读取断连回调；通过 set_on_disconnect 修改。",
+      "signature_sha256": "0977d0c1405186e913d0e7b2dc9fd94fa6d1fa702ff8ff2abbd69d2ae8bfec8a",
+      "source_sha256": "528e7503a89658af1a55418e60eb38a7344e6a580e1195f2bf1db1576133387a",
+      "translation_sha256": "515f4e3eb0a165bf31924eb7318822b02e033dffda8a06bc3a8ebbc84060682c"
+    },
+    "pyrs_mqtt.Client.on_log": {
+      "en": "Read the log callback; text follows this client's language while level tokens stay stable.",
+      "zh-CN": "读取日志回调；文本采用所属客户端语言，级别标识保持稳定。",
+      "signature_sha256": "338571fca69415dc3387ccc63edaf836efd4497db81144178301564cba575ff6",
+      "source_sha256": "1859f43e3743620e61e64030c9ab81868c3aac7742e2841db5a5f7a8875e606a",
+      "translation_sha256": "a31675792ae84f6ff5164c7719b8d4fb18dd745fd10d9d611d20e5639fa59e94"
+    },
+    "pyrs_mqtt.Client.set_on_message": {
+      "en": "Register a Message callback, or None to clear it. Synchronize shared state accessed by background callbacks.",
+      "zh-CN": "注册接收 Message 的回调，None 清除；后台回调访问共享状态时须同步。",
+      "signature_sha256": "a7eb5c0e2f4d9d508a0317760076ace91d0117ef109b8e4840a1ae57ba778075",
+      "source_sha256": "59201b9d77ad9d672dbdc748b1370db7e2399e0dae42baa740f12f18c9862e05",
+      "translation_sha256": "c3b60992d90ad389907b2e15509985257396035d90660d3f6d1e56f0c18c3352"
+    },
+    "pyrs_mqtt.Client.set_on_connect": {
+      "en": "Register a no-argument callback for successful connection, or None to clear it.",
+      "zh-CN": "注册无参数的连接成功回调，None 清除。",
+      "signature_sha256": "2579af4ffc4ae1ce4ce79d717d4bbbd89f05b17433ed610f3e6baccd5ae46921",
+      "source_sha256": "32d814aca2f898e7d89893fc3126527429f9f0e8250414e3d8cfaca4a15a90e8",
+      "translation_sha256": "8677713190dc597abf116b6be41210a81d629fe53655960e6e2c9d80e6998ca9"
+    },
+    "pyrs_mqtt.Client.set_on_publish": {
+      "en": "Register a Message callback for send/queue completion, not broker QoS acknowledgment, or None to clear it.",
+      "zh-CN": "注册发送／入队完成的 Message 回调，不能视为 broker QoS 确认；None 清除。",
+      "signature_sha256": "e0d8f1d659923fffc98e1edc631987e9cccd4c08f745765e2f291b9c366efd79",
+      "source_sha256": "b2a8664154b05ec1c36a017d1f0325c3004518630639c5509aa944ada574740d",
+      "translation_sha256": "ab6323f1d78676353cae01eca139b72ecdaf0c75278afa9f016ed5042ff7d864"
+    },
+    "pyrs_mqtt.Client.set_on_subscribe": {
+      "en": "Register a callback receiving filter and granted QoS after a successful SUBACK; None clears it.",
+      "zh-CN": "注册成功 SUBACK 后接收过滤器与授予 QoS 的回调；None 清除。",
+      "signature_sha256": "5f6197978e52d24cbbe6002f7da6790be9d66e2706e6e3a637e07fd5daf7af25",
+      "source_sha256": "8fa63bcc4918b237fa165e548158423f4e832b79485001738bd999fd18d041b0",
+      "translation_sha256": "c7b48ff8f3c9521925ed0cb767c7ec1c7bb45d31d79365059411608d762f27a7"
+    },
+    "pyrs_mqtt.Client.set_on_disconnect": {
+      "en": "Register a no-argument disconnection callback, or None to clear it.",
+      "zh-CN": "注册无参数断连回调，None 清除。",
+      "signature_sha256": "5470bc6002bd5d2681f7522640ebc1a760f27a7bdacb57c47777a01d57426712",
+      "source_sha256": "bbc11dd33d17e872e314f7d959c6d1ee5e5d5bfe38d9346abe45d5eb6211b423",
+      "translation_sha256": "6d5c852bd0fd8348908a53bf913fc30f4b46115e0f8636c3604a52b67c74944c"
+    },
+    "pyrs_mqtt.Client.set_on_log": {
+      "en": "Register a callback receiving level and localized text; None clears it. User callback exceptions stay unchanged.",
+      "zh-CN": "注册接收级别与本地化文本的回调；None 清除。用户回调异常保持原样。",
+      "signature_sha256": "16d1dec0ecf010718bc890b0f5e7463f3e41bc08bcccd4f6fe7f760b7aa2c320",
+      "source_sha256": "cbe1ed2ffab68ed1f116df21176142c653f2c38bd5092e892eadf1729c264895",
+      "translation_sha256": "c11b8ed63d8b6c92cf4b6e139ebaa5e2ed1f14fcc39eef4d29542d5ee48c438b"
+    },
+    "pyrs_mqtt.Client.set_connect_timeout": {
+      "en": "Set the engine-initialization wait timeout in seconds; None waits indefinitely, not an overall handshake deadline.",
+      "zh-CN": "设置引擎初始化等待超时，单位秒；None 为无限等待，不是整个网络握手时限。",
+      "signature_sha256": "22bed59edcc652aed7bada4bd3f123eea552a38ddb33726c5c8c253378c92e2a",
+      "source_sha256": "891e81dc9337237664bbe93610b3ff31cf9e019bf5bb67e0a1db027269968980",
+      "translation_sha256": "7d183c92c07f4fdfc179b7ed1b323725526e3fbce7ddba4a49f68d64ebbee745"
+    },
+    "pyrs_mqtt.Client.reconnect_delay_set": {
+      "en": "Set minimum and maximum reconnect backoff in milliseconds before connecting.",
+      "zh-CN": "连接前设置重连退避的最小／最大毫秒数。",
+      "signature_sha256": "490498af283791b9bea050e80b4202576f474e3d5c71400c96da69bdc38dc7da",
+      "source_sha256": "d862becb21dd1decde0c6d2aec6b350eed48690cfc2ee54930a9a128ff36b981",
+      "translation_sha256": "51fadbcbeb1648bba2dbd7b92465b4c2894ec46bff9d14253036a94856db5caf"
+    },
+    "pyrs_mqtt.Client.tls_set": {
+      "en": "Configure CA, client certificate, and key as PEM bytes. None omits material; trust is not implicitly disabled.",
+      "zh-CN": "以 PEM 字节配置 CA、客户端证书与私钥；None 表示不加载，不会隐式关闭信任校验。",
+      "signature_sha256": "3f64915c8a9091fa379fd9595d5fcc8e46a15a41c15494dec0762365584f36af",
+      "source_sha256": "f7842d521a41e4ae548b11cd43f5482336835db037b36f83195f06b406352e16",
+      "translation_sha256": "5f4087bb473abc8966755e9acb3a0232584a3402fb42e7fb7f1c5bdf596e800c"
+    },
+    "pyrs_mqtt.Client.publish": {
+      "en": "Accept bytes with QoS/retain: return 0 online or 1 queued offline. A current CONNACK QoS/retain restriction raises RuntimeError before sending; completion is reported separately.",
+      "zh-CN": "按 QoS／retain 接收字节：在线返回 0，离线入队返回 1。当前 CONNACK 禁止对应 QoS／retain 时在发送前抛出 RuntimeError；完成另行通知。",
+      "signature_sha256": "95b485f3e6aa72b3ce0a2ff2e74e4010f8f174fda5bfd1e9e81565f340f4e96b",
+      "source_sha256": "d2a50ba6b56bccf3418d970f3bfc9e9c78fe46924f69a44f9a41a02d4f625a10",
+      "translation_sha256": "acfa1824ffa069dcc272e68190ff4163123e5a05faee90035eaa08d443ab3a72"
+    },
+    "pyrs_mqtt.Client.publish_properties": {
+      "en": "Publish with MQTT 5 User Property pairs; returns the same send/queue status as publish.",
+      "zh-CN": "携带 MQTT 5 User Property 键值对发布，返回语义同 publish。",
+      "signature_sha256": "5efe034475c7536be4830d60f82e1fdbb7dca65d99ceb8e635da07b2afbb622f",
+      "source_sha256": "7049114840338727d964fa1454d072cfb9c0f3778c6e921a0aee80943997ac31",
+      "translation_sha256": "697349bd58a1ea202d453dbfedb5d771b069ed21cb93ab374b151b070e3af18a"
+    },
+    "pyrs_mqtt.Client.subscribe": {
+      "en": "Wait for matching successful SUBACK. Unsupported CONNACK subscription features raise RuntimeError before sending; broker rejection, disconnect, or the 10-second SUBACK timeout also raises. Maximum QoS does not limit subscription QoS.",
+      "zh-CN": "等待匹配的成功 SUBACK。CONNACK 声明订阅功能不可用时在发送前抛出 RuntimeError；broker 拒绝、断连或十秒 SUBACK 超时也抛出异常。Maximum QoS 不限制订阅 QoS。",
+      "signature_sha256": "83ffb901bfc8e2b2f93ad8ad61c63afc4230a311a2bf9c6adad26000497fd702",
+      "source_sha256": "afe71e4a730258455ad654337810d8a170d8bba5a5199a265c921a33db5bdcf0",
+      "translation_sha256": "3a6027dfdeefc9f5d538e1a88fdb18d767695569ad6ea24a375ad8ac38bc40d4"
+    },
+    "pyrs_mqtt.Client.subscribe_many": {
+      "en": "Argument extraction and QoS validation precede submission. Engine failures return False per filter in input order.",
+      "zh-CN": "提交前统一完成参数转换及 QoS 校验。引擎执行失败的对应项返回 False，结果按输入顺序排列。",
+      "signature_sha256": "7a6f3f6a8bc489cf828eb79d226eceadce1016742ddf90f32eb6dc0076b92ac2",
+      "source_sha256": "15d541b374d3dd4dbee03aa0640b1f7b7870d57f25dfc976a3dd86adcf9e433e",
+      "translation_sha256": "75a147dd31e63e26717b87c65aa617c9cd86578e81731c3f030680c7b40e21da"
+    },
+    "pyrs_mqtt.Client.unsubscribe": {
+      "en": "Wait for matching successful UNSUBACK. Rejection, disconnect, malformed reason count, or the 10-second acknowledgment timeout raises; No Subscription Existed succeeds.",
+      "zh-CN": "等待匹配的成功 UNSUBACK；拒绝、断连、原因条目数不符或十秒确认等待超时均抛出异常，No Subscription Existed 视为成功。",
+      "signature_sha256": "cc8e2914e200aa99fee3695809d315f19e92ed0850f3ad5c64aeeb2c71df5e7e",
+      "source_sha256": "4472a8cc6e703beec82f519eeabdbac34bd079f061b37336fd63742cab4f6d89",
+      "translation_sha256": "94c84c96894ab682e8da02a07f7fff709cb4a68540010aa1857d2cb27939b099"
+    },
+    "pyrs_mqtt.Client.disconnect": {
+      "en": "Request a normal disconnect and stop the background client; normal disconnect suppresses the Will.",
+      "zh-CN": "请求正常断连并停止后台客户端；正常断连抑制遗嘱。",
+      "signature_sha256": "d1bf1ae06794bfd37879f98e5b6097dc2a4b8d4930192fa743d6fd01bb11edb7",
+      "source_sha256": "0363b847ef823e6416beb416a3abb92010a97c91b557b501bec76f3d48b3d903",
+      "translation_sha256": "47ef036146d72c4f034b290cdf2f651439b0779c8099ca639ea7de5f01d2967a"
+    },
+    "pyrs_mqtt.Client.loop_start": {
+      "en": "Paho-style compatibility no-op: connect already starts the background pump.",
+      "zh-CN": "Paho 风格兼容空操作；connect 已启动后台事件泵。",
+      "signature_sha256": "cadef91e95d51500d2e110df9724a2675148def95309cab0c1ca61f7e8072c5b",
+      "source_sha256": "ed3e5878bcaa29a3d43b82f04607576ac05602f90c0ce5647d8228660a9e7858",
+      "translation_sha256": "404661dedf4ec59efb93b2fa6e43198d496b67a7ec9f8ca2cc88c1dc153f75e2"
+    },
+    "pyrs_mqtt.Client.loop_forever": {
+      "en": "Release the GIL and block until disconnect signals shutdown.",
+      "zh-CN": "释放 GIL 并阻塞，直到 disconnect 发出关闭信号。",
+      "signature_sha256": "13fe99d59ad1c82e7fb4fa55401f9044502f2ee1d6ed2d8b987247750b2f2898",
+      "source_sha256": "14fce5a9d75306134ba5da4796b6347d53a462bc6a744aff6443d8dd41062eb9",
+      "translation_sha256": "501b234b217dc5e66a94ef5e2ebc1c1182f0645876aaf9cc59e47b3a31556a3f"
+    },
+    "pyrs_mqtt.Client.__enter__": {
+      "en": "Enter the client context manager and return the client.",
+      "zh-CN": "进入客户端上下文管理器并返回客户端。",
+      "signature_sha256": "433dd55e6a19a8be7d4779db8b3ef2a08745e220806718b01b1cea6693989d81",
+      "source_sha256": "3fb631cb3b8b13521bb1b030b4c6d5fa083e77615fb7ef36f0bc489ec5795524",
+      "translation_sha256": "f45f5a0fef3da1e48e01b95b3a5ceecf3a34472add640a7c62e024f648af0118"
+    },
+    "pyrs_mqtt.Client.__exit__": {
+      "en": "Disconnect while leaving the context manager.",
+      "zh-CN": "退出上下文管理器时断开连接。",
+      "signature_sha256": "2fb9aa9aa31523ac37355e60d245f718941bc7ab229c3483d0045e22a5045c8a",
+      "source_sha256": "5e1f0d7b07a82711d1b3ebefece3e6f3b3ac9ac671afec30f7d51ba5d66ac791",
+      "translation_sha256": "91b99dbc7b5fd0a9034374c28b9f9befa3c7782806ffaab54b404e973a838690"
+    },
+    "pyrs_mqtt.Events": {
+      "en": "Receiver for delivered messages; consume blocking reads outside the asyncio event-loop thread.",
+      "zh-CN": "投递消息接收器；阻塞读取应放到 asyncio 事件循环线程之外。",
+      "signature_sha256": "d2d96e6f774075851b8cfcf89dfc917ee5fcfecced62bb311479cd5c15f7829e",
+      "source_sha256": "c66372a595953ddbcd091e5804909249dcc50acea17ee41d111fbca0d174ee40",
+      "translation_sha256": "ea5516af5d42c5ea8e1ecfe49e6a3f005b8ff661e3cfc396da90feea026dcd75"
+    },
+    "pyrs_mqtt.Events.next": {
+      "en": "Wait for a message. A background disconnect yields an empty Message and channel closure returns None.",
+      "zh-CN": "等待消息。后台断连返回空 Message，通道关闭返回 None。",
+      "signature_sha256": "2d535e3d7bcf761c6f14480fc7ec8bfed1f2fff37013c0a960dd5ee59c94c181",
+      "source_sha256": "c599b76decf1009bbcc69d66472ec15328623bf1e5d34feec2d1237e0959838d",
+      "translation_sha256": "a8a077d74e4856f59e641c7143ec2c9643769cd96c4064a8c14480fb1f76fde7"
+    },
+    "pyrs_mqtt.AsyncClient": {
+      "en": "Background client with a blocking Events stream for asyncio integration; methods are synchronous.",
+      "zh-CN": "提供阻塞 Events 流以接入 asyncio 的后台客户端；方法本身仍为同步调用。",
+      "signature_sha256": "f8462a5b994ddd0c7b473a28e29437990e5b9fc0912b5bef5c383b62350c6a87",
+      "source_sha256": "901f993429e48997c207294cd87da9dad72058b2be8ef9711a77ee94cc54f492",
+      "translation_sha256": "d25a584aec5944549c9a0da7541962d6c843f910059e30775bf98bac1488777f"
+    },
+    "pyrs_mqtt.AsyncClient.__init__": {
+      "en": "Construct AsyncClient with the signature below; client/helper language is keyword-only and defaults to en.",
+      "zh-CN": "按下方签名构造 AsyncClient；客户端／辅助函数的 language 为仅关键字参数，默认 en。",
+      "signature_sha256": "5aefe773ebc1ba0d7659e3856aed81067fd0686aed6b43be4f9a2ba164d4b15a",
+      "source_sha256": "1ebc8ef4467c215e955ec543b5a652da236147af3463f06e185c5b8e0d116b8e",
+      "translation_sha256": "1242f5e214e6200265902e930851c088ce3fd25fb1714ae2b8f9ef54b668943c"
+    },
+    "pyrs_mqtt.AsyncClient.language": {
+      "en": "Read-only resolved language, en or zh-CN, snapshotted at construction for all background diagnostics.",
+      "zh-CN": "只读的已解析语言 en 或 zh-CN，构造时保存快照并用于全部后台诊断。",
+      "signature_sha256": "bf3c7c55b60be768ab37bf1be775b90730adf3f70fe7f6dfd9911f65db604cc9",
+      "source_sha256": "623ea4daacbe6d40599d17dfb5775f7b0c6c7527ffdc89cb5038e94436c54c48",
+      "translation_sha256": "34dbbc038a2912de185c2ae8cddfced6c38fea2f1e637c69fa756bfc40807792"
+    },
+    "pyrs_mqtt.AsyncClient.connect": {
+      "en": "Initialize the background engine. This does not guarantee CONNACK; on_connect confirms handshake success.",
+      "zh-CN": "初始化后台引擎；返回不代表已收到 CONNACK，通过 on_connect 确认握手成功。",
+      "signature_sha256": "462cf832ea79ab2c4411f3364a57ca7688ad2f666503b25af2c74db304e40a75",
+      "source_sha256": "791c5a6bdb8917ab6b7a79a14cd96208cbe7b0611833a375d92c12c4f1266332",
+      "translation_sha256": "1a37541963b93105ce7a1c9826c40eb42f34ebaed9c1c3de6a723e3519883228"
+    },
+    "pyrs_mqtt.AsyncClient.username_pw_set": {
+      "en": "Set authentication credentials before connecting. None omits the password.",
+      "zh-CN": "连接前设置认证凭据；None 表示无密码。",
+      "signature_sha256": "ea53c5776c5a4155bee409fe8e797a8d3b37fe721fc3e8c50a9b2e6923d764ac",
+      "source_sha256": "2f58f7bcf6823dcfa67ef119018a955d0d1f6e4edb1a0cc31539318c250f2ed7",
+      "translation_sha256": "c07ea47d47038c1a8ae1e29fef78cdbea1f779e6a95a46349b667b8182f1ef32"
+    },
+    "pyrs_mqtt.AsyncClient.set_will": {
+      "en": "Set the Last Will topic, payload, QoS, and retained flag before connecting.",
+      "zh-CN": "连接前设置遗嘱的主题、载荷、QoS 和保留标记。",
+      "signature_sha256": "41e85003529bc6bd3fc27422f1a06afda8f35cbcc1d10c355077a5398cecb1ad",
+      "source_sha256": "2ffa5265167545013b3b79a7f18bdf76dd2739effdac06b2ea97f098c2221d56",
+      "translation_sha256": "8669f9b4163b3702f8fbec34cc290e4c0f647ff04e150d514358a0b13993ff3e"
+    },
+    "pyrs_mqtt.AsyncClient.set_protocol_version": {
+      "en": "Before connecting select 3/3.1, 4/3.1.1 (default), or 5/5.0. Invalid values raise ValueError.",
+      "zh-CN": "连接前选择 3／3.1、4／3.1.1（默认）或 5／5.0；非法值抛出 ValueError。",
+      "signature_sha256": "071c8d735b2904c118063e9f352ab30ce0935f209efa9de79c407df02b883f7b",
+      "source_sha256": "e1d6812ada53274ed9b9d60f3cbf5f8dec47c9b0c8c26c912de8770d30588fe5",
+      "translation_sha256": "cea6de01cca39c1bd2f49d4c0b6d55de3202f9ee75fb4ca9bcda2949b9e0e2d0"
+    },
+    "pyrs_mqtt.AsyncClient.on_connect": {
+      "en": "Read the current successful-connection callback; use set_on_connect to change it.",
+      "zh-CN": "读取连接成功回调；通过 set_on_connect 修改。",
+      "signature_sha256": "a4fee2f324dd17cfc631aa46594dadc8d0c3f4c24db6e3f94849d3ff21d25303",
+      "source_sha256": "e5018965d06e035d25c11228fbbc4443a66ab6fb4a9b920fd298c21c3e31c672",
+      "translation_sha256": "339969adc496ef8c7fc54025043bbca7dabeed6b47827317ef523b73bc7036f7"
+    },
+    "pyrs_mqtt.AsyncClient.on_publish": {
+      "en": "Read the publish-status callback. It does not prove PUBACK/PUBCOMP receipt.",
+      "zh-CN": "读取发布状态回调；它不能证明收到 PUBACK／PUBCOMP。",
+      "signature_sha256": "7657b05e0a6169b3102844bfbfe2c0a7e2c29efb77676fc28690dce799100fbd",
+      "source_sha256": "bc41bb9f117a4df5393b25576338a7b50376c3ecb289315c6d7562954672ba3e",
+      "translation_sha256": "dea7c9cbbfd80b61fa04c6ea117bd5d008dff434cb01facad021c37728847a59"
+    },
+    "pyrs_mqtt.AsyncClient.on_subscribe": {
+      "en": "Read the successful-subscription callback (filter and granted QoS).",
+      "zh-CN": "读取订阅成功回调，参数为过滤器和授予的 QoS。",
+      "signature_sha256": "4174e9a0f30dc4e171a58fd64813aed7819fdd4671829f1405bb0d2333d001a9",
+      "source_sha256": "945406c85ec44574904a2e3bd2ad8e49b19429ce81c56bf89307c4dfb2026fe3",
+      "translation_sha256": "fd7d264bb202633a8834a50bdfbfb566652d32092e56b87fc41f58113dc74aec"
+    },
+    "pyrs_mqtt.AsyncClient.on_disconnect": {
+      "en": "Read the disconnection callback; use set_on_disconnect to change it.",
+      "zh-CN": "读取断连回调；通过 set_on_disconnect 修改。",
+      "signature_sha256": "0977d0c1405186e913d0e7b2dc9fd94fa6d1fa702ff8ff2abbd69d2ae8bfec8a",
+      "source_sha256": "528e7503a89658af1a55418e60eb38a7344e6a580e1195f2bf1db1576133387a",
+      "translation_sha256": "515f4e3eb0a165bf31924eb7318822b02e033dffda8a06bc3a8ebbc84060682c"
+    },
+    "pyrs_mqtt.AsyncClient.on_log": {
+      "en": "Read the log callback; text follows this client's language while level tokens stay stable.",
+      "zh-CN": "读取日志回调；文本采用所属客户端语言，级别标识保持稳定。",
+      "signature_sha256": "338571fca69415dc3387ccc63edaf836efd4497db81144178301564cba575ff6",
+      "source_sha256": "1859f43e3743620e61e64030c9ab81868c3aac7742e2841db5a5f7a8875e606a",
+      "translation_sha256": "a31675792ae84f6ff5164c7719b8d4fb18dd745fd10d9d611d20e5639fa59e94"
+    },
+    "pyrs_mqtt.AsyncClient.set_on_connect": {
+      "en": "Register a no-argument callback for successful connection, or None to clear it.",
+      "zh-CN": "注册无参数的连接成功回调，None 清除。",
+      "signature_sha256": "2579af4ffc4ae1ce4ce79d717d4bbbd89f05b17433ed610f3e6baccd5ae46921",
+      "source_sha256": "32d814aca2f898e7d89893fc3126527429f9f0e8250414e3d8cfaca4a15a90e8",
+      "translation_sha256": "8677713190dc597abf116b6be41210a81d629fe53655960e6e2c9d80e6998ca9"
+    },
+    "pyrs_mqtt.AsyncClient.set_on_publish": {
+      "en": "Register a Message callback for send/queue completion, not broker QoS acknowledgment, or None to clear it.",
+      "zh-CN": "注册发送／入队完成的 Message 回调，不能视为 broker QoS 确认；None 清除。",
+      "signature_sha256": "e0d8f1d659923fffc98e1edc631987e9cccd4c08f745765e2f291b9c366efd79",
+      "source_sha256": "b2a8664154b05ec1c36a017d1f0325c3004518630639c5509aa944ada574740d",
+      "translation_sha256": "ab6323f1d78676353cae01eca139b72ecdaf0c75278afa9f016ed5042ff7d864"
+    },
+    "pyrs_mqtt.AsyncClient.set_on_subscribe": {
+      "en": "Register a callback receiving filter and granted QoS after a successful SUBACK; None clears it.",
+      "zh-CN": "注册成功 SUBACK 后接收过滤器与授予 QoS 的回调；None 清除。",
+      "signature_sha256": "5f6197978e52d24cbbe6002f7da6790be9d66e2706e6e3a637e07fd5daf7af25",
+      "source_sha256": "8fa63bcc4918b237fa165e548158423f4e832b79485001738bd999fd18d041b0",
+      "translation_sha256": "c7b48ff8f3c9521925ed0cb767c7ec1c7bb45d31d79365059411608d762f27a7"
+    },
+    "pyrs_mqtt.AsyncClient.set_on_disconnect": {
+      "en": "Register a no-argument disconnection callback, or None to clear it.",
+      "zh-CN": "注册无参数断连回调，None 清除。",
+      "signature_sha256": "5470bc6002bd5d2681f7522640ebc1a760f27a7bdacb57c47777a01d57426712",
+      "source_sha256": "bbc11dd33d17e872e314f7d959c6d1ee5e5d5bfe38d9346abe45d5eb6211b423",
+      "translation_sha256": "6d5c852bd0fd8348908a53bf913fc30f4b46115e0f8636c3604a52b67c74944c"
+    },
+    "pyrs_mqtt.AsyncClient.set_on_log": {
+      "en": "Register a callback receiving level and localized text; None clears it. User callback exceptions stay unchanged.",
+      "zh-CN": "注册接收级别与本地化文本的回调；None 清除。用户回调异常保持原样。",
+      "signature_sha256": "16d1dec0ecf010718bc890b0f5e7463f3e41bc08bcccd4f6fe7f760b7aa2c320",
+      "source_sha256": "cbe1ed2ffab68ed1f116df21176142c653f2c38bd5092e892eadf1729c264895",
+      "translation_sha256": "c11b8ed63d8b6c92cf4b6e139ebaa5e2ed1f14fcc39eef4d29542d5ee48c438b"
+    },
+    "pyrs_mqtt.AsyncClient.set_connect_timeout": {
+      "en": "Set the engine-initialization wait timeout in seconds; None waits indefinitely, not an overall handshake deadline.",
+      "zh-CN": "设置引擎初始化等待超时，单位秒；None 为无限等待，不是整个网络握手时限。",
+      "signature_sha256": "22bed59edcc652aed7bada4bd3f123eea552a38ddb33726c5c8c253378c92e2a",
+      "source_sha256": "891e81dc9337237664bbe93610b3ff31cf9e019bf5bb67e0a1db027269968980",
+      "translation_sha256": "7d183c92c07f4fdfc179b7ed1b323725526e3fbce7ddba4a49f68d64ebbee745"
+    },
+    "pyrs_mqtt.AsyncClient.reconnect_delay_set": {
+      "en": "Set minimum and maximum reconnect backoff in milliseconds before connecting.",
+      "zh-CN": "连接前设置重连退避的最小／最大毫秒数。",
+      "signature_sha256": "490498af283791b9bea050e80b4202576f474e3d5c71400c96da69bdc38dc7da",
+      "source_sha256": "d862becb21dd1decde0c6d2aec6b350eed48690cfc2ee54930a9a128ff36b981",
+      "translation_sha256": "51fadbcbeb1648bba2dbd7b92465b4c2894ec46bff9d14253036a94856db5caf"
+    },
+    "pyrs_mqtt.AsyncClient.tls_set": {
+      "en": "Configure CA, client certificate, and key as PEM bytes. None omits material; trust is not implicitly disabled.",
+      "zh-CN": "以 PEM 字节配置 CA、客户端证书与私钥；None 表示不加载，不会隐式关闭信任校验。",
+      "signature_sha256": "3f64915c8a9091fa379fd9595d5fcc8e46a15a41c15494dec0762365584f36af",
+      "source_sha256": "f7842d521a41e4ae548b11cd43f5482336835db037b36f83195f06b406352e16",
+      "translation_sha256": "5f4087bb473abc8966755e9acb3a0232584a3402fb42e7fb7f1c5bdf596e800c"
+    },
+    "pyrs_mqtt.AsyncClient.publish": {
+      "en": "Accept bytes with QoS/retain: return 0 online or 1 queued offline. A current CONNACK QoS/retain restriction raises RuntimeError before sending; completion is reported separately.",
+      "zh-CN": "按 QoS／retain 接收字节：在线返回 0，离线入队返回 1。当前 CONNACK 禁止对应 QoS／retain 时在发送前抛出 RuntimeError；完成另行通知。",
+      "signature_sha256": "95b485f3e6aa72b3ce0a2ff2e74e4010f8f174fda5bfd1e9e81565f340f4e96b",
+      "source_sha256": "d2a50ba6b56bccf3418d970f3bfc9e9c78fe46924f69a44f9a41a02d4f625a10",
+      "translation_sha256": "acfa1824ffa069dcc272e68190ff4163123e5a05faee90035eaa08d443ab3a72"
+    },
+    "pyrs_mqtt.AsyncClient.publish_properties": {
+      "en": "Publish with MQTT 5 User Property pairs; returns the same send/queue status as publish.",
+      "zh-CN": "携带 MQTT 5 User Property 键值对发布，返回语义同 publish。",
+      "signature_sha256": "5efe034475c7536be4830d60f82e1fdbb7dca65d99ceb8e635da07b2afbb622f",
+      "source_sha256": "7049114840338727d964fa1454d072cfb9c0f3778c6e921a0aee80943997ac31",
+      "translation_sha256": "697349bd58a1ea202d453dbfedb5d771b069ed21cb93ab374b151b070e3af18a"
+    },
+    "pyrs_mqtt.AsyncClient.subscribe": {
+      "en": "Wait for matching successful SUBACK. Unsupported CONNACK subscription features raise RuntimeError before sending; broker rejection, disconnect, or the 10-second SUBACK timeout also raises. Maximum QoS does not limit subscription QoS.",
+      "zh-CN": "等待匹配的成功 SUBACK。CONNACK 声明订阅功能不可用时在发送前抛出 RuntimeError；broker 拒绝、断连或十秒 SUBACK 超时也抛出异常。Maximum QoS 不限制订阅 QoS。",
+      "signature_sha256": "83ffb901bfc8e2b2f93ad8ad61c63afc4230a311a2bf9c6adad26000497fd702",
+      "source_sha256": "afe71e4a730258455ad654337810d8a170d8bba5a5199a265c921a33db5bdcf0",
+      "translation_sha256": "3a6027dfdeefc9f5d538e1a88fdb18d767695569ad6ea24a375ad8ac38bc40d4"
+    },
+    "pyrs_mqtt.AsyncClient.subscribe_many": {
+      "en": "Argument extraction and QoS validation precede submission. Engine failures return False per filter in input order.",
+      "zh-CN": "提交前统一完成参数转换及 QoS 校验。引擎执行失败的对应项返回 False，结果按输入顺序排列。",
+      "signature_sha256": "7a6f3f6a8bc489cf828eb79d226eceadce1016742ddf90f32eb6dc0076b92ac2",
+      "source_sha256": "15d541b374d3dd4dbee03aa0640b1f7b7870d57f25dfc976a3dd86adcf9e433e",
+      "translation_sha256": "75a147dd31e63e26717b87c65aa617c9cd86578e81731c3f030680c7b40e21da"
+    },
+    "pyrs_mqtt.AsyncClient.unsubscribe": {
+      "en": "Wait for matching successful UNSUBACK. Rejection, disconnect, malformed reason count, or the 10-second acknowledgment timeout raises; No Subscription Existed succeeds.",
+      "zh-CN": "等待匹配的成功 UNSUBACK；拒绝、断连、原因条目数不符或十秒确认等待超时均抛出异常，No Subscription Existed 视为成功。",
+      "signature_sha256": "cc8e2914e200aa99fee3695809d315f19e92ed0850f3ad5c64aeeb2c71df5e7e",
+      "source_sha256": "4472a8cc6e703beec82f519eeabdbac34bd079f061b37336fd63742cab4f6d89",
+      "translation_sha256": "94c84c96894ab682e8da02a07f7fff709cb4a68540010aa1857d2cb27939b099"
+    },
+    "pyrs_mqtt.AsyncClient.disconnect": {
+      "en": "Request a normal disconnect and stop the background client; normal disconnect suppresses the Will.",
+      "zh-CN": "请求正常断连并停止后台客户端；正常断连抑制遗嘱。",
+      "signature_sha256": "d1bf1ae06794bfd37879f98e5b6097dc2a4b8d4930192fa743d6fd01bb11edb7",
+      "source_sha256": "0363b847ef823e6416beb416a3abb92010a97c91b557b501bec76f3d48b3d903",
+      "translation_sha256": "47ef036146d72c4f034b290cdf2f651439b0779c8099ca639ea7de5f01d2967a"
+    },
+    "pyrs_mqtt.AsyncClient.events": {
+      "en": "Return the blocking delivered-message receiver used by asyncio integration.",
+      "zh-CN": "返回用于 asyncio 集成的阻塞投递消息接收器。",
+      "signature_sha256": "f8919e5ec997418df344e48b8016f3a5a7e0a5818b1209135c3256203619a980",
+      "source_sha256": "e8fbf0d28ae5ac64167836a701be270b0c91a116419a1e127a381be4036c5bd5",
+      "translation_sha256": "33d593507979bafd7b6012be6b552ec0349c3142a69cc45d89fb3b4d43097d3a"
+    },
+    "pyrs_mqtt.publish": {
+      "en": "Runtime instance of _PublishNamespace exposing one-shot publish.single/multiple helpers; no persistent client is required.",
+      "zh-CN": "提供一次性 publish.single/multiple 辅助函数的 _PublishNamespace 运行时实例，无需维护持久客户端。",
+      "signature_sha256": "77b2d8c25ab44f7bce6df6e97da5585960f20b4029b9ba3e20a3e655911990c1",
+      "source_sha256": "f29136e052adeb49362bb3b9dc7bf70a30c6f59d12d0a3d4ccb5320dde1bd964",
+      "translation_sha256": "dc9cb98c741c43646e8c690c88ceeb2698ca4d4a166c744c3049bfff7c0b39d4"
+    },
+    "pyrs_mqtt._OptionAttributes": {
+      "en": "Static protocol for subscription option objects. All five attributes are required.",
+      "zh-CN": "订阅选项对象的静态类型协议，要求具备全部五个属性。",
+      "signature_sha256": "d3b6de6eabe5481ff28cb482d704a55a21cd61ae906050a91fae39d7315da777",
+      "source_sha256": "189f170f78b8adb697aeaaac18cc612ef77200f40b41fdd7084917a3c2b6a346",
+      "translation_sha256": "871744bfe1728d9781f99fe1e787446e711b0cb5cc4f4d7b6442b4dbaf8bccd0"
+    },
+    "pyrs_mqtt._OptionAttributes.qos": {
+      "en": "Attribute form of `SubscribeOptions.qos`.",
+      "zh-CN": "对应 `SubscribeOptions.qos` 的对象属性。",
+      "signature_sha256": "d9068c191837b440f62a02f68f78c70174833bda01c123cf44301ad3f82e56bc",
+      "source_sha256": "213f78ed611de081341c672eea7e2460073675808989055787be2bbc78e232d5",
+      "translation_sha256": "75fcdec9e9b6a202e7496d2d8f0bac18e42ed2c2509bdc1c0a95d8508c2e7f00"
+    },
+    "pyrs_mqtt._OptionAttributes.no_local": {
+      "en": "Attribute form of `SubscribeOptions.no_local`.",
+      "zh-CN": "对应 `SubscribeOptions.no_local` 的对象属性。",
+      "signature_sha256": "f074b49f85e845393747ba21bdefeb82e29a4ed194e4c347965661ce93b6faeb",
+      "source_sha256": "ebda67cd56cccb5512354e37aa662b7adabdf4dbb7119069ee810939afe3d433",
+      "translation_sha256": "d530681d81d993ffb6d64cc2914997fba5ef60200a395c3800007dd5789679aa"
+    },
+    "pyrs_mqtt._OptionAttributes.retain_as_published": {
+      "en": "Attribute form of `SubscribeOptions.retain_as_published`.",
+      "zh-CN": "对应 `SubscribeOptions.retain_as_published` 的对象属性。",
+      "signature_sha256": "1fb9e8a6e40f262cb5d3a33d6b7221d5fb51a07a9a49080977b338efd2e53eb9",
+      "source_sha256": "74643cd783c1f51959b11427350ea80270f2e1a316684dd73c2b0679de536434",
+      "translation_sha256": "d0f543c0d8268350edf86f7150f904c13642ea0a66cedca39b811e2d017355cb"
+    },
+    "pyrs_mqtt._OptionAttributes.retain_handling": {
+      "en": "Attribute form of `SubscribeOptions.retain_handling`.",
+      "zh-CN": "对应 `SubscribeOptions.retain_handling` 的对象属性。",
+      "signature_sha256": "2804afa438fe55b0cdeb517162508e0c3352858cf073283bb60e577e0e04ba91",
+      "source_sha256": "6d5bbf07cd5ace4e1dc23ffa44fc9daf46454265c88b11f8fa2bfd18dc4a3805",
+      "translation_sha256": "367a350dfb10caf35c77d71a90d5d473351ea9d0ff28d9c126a9f36ed2b21eda"
+    },
+    "pyrs_mqtt._OptionAttributes.subscription_id": {
+      "en": "Attribute form of `SubscribeOptions.subscription_id`.",
+      "zh-CN": "对应 `SubscribeOptions.subscription_id` 的对象属性。",
+      "signature_sha256": "43a84d981c7a8522fce494af5dc34c38c4f8d1f9a6df473cf2e1925d5e4e994b",
+      "source_sha256": "c13121786cc32e53b4821485573bfe48a84fffe710c21d57f44d2ef837057d84",
+      "translation_sha256": "848e09f936a21f7404fe9335c53b503405b2c91b37892165da2e08b4b022b259"
+    },
+    "pyrs_mqtt._PublishNamespace": {
+      "en": "Namespace of the runtime pyrs_mqtt.publish module; exposes one-shot publication helpers.",
+      "zh-CN": "运行时 pyrs_mqtt.publish 模块的命名空间，提供一次性发布辅助函数。",
+      "signature_sha256": "e34365ab935788a16b3596f8261d8785bec87bf1ad52d3b3d4f9897e41e70f72",
+      "source_sha256": "4db192dc1ff6d5fe0d834f61cd7128319cbd5f144162980719fc1935c5a6b9c3",
+      "translation_sha256": "9ef9ae9c2ebe4331c75044535f96c0c734087e5366e8bb7633c901096e452d14"
+    },
+    "pyrs_mqtt._PublishNamespace.single": {
+      "en": "Create a temporary client, publish one message, then disconnect; language is keyword-only and defaults to en.",
+      "zh-CN": "创建临时客户端、发布一条消息后断连；language 为仅关键字参数，默认 en。",
+      "signature_sha256": "d6042e0da48a11860ec1f06c07f2473682043a0a12ed76fd2ebf6456fc5867aa",
+      "source_sha256": "2c178c5888708e3d0e63053ad873c1a1b6482eec7ca3a72f0f0ba38c0422b15a",
+      "translation_sha256": "6eedf92671f5a1e7f407f6780ff1a4ece2c69297f9c206845282f9abe84e2272"
+    },
+    "pyrs_mqtt._PublishNamespace.multiple": {
+      "en": "Create a temporary client, publish topic/payload/QoS/retain tuples, then disconnect; language defaults to en.",
+      "zh-CN": "创建临时客户端，发布主题／载荷／QoS／retain 元组列表后断连；language 默认 en。",
+      "signature_sha256": "ec7f0afaa5b0d9a72fe97e1af3e1c2df0eb3be55d1e4a7f7bf7e5ed1f0684c8d",
+      "source_sha256": "24b6eac51f62bab366b33092a33d5fb4c1e279c4343ac0f3bc117a9449908dd5",
+      "translation_sha256": "59410a9d8ae0cf398cba2ce62fec9b417ae588fa367529c822f4385617f88d93"
+    }
+  },
+  "rust": [
+    {
+      "id": "mqtt_proto::Packet",
+      "name": "Packet",
+      "source": "crates/mqtt-proto/src/packet.rs",
+      "en": "Tagged MQTT control-packet enum; select the negotiated protocol version when encoding or decoding.",
+      "zh-CN": "MQTT 控制报文枚举；编解码时须选择已协商的协议版本。",
+      "signature_sha256": "5b13520d02d4bb545b5a2d00eb9ea265b10a0fe2ef84aee990e977c1772bf508",
+      "source_sha256": "3abb4099f1fe9b4bb9d9a7ddda506cfc2eb5fe90951071036a9778436a9e7ba8",
+      "translation_sha256": "57b8e12b5d560dea8e3231651b97bb0a086467f9f7876602f41db4e188cbc505"
+    },
+    {
+      "id": "mqtt_proto::Connect",
+      "name": "Connect",
+      "source": "crates/mqtt-proto/src/packet/connect.rs",
+      "en": "CONNECT packet fields: protocol, client identity, keepalive, credentials, Will, and MQTT 5 properties.",
+      "zh-CN": "CONNECT 报文字段：协议、客户端标识、心跳、凭据、遗嘱及 MQTT 5 属性。",
+      "signature_sha256": "e2c842df579170cb2d38a69384e3844769c9660ed5e620d63a9589997e2ff16b",
+      "source_sha256": "b3548ff20bdb6b8439dac1df883cb6c95e39d9c5400741beeb78ad615adbddc7",
+      "translation_sha256": "6a633c05ceb1d9fad36ae7d7158bd707b4adea279e093e2cbb932375d05da7e4"
+    },
+    {
+      "id": "mqtt_proto::Connack",
+      "name": "Connack",
+      "source": "crates/mqtt-proto/src/packet/connect.rs",
+      "en": "Connection acknowledgment with session-present state, reason code, and negotiated properties.",
+      "zh-CN": "连接确认，包含会话存在标志、原因码和协商属性。",
+      "signature_sha256": "7505f4423839454ad5ac0c0b6e70e2b8974299dac3ce5262de601e77cdb2e7a9",
+      "source_sha256": "703937a344dff7b40eeae9a260c594bba6e3f929179118d1582ee116370b3c05",
+      "translation_sha256": "5b6f83a96baa6f27fc37ad7f628d2ebf32bd60dc72457fb8acc25c0e322d140c"
+    },
+    {
+      "id": "mqtt_proto::Publish",
+      "name": "Publish",
+      "source": "crates/mqtt-proto/src/packet/publish.rs",
+      "en": "Wire PUBLISH with topic, payload, QoS, DUP/retain flags, optional packet identifier, and properties. encoded_len(version) calculates the complete frame length without allocation, separately from buffered_size().",
+      "zh-CN": "线上的 PUBLISH 报文，包含主题、载荷、QoS、DUP／retain、可选报文标识符与属性。encoded_len(version) 无分配地计算完整帧长度，与 buffered_size() 分开。",
+      "signature_sha256": "4fdb7d027d604ac9f7bca490fac0f8012f41ebe7cdce34d6568ddb8b4a6249d9",
+      "source_sha256": "e22324fb7621af89d2e740d443b615348f5e0d086ba24fd04e280f44af066948",
+      "translation_sha256": "0977866f73518b33632fe2dac0bf4c79c2210443a15efdfdaa41d5809ee092cc"
+    },
+    {
+      "id": "mqtt_proto::Subscribe",
+      "name": "Subscribe",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "SUBSCRIBE request with nonzero packet identifier, filters/options, and properties.",
+      "zh-CN": "SUBSCRIBE 请求，包含非零报文标识符、过滤器／选项及属性。",
+      "signature_sha256": "72d698911df45271e5e94bfc770f418f9a9a56ab608e79b398a2f7cbce9b038a",
+      "source_sha256": "614aca66d76b7e9e4ecd8eda4014033d2b36b69b6beb552c51e511efe9d751cb",
+      "translation_sha256": "da84a6a85ba9586ccb2a127164764c49c7ae1caa444c3c36ccd2b1b080803dcc"
+    },
+    {
+      "id": "mqtt_proto::Unsubscribe",
+      "name": "Unsubscribe",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "UNSUBSCRIBE request identifying topic filters to remove and MQTT 5 properties.",
+      "zh-CN": "UNSUBSCRIBE 请求，指定要移除的主题过滤器及 MQTT 5 属性。",
+      "signature_sha256": "40c42d6e3ae057eca0abb82a58614b35609847b6819f2f09cc388f0a9e2d3e87",
+      "source_sha256": "1c44da67c9fe3bd194a2ea78e920d556a8a9fe9c0bfeb6d9bdd6a01e6fed441b",
+      "translation_sha256": "e2e273d2ea11825078d1bfe57b8428dc9b64f79596563bc59d9c28de14565ca6"
+    },
+    {
+      "id": "mqtt_proto::Message",
+      "name": "Message",
+      "source": "crates/mqtt-proto/src/packet/session.rs",
+      "en": "Application message value independent of wire packet identifiers: topic, bytes, QoS, retain, and properties.",
+      "zh-CN": "不依赖线上报文标识符的应用消息值：主题、字节、QoS、retain 与属性。",
+      "signature_sha256": "cc0eb3c9b52716aad3a0ccf58d053a345bd04092b8de32d005747e26bc655466",
+      "source_sha256": "ecac5b3b0f43f09c139f3ec7fa3668bd4b509dbe464d6fb6ae8673eb79dc43a3",
+      "translation_sha256": "ed1819295e121a17f939c6287a3e1e395774a91b27004414b6eb0f286419faa6"
+    },
+    {
+      "id": "mqtt_proto::Properties",
+      "name": "Properties",
+      "source": "crates/mqtt-proto/src/properties/collection.rs",
+      "en": "Validated collection of MQTT 5 properties; rejects duplicate non-repeatable identifiers. Allocation-free encoded_len(version) includes the MQTT 5 property-length prefix and returns zero for MQTT 3.",
+      "zh-CN": "经过校验的 MQTT 5 属性集合，拒绝不可重复标识符的重复项。无分配的 encoded_len(version) 包含 MQTT 5 属性长度前缀，MQTT 3 返回零。",
+      "signature_sha256": "de992cd569a1d646260522b1f9a6f7c5d90d2aae955cb2f4f75819c0f6816ea9",
+      "source_sha256": "1f65370e36de912a009c445040445e13d0b0bab549a4f457927c3c1016a692d4",
+      "translation_sha256": "c251b0dbf28ea1775327920605ff676719b4a0cbdc408d428d812cbf37f5cdae"
+    },
+    {
+      "id": "mqtt_proto::Property",
+      "name": "Property",
+      "source": "crates/mqtt-proto/src/properties/value.rs",
+      "en": "Typed MQTT 5 property values; identifiers and application values are never translated.",
+      "zh-CN": "类型化 MQTT 5 属性值；标识符及应用值不翻译。",
+      "signature_sha256": "e679d87c825142dd8efdb2c00f1d7a38310f160ca5602c1d6c81409f93425fb0",
+      "source_sha256": "a952b3b445b0f1cfa50b05b764a070d28e385797fdcf7dc86552ea450fe6cfa3",
+      "translation_sha256": "a60659a75d0b8c52213b5b5bca6abd34ee17311a53ba663feb05d62aaa8726da"
+    },
+    {
+      "id": "mqtt_proto::ServerCapabilities",
+      "name": "ServerCapabilities",
+      "source": "crates/mqtt-proto/src/capabilities.rs",
+      "en": "Connection-scoped CONNACK Maximum QoS and retain/wildcard/shared/subscription-identifier availability. Missing properties allow QoS 2 and all features; validate new commands and preserve incompatible accepted messages for a compatible reconnect.",
+      "zh-CN": "连接级 CONNACK Maximum QoS 与 retain／通配符／共享订阅／订阅标识符可用性；属性省略时允许 QoS 2 和全部功能，用于新命令校验及保留不兼容的已接收消息，等待兼容重连。",
+      "signature_sha256": "cac397d9e9a95f74ca0544b70343c04e5216dee5c0d3b2b4bae6634fd20bea33",
+      "source_sha256": "8fd7a3d84c274394491130f2115bc3b1b2ce8eb752916732ba3f67b8e5c7290a",
+      "translation_sha256": "8ea18b22d750053b816a72af925c1f30057e30bc6691d47222c063604f00abd6"
+    },
+    {
+      "id": "mqtt_proto::QoS",
+      "name": "QoS",
+      "source": "crates/mqtt-proto/src/qos.rs",
+      "en": "Ordered QoS 0/1/2 enum; invalid bit pattern 3 is rejected and delivery uses the lower negotiated QoS.",
+      "zh-CN": "有序 QoS 0／1／2 枚举，拒绝位模式 3，投递采用双方较低的 QoS。",
+      "signature_sha256": "735898dbfc133e4e13bf42dfb0a71a0ffe1bd808aefbab493848b5af243037ed",
+      "source_sha256": "9354567b8e03607fa8adabd1539cda9e348e7739bac5e673a922b13419a76102",
+      "translation_sha256": "6ee00814c2d3390441ecb39d61235008b1a68bff2f28c5732bfadff03ea9ef4b"
+    },
+    {
+      "id": "mqtt_proto::ReasonCode",
+      "name": "ReasonCode",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "MQTT reason-code enum with packet-specific legality checks; numeric codes remain invariant.",
+      "zh-CN": "MQTT 原因码枚举，按报文类型检查合法性，数值不变。",
+      "signature_sha256": "ee033620d58ae0037699fb0aceb68b71cb378798a61fdb88665e40ad10b8d148",
+      "source_sha256": "5b4ed5cdab35a38349f81602b0a800c8fb78807cc1f91b6543ab07effc037486",
+      "translation_sha256": "f7e2cb0f35a5bb8702d31e75c5e94c89be0074ec292aee57ab100d1bdb567046"
+    },
+    {
+      "id": "mqtt_proto::LastWill",
+      "name": "LastWill",
+      "source": "crates/mqtt-proto/src/packet/connect.rs",
+      "en": "Last Will topic, payload, QoS, retain, and properties carried in CONNECT for abnormal disconnection.",
+      "zh-CN": "CONNECT 携带的遗嘱主题、载荷、QoS、retain 与属性，用于异常断连。",
+      "signature_sha256": "5f077f506be209c1970dcde52a996ff606646077820ae9b0391e1b469a80e785",
+      "source_sha256": "fdb8871325b0cf3a864bd52d5ff6d1e5177b9003739833784961bf426da6f6ad",
+      "translation_sha256": "e8278347c03af21d5a46db27c20a619e457477d0f77325a7553cf945ed562d48"
+    },
+    {
+      "id": "mqtt_proto::ProtocolVersion",
+      "name": "ProtocolVersion",
+      "source": "crates/mqtt-proto/src/lib.rs",
+      "en": "Negotiated MQTT 3.1 (MQIsdp/3), 3.1.1 (MQTT/4), or 5.0 (MQTT/5).",
+      "zh-CN": "协商后的 MQTT 3.1（MQIsdp／3）、3.1.1（MQTT／4）或 5.0（MQTT／5）。",
+      "signature_sha256": "ee3c11ad6e3c9375f43f40a468a42bd6de62fe8c9417219261e8732c24c10c15",
+      "source_sha256": "f4d2df8bc4df60ec25a0ff1efff2df3bad46d1568c6d355c7f8999170269e5c2",
+      "translation_sha256": "47eea159945c07f5656780b5e609f3172547b825b9bc964ec87cb1e54e1f6b16"
+    },
+    {
+      "id": "mqtt_proto::TopicFilter",
+      "name": "TopicFilter",
+      "source": "crates/mqtt-proto/src/topic/filter.rs",
+      "en": "Validated subscription filter supporting + and # with MQTT system-topic isolation.",
+      "zh-CN": "经过校验的订阅过滤器，支持 +／# 并遵循 MQTT 系统主题隔离。",
+      "signature_sha256": "cf07979f5bd59cb67655871f458467a5214423ec7cda27e71a21197d58968bc1",
+      "source_sha256": "66c304defd4373f8d9adbe9bb35342fbb724be61a41ba693b19f523c9f038aec",
+      "translation_sha256": "15b22f70cc3949059ab18d62199c8789913c8d7276006758cab3d346a45b63c1"
+    },
+    {
+      "id": "mqtt_proto::TopicName",
+      "name": "TopicName",
+      "source": "crates/mqtt-proto/src/topic/name.rs",
+      "en": "Validated publish topic: UTF-8 and depth checked, wildcards forbidden.",
+      "zh-CN": "经过校验的发布主题，检查 UTF-8 与深度，禁止通配符。",
+      "signature_sha256": "e919b26604627061c83922430e26b94ea4f09af0adde6e02373022c7feef4330",
+      "source_sha256": "9c738c7351e2f6818ef4c6d9a3e181d1a07725b80de7c74b87114170c7be55f7",
+      "translation_sha256": "3bb4f848663039a14273680dfb79348c9241fbfd2bee38c6f91bdeedd6016799"
+    },
+    {
+      "id": "mqtt_proto::TopicLevel",
+      "name": "TopicLevel",
+      "source": "crates/mqtt-proto/src/topic/filter.rs",
+      "en": "One parsed topic-filter level, borrowing the filter text: a literal segment, a + single-level wildcard, or a # multi-level wildcard.",
+      "zh-CN": "解析后的主题过滤器层级，借用过滤器文本：字面量层级、+ 单层通配符或 # 多层通配符。",
+      "signature_sha256": "cc65cc6b5e865e1fea66e1c4694c565413b7fa0f9aa84abae18a69cb5279ea7b",
+      "source_sha256": "117f2f4564a616bd6b508a6199ec62e22a87ec4cd63511d707b5f86dc5358ce4",
+      "translation_sha256": "4183bcdca479fdf5f1d11434ad900af6ac1b647d8e676010cbdd8542404a00d0"
+    },
+    {
+      "id": "mqtt_proto::ProtoError",
+      "name": "ProtoError",
+      "source": "crates/mqtt-proto/src/error.rs",
+      "en": "Typed protocol validation failure; standard Display stays English. ProtocolError and Malformed carry the detail enums described below.",
+      "zh-CN": "类型化协议校验错误，标准 Display 保持英文；ProtocolError 与 Malformed 携带下方所述详情枚举。",
+      "signature_sha256": "54afefa5734c99a1d0da6b4c496f4b5e72ac56622fbbd26bd583688dcf8460ea",
+      "error": true,
+      "variants": {
+        "WildcardInTopicName": {
+          "en": "Publish topic contains wildcards.",
+          "zh-CN": "发布主题包含通配符。"
+        },
+        "InvalidTopicLayer": {
+          "en": "Invalid topic layer or trailing plus wildcard.",
+          "zh-CN": "主题层级或末尾加号通配符非法。"
+        },
+        "InvalidHashPosition": {
+          "en": "Multi-level wildcard is not the final/sole layer.",
+          "zh-CN": "多层通配符不在末层或非独占层。"
+        },
+        "InvalidUtf8": {
+          "en": "Invalid MQTT UTF-8 or forbidden null code point.",
+          "zh-CN": "MQTT UTF-8 非法或含被禁止的空码点。"
+        },
+        "StringTooLong": {
+          "en": "String exceeds the two-byte length field.",
+          "zh-CN": "字符串超出双字节长度字段范围。"
+        },
+        "MalformedVarint": {
+          "en": "Invalid variable integer or Remaining Length overflow.",
+          "zh-CN": "变长整数非法或 Remaining Length 溢出。"
+        },
+        "ZeroPacketId": {
+          "en": "Packet identifier must be nonzero.",
+          "zh-CN": "报文标识符必须非零。"
+        },
+        "UnsupportedProtocol": {
+          "en": "Protocol name and level combination is unsupported.",
+          "zh-CN": "协议名与级别组合不受支持。"
+        },
+        "LegacyMqtt31Rejected": {
+          "en": "Legacy MQTT 3.1 rejected by the selected validation policy.",
+          "zh-CN": "所选校验策略拒绝旧版 MQTT 3.1。"
+        },
+        "ReasonNotAllowed": {
+          "en": "Reason code is not allowed for this packet kind.",
+          "zh-CN": "此报文类型不允许该原因码。"
+        },
+        "PropertyNotAllowed": {
+          "en": "Property is not allowed for this packet kind.",
+          "zh-CN": "此报文类型不允许该属性。"
+        },
+        "DuplicateProperty": {
+          "en": "A non-repeatable property occurs more than once.",
+          "zh-CN": "不可重复属性出现多次。"
+        },
+        "MalformedProperty": {
+          "en": "A property's encoded value is invalid.",
+          "zh-CN": "属性编码值非法。"
+        },
+        "ProtocolError": {
+          "en": "Protocol semantics were violated; retain the supplied detail.",
+          "zh-CN": "违反协议语义，保留所附详情。"
+        },
+        "Malformed": {
+          "en": "Packet structure is malformed.",
+          "zh-CN": "报文结构畸形。"
+        },
+        "ClientIdNotValid": {
+          "en": "Client identifier does not meet protocol constraints.",
+          "zh-CN": "客户端标识符不符合协议约束。"
+        }
+      },
+      "source_sha256": "c4d3311a3e9dc5074c41073e46d6caa797cd6621b9a5decda92808f8ae32e764",
+      "translation_sha256": "d437a56836b18797855e4037e7f12e189b61f8b29aff3502a45123bddd9043f9"
+    },
+    {
+      "id": "mqtt_proto::MalformedErrorDetail",
+      "name": "MalformedErrorDetail",
+      "source": "crates/mqtt-proto/src/error.rs",
+      "en": "Typed detail for structurally malformed packets returned by ProtoError::Malformed.",
+      "zh-CN": "ProtoError::Malformed 返回的报文结构畸形详情。",
+      "signature_sha256": "be6adfffcba85641cd8d32e433a6e19c4659360dbd42cdce7aaad5c0a591a73d",
+      "source_sha256": "f2b5e444797b67abfde66eeb238b6cb745af35ec011d061e74c7d39bc80d53d2",
+      "translation_sha256": "ff93bd8e5e3a16473505fb3423990fa708e2820a282d926d35d7f478dfe7b5e3"
+    },
+    {
+      "id": "mqtt_proto::ProtocolErrorDetail",
+      "name": "ProtocolErrorDetail",
+      "source": "crates/mqtt-proto/src/error.rs",
+      "en": "Typed detail for protocol-semantic validation failures returned by ProtoError::ProtocolError.",
+      "zh-CN": "ProtoError::ProtocolError 返回的协议语义校验失败详情。",
+      "signature_sha256": "f014b1553fae4633a25612feaffe09ded77c6966299c361629e0a294cc309b62",
+      "source_sha256": "14c310fad8183e64983ff049497bd9dbd186c87db505a71dbd9404e84ff4edeb",
+      "translation_sha256": "2d81c295e7ef4976c1e3d2454cc15d14c16b551c98e87382c2260751b1f8a306"
+    },
+    {
+      "id": "mqtt_codec::MqttCodec",
+      "name": "MqttCodec",
+      "source": "crates/mqtt-codec/src/lib.rs",
+      "en": "Per-connection tokio-util codec with independent receive and outbound complete-packet limits. Constructors configure receive only; outbound defaults to u32::MAX, with setter/getter set_outbound_max_packet_size/outbound_max_packet_size. Encoding over the limit leaves the destination unchanged.",
+      "zh-CN": "每连接 tokio-util 编解码器，接收与发送完整报文上限独立。构造函数只配置接收；发送默认 u32::MAX，使用 set_outbound_max_packet_size／outbound_max_packet_size 读写。编码超限时目标缓冲区不变。",
+      "signature_sha256": "4e15f55e01a1c38687d553d486d0a3dba9e034235895b3ce77aa9c4929d7ca72",
+      "source_sha256": "bf0762fa525c4f6c82ea1647e697342d0e1a56cc5b0e98b1fca8a2a2c721275e",
+      "translation_sha256": "598f76a232e7b7b0695b5aee3ec23a07df36b8a8515e7f1b9c780795688f568e"
+    },
+    {
+      "id": "mqtt_codec::CodecError",
+      "name": "CodecError",
+      "source": "crates/mqtt-codec/src/error.rs",
+      "en": "Typed framing/encoding failure with v5 reason mapping; preserves protocol and I/O sources. PacketTooLarge carries the actual complete size and directional maximum; exhaustive field patterns may need updating.",
+      "zh-CN": "类型化分帧／编码错误，可映射 v5 原因码并保留协议／I/O 来源。PacketTooLarge 携带实际完整长度与对应方向上限，穷举字段模式可能须更新。",
+      "signature_sha256": "e03689b18540a14dbdd2fe5737acd9a3beefed755e31d942d695b57ee5acbe3c",
+      "error": true,
+      "variants": {
+        "MalformedRemainingLength": {
+          "en": "Remaining Length encoding is malformed.",
+          "zh-CN": "Remaining Length 编码畸形。"
+        },
+        "PacketTooLarge": {
+          "en": "Complete received or encoded packet exceeds its directional limit; carries size: usize and max: u32. The added size field can require downstream pattern updates.",
+          "zh-CN": "完整接收或编码报文超出对应方向上限，携带 size: usize 和 max: u32；新增 size 字段可能要求下游更新匹配模式。"
+        },
+        "InvalidFlags": {
+          "en": "Fixed-header flags disagree with the packet kind.",
+          "zh-CN": "固定头标志与报文类型不符。"
+        },
+        "Truncated": {
+          "en": "Insufficient bytes for a complete field or body.",
+          "zh-CN": "字节不足以组成完整字段或报文体。"
+        },
+        "Proto": {
+          "en": "Typed underlying protocol error, preserving its source.",
+          "zh-CN": "类型化的底层协议错误，保留来源。"
+        },
+        "Io": {
+          "en": "Underlying I/O error, preserving its source.",
+          "zh-CN": "底层 I/O 错误，保留来源。"
+        }
+      },
+      "source_sha256": "215ca564e7c097d1f1750b737ac6b7e6d6273791f9dca5f93133d5f5928bd725",
+      "translation_sha256": "d2deb30cd54756fdaeb188b7422439a4ef1d688ab236d5e25a02bb7fc20d407b"
+    },
+    {
+      "id": "mqtt_codec::probe_connect_version",
+      "name": "probe_connect_version",
+      "source": "crates/mqtt-codec/src/decode/frame.rs",
+      "en": "Inspect the embedded CONNECT protocol name/level before choosing a version-specific codec.",
+      "zh-CN": "选择版本专用编解码器前探测 CONNECT 内嵌的协议名与级别。",
+      "signature_sha256": "f9cb1c0d23575afbd7326a58481daeba60f821f0c5981bef7da3beeaa964433c",
+      "source_sha256": "1d36d06cab30588b98aba21cba0fc6d53be8b9201de6d6af2edcfdafffc7c154",
+      "translation_sha256": "3b8bf1417bba8da0910c1862eebf0affa6a9526674ad1d9de61dbd75e12b93c5"
+    },
+    {
+      "id": "mqtt_codec::decode_frame",
+      "name": "decode_frame",
+      "source": "crates/mqtt-codec/src/decode/frame.rs",
+      "en": "Incrementally decode one frame from BytesMut using the selected version and maximum byte size.",
+      "zh-CN": "按所选版本和最大字节数从 BytesMut 增量解码一帧。",
+      "signature_sha256": "b5064de1e1dadd7580e902a7a571f116380b85529c4eee52fb3b0177030d571a",
+      "source_sha256": "6025dbad030726af03b624a02b0e6ea9ea5bdf4b13517193d745a32dc55ef4e6",
+      "translation_sha256": "02d16978cc0e0c89fd613b07631e10113ff61d4a0a961c39fcb59272bd0ebb55"
+    },
+    {
+      "id": "mqtt_codec::encode_packet",
+      "name": "encode_packet",
+      "source": "crates/mqtt-codec/src/encode/frame.rs",
+      "en": "Encode a validated packet into BytesMut using the selected MQTT version.",
+      "zh-CN": "按所选 MQTT 版本将经过校验的报文编码到 BytesMut。",
+      "signature_sha256": "41e3612d01608b80c001c3747b365477600d32bb5818d77a39733b5c5d742adf",
+      "source_sha256": "c0e009029900f72d4c3ec863937c7f2da27aaaf7bdf1a45e73815431734a84a2",
+      "translation_sha256": "53418cd3aa363a09a80250e1646afd3e90dda0d514fc6a8cfd638fea5d62ce9b"
+    },
+    {
+      "id": "mqtt_codec::encoded_packet_len",
+      "name": "encoded_packet_len",
+      "source": "crates/mqtt-codec/src/encode/frame.rs",
+      "en": "Measure a complete control packet with the codec serializer, including fixed header and Remaining Length; returns a typed encoding error for invalid or unrepresentable packets.",
+      "zh-CN": "使用编解码器序列化路径计算完整控制报文长度，包含固定头与 Remaining Length；非法或无法表示的报文返回类型化编码错误。",
+      "signature_sha256": "5ad60e68e2f1bb6f472f9a643e6d1bf4ea45a58de4f1d446af410b9550127502",
+      "source_sha256": "6c4618a130ab7ac61ebeb73e46b43c1aaf2a746aa3cc7d67810e9c5a7e89b8d9",
+      "translation_sha256": "7b28a12898a059a8a061e62095f4c807f643ea035ec9711b1df781756b9160f8"
+    },
+    {
+      "id": "mqtt_codec::fit_optional_diagnostics",
+      "name": "fit_optional_diagnostics",
+      "source": "crates/mqtt-codec/src/limits.rs",
+      "en": "Return a packet fitting max complete bytes, removing only permitted optional Reason String/User Property diagnostics. Preserve mandatory reasons, ACK entries, authentication method/data and all PUBLISH content; return PacketTooLarge when still unfit.",
+      "zh-CN": "返回完整长度不超过 max 的报文，只移除允许省略的 Reason String／User Property 诊断属性；保留必要原因码、确认条目、认证方法／数据及全部 PUBLISH 内容，仍超限时返回 PacketTooLarge。",
+      "signature_sha256": "3b8d91a4cb47508525913f4dbd12e44882f909f643b1cafca782577ddb6ccc05",
+      "source_sha256": "a18aeb502867219a02763faf40056aaf21a23bed713b08025c1b98093af736cf",
+      "translation_sha256": "7fa9d5da350bc94e60655d6ac0d57534e564f7418e7cd03875720f4aadb42375"
+    },
+    {
+      "id": "mqtt_proto::DEFAULT_MAX_PACKET_SIZE",
+      "name": "DEFAULT_MAX_PACKET_SIZE",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "Default receive packet limit: 1 MiB, reused by the codec and advertised in broker MQTT 5 CONNACK; it is not the default outbound limit.",
+      "zh-CN": "默认接收报文上限 1 MiB，由编解码器复用并在 broker MQTT 5 CONNACK 中声明；它不作为默认发送上限。",
+      "signature_sha256": "a9b3391b65c5a6149a4f18de93f2630d1471d149efac10a5f618f5739017bd58",
+      "source_sha256": "198149235ba8eca93afa23e5f4273c5a9e041c93a59cd6a8e28f4b1d35e3a7c0",
+      "translation_sha256": "09133374bbf5d64c738bc7a74e9d5c80dda9962f69c65016b3b783336c5008af"
+    },
+    {
+      "id": "mqtt_session::Session",
+      "name": "Session",
+      "source": "crates/mqtt-session/src/session.rs",
+      "en": "Connection state machine retaining exchanges, replay order, quotas, aliases and timers; handles injected events/time. validate_outbound(&message) checks complete PUBLISH size before mutation. A smaller reconnect limit defers accepted publications in order while allowing fitting PUBREL completion.",
+      "zh-CN": "保留交换、重放顺序、配额、别名和定时状态的连接状态机，处理注入事件／时间。validate_outbound(&message) 在变更前校验完整 PUBLISH 长度；较小重连上限按序延后已接受发布，同时允许可容纳的 PUBREL 完成。",
+      "signature_sha256": "87880d7b896b3e35ea0e63339bbec9d4da2c785b25a9ed9cd5f3a4bf255dd43a",
+      "source_sha256": "3994d9e707ab59115982708518580107b010c28ffa5b73f95a8ef0c7aa5e8f33",
+      "translation_sha256": "48e836671f8cd78bdabd986ab6c87db875541e1cea46e557e563305312446f8e"
+    },
+    {
+      "id": "mqtt_session::SessionConfig",
+      "name": "SessionConfig",
+      "source": "crates/mqtt-session/src/session/config.rs",
+      "en": "Session role, inbound Receive Maximum, outbound quota, keepalive, directional alias limits and ServerCapabilities. Adds outbound max_packet_size (u32::MAX) and protocol_version (V5); complete struct literals must add both, and MQTT 3 callers must select the version. max_packet_size(max) configures admission and ordered replay.",
+      "zh-CN": "会话角色、入站 Receive Maximum、出站配额、心跳、双向别名上限及 ServerCapabilities。新增出站 max_packet_size（u32::MAX）和 protocol_version（V5）；完整字面量须补两字段，MQTT 3 调用方须选择版本。max_packet_size(max) 配置准入与有序重放。",
+      "signature_sha256": "723bc4783b25ac6b64f2226fa54d0280215ec712c1183a8fb07e12dfb091e613",
+      "source_sha256": "be5b9c61ef973576729490bf20723e885d6aec6a6ed28415bca0e303e6356d41",
+      "translation_sha256": "54016ade74e6e4572e9bd9e6e12f090ca940e0085ddb5b1fd03e3552c1570694"
+    },
+    {
+      "id": "mqtt_session::SessionRole",
+      "name": "SessionRole",
+      "source": "crates/mqtt-session/src/session/config.rs",
+      "en": "Select client or server behavior of the shared session state machine.",
+      "zh-CN": "选择共用会话状态机的客户端或服务端行为。",
+      "signature_sha256": "9835d12357fb17567ed8e2879a5ee782798d4a8f1669c075d545dd3d434a0c02",
+      "source_sha256": "cbeb1f9ecefbf3d80a0dad51bc0a89c1acd2e36d60d1de651a6c8c47d52cf8b8",
+      "translation_sha256": "4ab09b6896d03a288e74e6930c29936949c0b3b2a6539d8b4cecfbb84ec93216"
+    },
+    {
+      "id": "mqtt_session::Event",
+      "name": "Event",
+      "source": "crates/mqtt-session/src/session/event.rs",
+      "en": "State-machine input: inbound packet, send request, subscription changes, tick, or reconnect.",
+      "zh-CN": "状态机输入：入站报文、发送请求、订阅变化、时钟触发或重连。",
+      "signature_sha256": "dd319783502b1c4207e5fc42cc775c3a4795ccd536ed24178285b68219f03cf3",
+      "source_sha256": "d0c453276fc75e4485ba7311eaf040e300da6effb4d15e9431ac416e06191558",
+      "translation_sha256": "e5e820d668fb372e7c3c3dd051d0746474cecb173a7340794391e18cf3c04c9e"
+    },
+    {
+      "id": "mqtt_session::Action",
+      "name": "Action",
+      "source": "crates/mqtt-session/src/session/event.rs",
+      "en": "State-machine output requesting send, delivery, persistence, close, or timer effects.",
+      "zh-CN": "状态机输出，请求发送、投递、持久化、关闭或定时副作用。",
+      "signature_sha256": "1e6c48b5df50be3aa7add2ec876182f45a2868518db68632ab6f42c25803a0e4",
+      "source_sha256": "418ca5e49c3aa5ce4523a839472db2b603525fdc0806d715aca0edc36a201d6b",
+      "translation_sha256": "1f8b0814e29094c93cc4a03d39d813e615971214c8c6c1ddfeac02f234e39968"
+    },
+    {
+      "id": "mqtt_session::CloseReason",
+      "name": "CloseReason",
+      "source": "crates/mqtt-session/src/session/event.rs",
+      "en": "Typed reason for closing a connection, including protocol, quota, and keepalive conditions.",
+      "zh-CN": "类型化连接关闭原因，包括协议、配额与心跳条件。",
+      "signature_sha256": "dfbc9aab3c26f7fe80f4cfdf5b3da17e69916ba4ee0bb155d197072f3db39e93",
+      "source_sha256": "e2c1e8ec7d4bcecefeec06ae5f3e4ad0b4ebdf8a9db4a056ff524687b7b4c9c0",
+      "translation_sha256": "75dd63385d5d8a5037d796dbf6d018f4563cb7107b00faadac35f6e7d4421ea4"
+    },
+    {
+      "id": "mqtt_session::SessionError",
+      "name": "SessionError",
+      "source": "crates/mqtt-session/src/error.rs",
+      "en": "Typed session validation/state failure with deterministic English Display. Adds PacketTooLarge { size, max } for PUBLISH admission before state changes; downstream exhaustive matches need the variant.",
+      "zh-CN": "类型化会话校验／状态错误，Display 保持确定性英文。新增 PacketTooLarge { size, max }，用于状态变更前的 PUBLISH 准入；下游穷举匹配须处理该变体。",
+      "signature_sha256": "5b3e05ab938a3d4353241490609477ca65bb2fcb1e591de76e34961224004ce6",
+      "error": true,
+      "variants": {
+        "Proto": {
+          "en": "Typed underlying protocol error, preserving its source.",
+          "zh-CN": "类型化的底层协议错误，保留来源。"
+        },
+        "PacketIdNotInFlight": {
+          "en": "Acknowledgment references an identifier not inflight.",
+          "zh-CN": "确认引用了未处于未确认状态的报文标识符。"
+        },
+        "PacketTooLarge": {
+          "en": "Complete PUBLISH size exceeds the current peer maximum; no ID, quota, queue bytes or aliases are acquired.",
+          "zh-CN": "完整 PUBLISH 长度超出当前对端上限，不占用编号、配额、队列字节或别名。"
+        },
+        "ReceiveMaximumExceeded": {
+          "en": "Inbound inflight count exceeds the negotiated quota.",
+          "zh-CN": "入站未确认消息数超出协商配额。"
+        },
+        "OutboundQueueFull": {
+          "en": "Outbound publication admission exceeds the entry or data-byte budget.",
+          "zh-CN": "出站发布准入超出条数或数据字节预算。"
+        },
+        "PacketIdInUse": {
+          "en": "Packet identifier is already assigned to an active exchange.",
+          "zh-CN": "报文标识符已被进行中的交换占用。"
+        },
+        "QosEscalation": {
+          "en": "Delivery QoS exceeds subscription QoS.",
+          "zh-CN": "投递 QoS 超出订阅 QoS。"
+        },
+        "ProtocolError": {
+          "en": "Protocol semantics were violated; retain the supplied detail.",
+          "zh-CN": "违反协议语义，保留所附详情。"
+        }
+      },
+      "source_sha256": "d06141f72f7e8d4e5b8820f4b5e8d4a8a8bcb159dfb2c0bc9a62c1fbfe57660e",
+      "translation_sha256": "af93a6a6927bcb41e139433d0d8249e99e4863067069020f47c5b5d3b7369828"
+    },
+    {
+      "id": "mqtt_router::Router",
+      "name": "Router",
+      "source": "crates/mqtt-router/src/lib.rs",
+      "en": "Pure subscription/retained routing with normal fanout and one selected member per shared group.",
+      "zh-CN": "纯订阅／保留路由，普通订阅扇出，共享组每条选择一个成员。",
+      "signature_sha256": "1adfb7a0c85b0db2f1a9a21ba85e123e62ded34abb0d29c80e0a8a7f320e722b",
+      "source_sha256": "81f19910b40a7e8c8b260d5b7e48ed4dde53a3745f1653e3d0296e379bbb1fb2",
+      "translation_sha256": "93f73b046b5a8e0f2da561eeb933e4b5ab0bcce4b422e087d32ed52dcedf80fa"
+    },
+    {
+      "id": "mqtt_router::SharedStrategy",
+      "name": "SharedStrategy",
+      "source": "crates/mqtt-router/src/lib.rs",
+      "en": "Select fair round-robin or topic-hash sticky member selection for shared subscriptions.",
+      "zh-CN": "选择共享订阅的公平轮询或按主题哈希固定成员策略。",
+      "signature_sha256": "69f8565817669b3f656e336a1d2038a0eebecc23841f0b850dfa8628cd0f8f12",
+      "source_sha256": "05203ec8c4842bf062a89646a14c534dea7fca59229c7bb43ec1ade99964bc31",
+      "translation_sha256": "ea61f098a8f0c475a40dc0b4c9b3991dd0002b92b05bfb1d36b1535c1b2fa09d"
+    },
+    {
+      "id": "mqtt_router::SubscribeEntry",
+      "name": "SubscribeEntry",
+      "source": "crates/mqtt-router/src/lib.rs",
+      "en": "Router subscription metadata including filter, QoS/options, client identity, and shared group.",
+      "zh-CN": "路由订阅元信息，包括过滤器、QoS／选项、客户端标识与共享组。",
+      "signature_sha256": "6d3b3375cdc7e7edb3d16b68ffcf9c4132f4b41a95c05878efbec035d70e28f6",
+      "source_sha256": "d8a13d034c9480cd2a6792aedc99f9c8b0f58531a77b60eb36cfa23112b785e9",
+      "translation_sha256": "b7bc2a676553ab0b92581da08ab980b620c2bb10500eb46fbe71c3cef006992d"
+    },
+    {
+      "id": "mqtt_router::RecipientBuffers",
+      "name": "RecipientBuffers",
+      "source": "crates/mqtt-router/src/buffers.rs",
+      "en": "Reusable matching/recipient buffers for routing without repeated hot-path allocation.",
+      "zh-CN": "可复用匹配／接收者缓冲，避免热路径反复分配。",
+      "signature_sha256": "c9b9e9f119e87dc8cd60cdabd737544ea9c89a72e5744c1e264d9b343837f86c",
+      "source_sha256": "9ec95a3be49a0e7f73062963d37575eaba3f9a260a358ef1b7a8b60d9ec097ba",
+      "translation_sha256": "a395bcb124c82c6cc69516c44e85f586244d3d8d29a90993a53d76946e4f8c69"
+    },
+    {
+      "id": "mqtt_router::trie::Recipient",
+      "name": "Recipient",
+      "source": "crates/mqtt-router/src/trie.rs",
+      "en": "Delivery-recipient metadata carried from Trie matching into broker fanout.",
+      "zh-CN": "由 Trie 匹配传递到 broker 扇出的投递接收者元信息。",
+      "signature_sha256": "fe40da157adc39737c2925e949d8eaaf0720d4b4e0f74517185c511f0fe9e753",
+      "source_sha256": "3a93667a287481ab089706cab89defa693024a8c255bd19753d3881ae6a99033",
+      "translation_sha256": "994b8e617252b9f22e95ba58633da175259d6ae157a936401a5213708add29c5"
+    },
+    {
+      "id": "mqtt_router::RouteMatch",
+      "name": "Match",
+      "source": "crates/mqtt-router/src/trie.rs",
+      "en": "Normal or shared-group candidate match; publicly re-exported by mqtt_router as RouteMatch.",
+      "zh-CN": "普通或共享组候选匹配；由 mqtt_router 公开重导出为 RouteMatch。",
+      "signature_sha256": "75c05d313097ade419bd2e8f82611fdac30e95c2c9e6c1bc8f791efc5f423a6e",
+      "source_sha256": "ab68b9db6e514dc95d73fde35e317f7b97a67736839df0ded2e491a5bb2a9229",
+      "translation_sha256": "e00dfbd1cb58e3e218925220023ba76490883391bb8fbb858eebfff678a12caf"
+    },
+    {
+      "id": "mqtt_transport::Stream",
+      "name": "Stream",
+      "source": "crates/mqtt-transport/src/stream.rs",
+      "en": "AsyncRead + AsyncWrite byte-stream abstraction shared by TCP, TLS, and WebSocket transports.",
+      "zh-CN": "TCP、TLS、WebSocket 共用的 AsyncRead + AsyncWrite 字节流抽象。",
+      "signature_sha256": "99362143154a2026ee695ca1123e889b0e78d2ee1773f8464db76131addf9285",
+      "source_sha256": "a307f860baab7cb68e647cf6a1c48ccbe24fe3fa7dff1bf849d83975d55fb8c3",
+      "translation_sha256": "a4ebb53aadda6c511e6a58a7f51d16995e06f49e471ea2540c606a9ef3ff296a"
+    },
+    {
+      "id": "mqtt_transport::connect",
+      "name": "connect",
+      "source": "crates/mqtt-transport/src/connect.rs",
+      "en": "Open a byte-stream connection using a parsed URI and explicit transport/TLS configuration.",
+      "zh-CN": "按已解析 URI 与显式传输／TLS 配置建立字节流连接。",
+      "signature_sha256": "56fad71096bebe03557ffd4489f15f17cd4a99d58cf6722cb878d45005411b55",
+      "source_sha256": "5307ea24a2db5f0c4d7b140702d29902dfe9ab445286fd6c04a74d5a3274e171",
+      "translation_sha256": "9017f34dcefc03aa04c464829ad9c9c26175c12be1c427142eb62d525fbae2c3"
+    },
+    {
+      "id": "mqtt_transport::listen",
+      "name": "listen",
+      "source": "crates/mqtt-transport/src/listener.rs",
+      "en": "Create a listener for a parsed URI using server certificate/key and optional client CA configuration.",
+      "zh-CN": "按已解析 URI 创建监听器，使用服务端证书／密钥及可选客户端 CA 配置。",
+      "signature_sha256": "937f4b244346d8f71784882ad80edcd09ab96204f418c1224e191bdbcd76c073",
+      "source_sha256": "0cdeb400630aa8a7e5cbf813b669936a80d86460792ed5fe867bac7eb429de9c",
+      "translation_sha256": "348bfdffdcd343093d550bd4e468da3bb54e235c74a08a572102187aba9f39dd"
+    },
+    {
+      "id": "mqtt_transport::Listener",
+      "name": "Listener",
+      "source": "crates/mqtt-transport/src/listener.rs",
+      "en": "Transport listener with connection-level handshake failures distinguishable from listener failures.",
+      "zh-CN": "传输监听器，区分连接级握手失败与监听器故障。",
+      "signature_sha256": "781778a461021600d7376d0a285093a39d8fed61ed55e8f731986c30ea8b5c7b",
+      "source_sha256": "780211942ac372eef8e6cfce1a2da29cd1dbedde247d08accebb5fc047ab7349",
+      "translation_sha256": "495eb4e6deddf7fedb5edd0350c0b97dcaba935dacf951aca65ae8a3fcc829ca"
+    },
+    {
+      "id": "mqtt_transport::TransportConfig",
+      "name": "TransportConfig",
+      "source": "crates/mqtt-transport/src/lib.rs",
+      "en": "Client transport configuration, including explicit CA and optional client certificate/private key bytes.",
+      "zh-CN": "客户端传输配置，包括显式 CA 和可选客户端证书／私钥字节。",
+      "signature_sha256": "490ae10e28490340012989013b03b493421cd5f880c006fed24c625851ad49cd",
+      "source_sha256": "a08a9e8de1c984a7123864887fb37285af7ab48422ff319910c67048c3733e07",
+      "translation_sha256": "0136d9a2f7a77270c7b6734afdfca3d9d8421b5a8db925ae8e6927e2def58944"
+    },
+    {
+      "id": "mqtt_transport::ListenerConfig",
+      "name": "ListenerConfig",
+      "source": "crates/mqtt-transport/src/lib.rs",
+      "en": "Server transport configuration including certificate, private key, and optional mTLS client CA.",
+      "zh-CN": "服务端传输配置，包括证书、私钥及可选 mTLS 客户端 CA。",
+      "signature_sha256": "87b1a5ed8ad513d70b19840848b0ff4d342ab38600e8f3a9b70e23085ad0786b",
+      "source_sha256": "90cab636c17eee0ef3c4e0ee20e3afd33b4ebb17b8d14ac8f0c18d468e3de94d",
+      "translation_sha256": "10ae0f60cbe9b7a359727aec2a97ad58b1f0b1902b78e82f28821ffd83ca0484"
+    },
+    {
+      "id": "mqtt_transport::WsByteStream",
+      "name": "WsByteStream",
+      "source": "crates/mqtt-transport/src/stream.rs",
+      "en": "Adapt WebSocket message frames into an asynchronous byte stream; MQTT packets may span frames.",
+      "zh-CN": "将 WebSocket 消息帧适配为异步字节流，MQTT 报文可跨帧。",
+      "signature_sha256": "7ff912a558258f0873a7bd7efd179c59ee6d5dca7490eff3283959f12d34d8c3",
+      "source_sha256": "47f85d40d28ec4c1287ad26543e5205bba34d8e1724632a8f0cc6f0588b46a24",
+      "translation_sha256": "276042737098a48647e117c8438134cfe24f9706cb4182ece869c6689cd4fb54"
+    },
+    {
+      "id": "mqtt_transport::MqttUri",
+      "name": "MqttUri",
+      "source": "crates/mqtt-transport/src/uri.rs",
+      "en": "Parsed MQTT URI with transport scheme, host/port, and connection components.",
+      "zh-CN": "解析后的 MQTT URI，包含传输方案、主机／端口及连接组成项。",
+      "signature_sha256": "e34cc18f333a3ee8d91281d2fa98ebc315c278ecc1916bc3620e680df21e63bb",
+      "source_sha256": "60e90bdd6ec7e140a92f8d5ddd1df5d5e851a9e7b214cab5e545f077a7db03b1",
+      "translation_sha256": "9dda44514ed8068278c6660b9881338fcaccb2a0495026abfeb46ac26d31e9a1"
+    },
+    {
+      "id": "mqtt_transport::Scheme",
+      "name": "Scheme",
+      "source": "crates/mqtt-transport/src/uri.rs",
+      "en": "Supported mqtt/mqtts/ws/wss transport schemes; token spelling is stable.",
+      "zh-CN": "支持的 mqtt／mqtts／ws／wss 传输方案，标识拼写稳定。",
+      "signature_sha256": "8a1bf14df0a435ef323c09e8b5faddc4373135efc8685ab6e1e1f8c1fa5fcc86",
+      "source_sha256": "9644d9b5100738c8431f073af4324f402dd6100f5eafce054923eb7377a97515",
+      "translation_sha256": "025e1983ea1266a5c48d266013bebf00a24d368e64415915b8cf1bfbda3deca0"
+    },
+    {
+      "id": "mqtt_transport::TransportError",
+      "name": "TransportError",
+      "source": "crates/mqtt-transport/src/error.rs",
+      "en": "Typed URI/TLS/WebSocket/connect/listen/I/O failure; underlying details retain their original language.",
+      "zh-CN": "类型化 URI／TLS／WebSocket／连接／监听／I/O 错误，底层详情保留原语言。",
+      "signature_sha256": "bdab4c51d76f2273aa788163baf2b4876c7a9616d569f81fb9c65330147e9797",
+      "error": true,
+      "variants": {
+        "MissingHost": {
+          "en": "URI does not contain a host.",
+          "zh-CN": "URI 缺少主机。"
+        },
+        "MissingPort": {
+          "en": "URI does not provide a required port.",
+          "zh-CN": "URI 缺少所需端口。"
+        },
+        "UnsupportedScheme": {
+          "en": "URI transport scheme is unsupported.",
+          "zh-CN": "URI 传输方案不受支持。"
+        },
+        "InvalidUri": {
+          "en": "URI syntax could not be parsed.",
+          "zh-CN": "URI 语法无法解析。"
+        },
+        "TlsConfig": {
+          "en": "TLS trust/certificate/key configuration is missing or invalid.",
+          "zh-CN": "TLS 信任／证书／密钥配置缺失或非法。"
+        },
+        "TlsMaterial": {
+          "en": "TLS certificate/key material could not be loaded.",
+          "zh-CN": "无法加载 TLS 证书／密钥材料。"
+        },
+        "WsSubprotocol": {
+          "en": "WebSocket subprotocol is not the required mqtt value.",
+          "zh-CN": "WebSocket 子协议不是所需的 mqtt 值。"
+        },
+        "Connect": {
+          "en": "Transport connection failed; preserve the underlying detail.",
+          "zh-CN": "传输连接失败，保留底层详情。"
+        },
+        "Listen": {
+          "en": "Listener creation or operation failed.",
+          "zh-CN": "监听器创建或运行失败。"
+        },
+        "Io": {
+          "en": "Underlying I/O error, preserving its source.",
+          "zh-CN": "底层 I/O 错误，保留来源。"
+        }
+      },
+      "source_sha256": "43d9b117135e43bd75bfae7368120319adc96f849736f8fc0bbe2b7696b6986a",
+      "translation_sha256": "19052a37f6f2aae7538f0f8607576316b2dc2a8be64db8bda17e59172c9dbfee"
+    },
+    {
+      "id": "mqtt_transport::TlsConfigError",
+      "name": "TlsConfigError",
+      "source": "crates/mqtt-transport/src/error.rs",
+      "en": "Known missing or empty TLS material; parsing failures remain dependency sources.",
+      "zh-CN": "已知的 TLS 材料缺失或为空；解析失败另行保留依赖来源。",
+      "signature_sha256": "5e150bad2d3033649bd9d4accda2e08c59e8dc39837849171bccfe133af356e7",
+      "error": true,
+      "variants": {
+        "MissingCertificate": {
+          "en": "Missing certificate.",
+          "zh-CN": "缺少证书。"
+        },
+        "EmptyCertificate": {
+          "en": "Empty certificate material.",
+          "zh-CN": "证书材料为空。"
+        },
+        "NoCertificates": {
+          "en": "No certificate in the supplied material.",
+          "zh-CN": "所给材料中没有证书。"
+        },
+        "MissingPrivateKey": {
+          "en": "Missing private key.",
+          "zh-CN": "缺少私钥。"
+        },
+        "EmptyPrivateKey": {
+          "en": "Empty private key material.",
+          "zh-CN": "私钥材料为空。"
+        },
+        "NoPrivateKey": {
+          "en": "No private key in the supplied material.",
+          "zh-CN": "所给材料中没有私钥。"
+        },
+        "EmptyCa": {
+          "en": "Empty CA material.",
+          "zh-CN": "CA 材料为空。"
+        },
+        "NoCaCertificates": {
+          "en": "No CA certificate in the supplied material.",
+          "zh-CN": "所给材料中没有 CA 证书。"
+        },
+        "EmptyClientCa": {
+          "en": "Empty client CA material.",
+          "zh-CN": "客户端 CA 材料为空。"
+        },
+        "NoClientCaCertificates": {
+          "en": "No client CA certificate in the supplied material.",
+          "zh-CN": "所给材料中没有客户端 CA 证书。"
+        }
+      },
+      "source_sha256": "fd1c12a5943125d566963f4b87c49bbbf3e59573d09e518b96f417a51f106faa",
+      "translation_sha256": "9fc4a4f48e570f02387a72d6ba0a35270c0d0064faa4ba588695a8a4edf0aedc"
+    },
+    {
+      "id": "mqtt_broker::BrokerProtocolError",
+      "name": "BrokerProtocolError",
+      "source": "crates/mqtt-broker/src/error.rs",
+      "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources.",
+      "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。",
+      "signature_sha256": "5ddf54986baf18eb5fb8b4c4d5d0821d8527a2ee5e5e270fc77c0720fb00f3ff",
+      "error": true,
+      "variants": {
+        "PeerClosedBeforeConnect": {
+          "en": "Peer closed before CONNECT.",
+          "zh-CN": "对端在 CONNECT 前关闭。"
+        },
+        "PeerReadFailed": {
+          "en": "Peer read failed.",
+          "zh-CN": "读取对端失败。"
+        },
+        "ConnectFrameTooLarge": {
+          "en": "CONNECT frame exceeded the limit.",
+          "zh-CN": "CONNECT 帧超过限制。"
+        },
+        "ConnectTimeoutOrMalformed": {
+          "en": "CONNECT timed out or was malformed.",
+          "zh-CN": "CONNECT 超时或格式错误。"
+        },
+        "UnprobeableConnect": {
+          "en": "CONNECT protocol version could not be detected.",
+          "zh-CN": "无法探测 CONNECT 协议版本。"
+        },
+        "MalformedConnectFrame": {
+          "en": "First frame was malformed or not CONNECT.",
+          "zh-CN": "首帧格式错误或不是 CONNECT。"
+        },
+        "AclFileRead": {
+          "en": "ACL file read failed with its I/O source.",
+          "zh-CN": "ACL 文件读取失败，保留 I/O 来源。"
+        },
+        "AclFileJson": {
+          "en": "ACL JSON failed with its parser source.",
+          "zh-CN": "ACL JSON 解析失败，保留解析器来源。"
+        },
+        "AclFileDuplicatePrincipal": {
+          "en": "ACL profile repeats a principal.",
+          "zh-CN": "ACL 配置主体重复。"
+        },
+        "AclFileInvalidPublishFilter": {
+          "en": "ACL publish filter is invalid.",
+          "zh-CN": "ACL 发布过滤器无效。"
+        },
+        "AclFileInvalidSubscribeFilter": {
+          "en": "ACL subscribe filter is invalid.",
+          "zh-CN": "ACL 订阅过滤器无效。"
+        },
+        "ConnectionAdmissionStopped": {
+          "en": "Connection admission stopped.",
+          "zh-CN": "连接准入已停止。"
+        },
+        "ConnectionAdmissionTimeout": {
+          "en": "Connection admission timed out.",
+          "zh-CN": "连接准入超时。"
+        },
+        "ZeroMaximumPacketSize": {
+          "en": "Maximum packet size is zero.",
+          "zh-CN": "最大报文大小为零。"
+        },
+        "InvalidClientId": {
+          "en": "Client ID is invalid.",
+          "zh-CN": "客户端 ID 无效。"
+        },
+        "ConnectionAdmissionClosed": {
+          "en": "Connection admission is closed.",
+          "zh-CN": "连接准入已关闭。"
+        },
+        "OfflineDiscardLostOwnership": {
+          "en": "Offline discard lost ownership.",
+          "zh-CN": "丢弃离线消息时丢失所有权。"
+        },
+        "OfflineHandoffMissingExchange": {
+          "en": "Offline handoff did not create an exchange.",
+          "zh-CN": "离线交接未创建交换状态。"
+        },
+        "OfflineHandoffLostOwnership": {
+          "en": "Offline handoff lost ownership.",
+          "zh-CN": "离线交接丢失所有权。"
+        },
+        "OfflineReplayClosedSession": {
+          "en": "Offline replay closed the session.",
+          "zh-CN": "离线重放关闭会话。"
+        },
+        "InitialAuthenticationCancelled": {
+          "en": "Initial authentication was cancelled.",
+          "zh-CN": "初始认证被取消。"
+        },
+        "MalformedAuthenticationPacket": {
+          "en": "Authentication packet was malformed.",
+          "zh-CN": "认证报文格式错误。"
+        },
+        "InvalidAuthenticationOutput": {
+          "en": "Authentication output was invalid.",
+          "zh-CN": "认证输出无效。"
+        },
+        "AuthFileRead": {
+          "en": "Auth file read failed with its I/O source.",
+          "zh-CN": "认证文件读取失败，保留 I/O 来源。"
+        },
+        "AuthFileJson": {
+          "en": "Auth JSON failed with its parser source.",
+          "zh-CN": "认证 JSON 解析失败，保留解析器来源。"
+        },
+        "AuthFileEmptyUsers": {
+          "en": "Auth profile has no users.",
+          "zh-CN": "认证配置没有用户。"
+        },
+        "StoredOutboundMissingPacketId": {
+          "en": "Stored outbound exchange has no packet ID.",
+          "zh-CN": "存储的出站交换缺少报文 ID。"
+        },
+        "StoredOutboundExceedsBudget": {
+          "en": "Stored outbound exchange exceeds session budget.",
+          "zh-CN": "存储的出站交换超过会话预算。"
+        },
+        "SessionSetupTimeout": {
+          "en": "Session setup timed out.",
+          "zh-CN": "会话设置超时。"
+        },
+        "ConnectionShutdownDeadlineExceeded": {
+          "en": "Connection shutdown exceeded its deadline.",
+          "zh-CN": "连接关闭超出期限。"
+        },
+        "RetainedDeliveryClosedSession": {
+          "en": "Retained delivery closed the session.",
+          "zh-CN": "保留消息投递关闭会话。"
+        },
+        "AuthFileLegacyPlaintext": {
+          "en": "An entry still carries a plaintext password; the file is rejected so it can be regenerated with `mqtt auth-hash`.",
+          "zh-CN": "条目仍含明文口令；档案被拒绝，需用 mqtt auth-hash 重新生成。"
+        },
+        "AuthFileMalformedEntry": {
+          "en": "An entry is missing a valid hex salt or hash; the file is rejected.",
+          "zh-CN": "条目缺少有效的十六进制 salt 或 hash；档案被拒绝。"
+        }
+      },
+      "source_sha256": "52953b79e89ec852e74c1df988e780c880a7532552af6a080ff439acf253dbc6",
+      "translation_sha256": "7856dc6524bb8697be5741238374b0ea360370612c7496172d154f3d43ef9689"
+    },
+    {
+      "id": "mqtt_broker::BrokerTransportError",
+      "name": "BrokerTransportError",
+      "source": "crates/mqtt-broker/src/error.rs",
+      "en": "Nested transport or codec failure while fitting and writing packets.",
+      "zh-CN": "适配或写入报文时发生的嵌套传输或编解码错误。",
+      "signature_sha256": "f0308e68c25889ea5dd08acd35c92bd1b02a6c26843f466096ac5c5fa2347db6",
+      "error": true,
+      "variants": {
+        "Transport": {
+          "en": "Original typed transport failure.",
+          "zh-CN": "原始类型化传输错误。"
+        },
+        "Codec": {
+          "en": "Original typed codec failure.",
+          "zh-CN": "原始类型化编解码错误。"
+        }
+      },
+      "source_sha256": "1aa0928ea5c4dd365bdecba286e220f934f4724632c4a4795b135893b0e3908c",
+      "translation_sha256": "8e6545ced80f33e604c10e4a45ce2c22ef7f398341e91300d6184a6daf534b9c"
+    },
+    {
+      "id": "mqtt_broker::BrokerStoreError",
+      "name": "BrokerStoreError",
+      "source": "crates/mqtt-broker/src/error.rs",
+      "en": "Typed storage failures with backend sources, corrupt records and broker invariants distinguished.",
+      "zh-CN": "区分后端来源、记录损坏和 broker 不变量的类型化存储错误。",
+      "signature_sha256": "bcd91915c028339de90387fffb177b95bc8dc598cd1a37ce45fc53ca3dddc25e",
+      "error": true,
+      "variants": {
+        "Backend": {
+          "en": "Original storage backend source.",
+          "zh-CN": "原始存储后端来源。"
+        },
+        "CorruptRecord": {
+          "en": "Stored record is corrupt.",
+          "zh-CN": "存储记录损坏。"
+        },
+        "OutboundMissingPacketId": {
+          "en": "Outbound exchange has no packet ID.",
+          "zh-CN": "出站交换缺少报文 ID。"
+        },
+        "InboundMissingPacketId": {
+          "en": "Inbound exchange has no packet ID.",
+          "zh-CN": "入站交换缺少报文 ID。"
+        },
+        "LockPoisoned": {
+          "en": "Storage lock is poisoned.",
+          "zh-CN": "存储锁中毒。"
+        },
+        "BackendUnavailable": {
+          "en": "Required backend feature is disabled.",
+          "zh-CN": "所需后端功能未启用。"
+        },
+        "LegacyQueue": {
+          "en": "Legacy queued messages require migration; retains the client ID.",
+          "zh-CN": "旧版排队消息需要迁移；保留客户端 ID。"
+        },
+        "Opaque": {
+          "en": "Explicit opaque detail without a fabricated source.",
+          "zh-CN": "显式不透明详情，不伪造来源。"
+        }
+      },
+      "source_sha256": "75e6b9f67aa0ddaffcce518678a3c9ae852493119e9a9e43cd19d0a738308bcb",
+      "translation_sha256": "3e805af26d551f9b98b9c42e4da474dfce50b25a52121cd87828a433792499e1"
+    },
+    {
+      "id": "mqtt_broker::BrokerBuilderError",
+      "name": "BrokerBuilderError",
+      "source": "crates/mqtt-broker/src/error.rs",
+      "en": "Missing shared-state dependency or explicit opaque builder detail.",
+      "zh-CN": "共享状态缺少依赖，或显式不透明的构建详情。",
+      "signature_sha256": "7aa4a645ef9cde87205318395c0797af231c50cf439bb6ff2388c8ccbaa07a3b",
+      "error": true,
+      "variants": {
+        "MissingRouter": {
+          "en": "Required router was not provided.",
+          "zh-CN": "未提供必需的路由器。"
+        },
+        "MissingConfig": {
+          "en": "Required configuration was not provided.",
+          "zh-CN": "未提供必需的配置。"
+        },
+        "Opaque": {
+          "en": "Explicit opaque detail without a fabricated source.",
+          "zh-CN": "显式不透明详情，不伪造来源。"
+        }
+      },
+      "source_sha256": "a9971573b9d3c1da4c7c99ef47988d7a3af12bcb3e525ac2663b886d8db9b890",
+      "translation_sha256": "62341721353f581673f03244668ce6ecc606476b20bb90ff56384f82a839acdd"
+    },
+    {
+      "id": "mqtt_broker::BrokerShared",
+      "name": "BrokerShared",
+      "source": "crates/mqtt-broker/src/broker_shared.rs",
+      "en": "Shared broker registry, router, stores, auth/ACL services, configuration, and counters for connection actors.",
+      "zh-CN": "连接 Actor 共用的 broker 注册表、路由、存储、认证／ACL、配置与计数器。",
+      "signature_sha256": "ff7d74026ae1dae55397dc2c1f177fa9e575cd10bc5b840890d6383af30f3f31",
+      "source_sha256": "ff84760a308a2d7780fefcfe98fb4ef516cdb9e99f78d08b5bc6e4c2c0124eaa",
+      "translation_sha256": "a1e5bb37edfd83855307132f6e2f199099df8dbe4e531253a136bef7f1db7441"
+    },
+    {
+      "id": "mqtt_broker::BrokerSharedBuilder",
+      "name": "BrokerSharedBuilder",
+      "source": "crates/mqtt-broker/src/broker_shared/builder.rs",
+      "en": "Assemble broker services; development allow-all defaults require explicit production policy replacement.",
+      "zh-CN": "组装 broker 服务；生产环境须显式替换开发用全部放行默认策略。",
+      "signature_sha256": "1efd2135dc09817a3e2cf6f43b71f046e1f19b91ce04930024c4a212686b5136",
+      "source_sha256": "ae168e11b040af56e30b9d83ddcf73fd2ec72defdc7ed140f37d141e69ec716b",
+      "translation_sha256": "73d83da750ed9f2683a159074e65ec3ac84bf1272bf96197ee84f210ab175dae"
+    },
+    {
+      "id": "mqtt_broker::BrokerConfig",
+      "name": "BrokerConfig",
+      "source": "crates/mqtt-broker/src/config.rs",
+      "en": "Broker resource limits, queue and Will outbox budgets, authentication and ACL sources, persistence, timers, and production-safety checks.",
+      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、认证与 ACL 来源、持久化、定时器及生产安全检查配置。",
+      "signature_sha256": "2dcc0cce63af84206c25c8152e5cbcb1053080073e87c0c3efca07b4b16b0d27",
+      "source_sha256": "73ec2a6734fb3854ee5795e4d07324f2c5e2e7f58bc0deaa83dc4d4b1a3f3ce8",
+      "translation_sha256": "efef648a9d30d65903e83751d6196d1f5d85351c7bae5452be51fd5d6bf760d6"
+    },
+    {
+      "id": "mqtt_broker::BrokerConfigError",
+      "name": "BrokerConfigError",
+      "source": "crates/mqtt-broker/src/config.rs",
+      "en": "Typed broker configuration validation failure; field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
+      "zh-CN": "类型化 broker 配置校验失败；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
+      "signature_sha256": "46fbc5c75824244935e1eddd5b900fe18ee91926bcec6cb74523b383a25115ca",
+      "error": true,
+      "variants": {
+        "MaxClients": {
+          "en": "max_clients must be positive.",
+          "zh-CN": "max_clients 必须大于 0。"
+        },
+        "MaxPendingConnections": {
+          "en": "max_pending_connections must be positive.",
+          "zh-CN": "max_pending_connections 必须大于 0。"
+        },
+        "OutboundQueue": {
+          "en": "outbound_queue must be positive.",
+          "zh-CN": "outbound_queue 必须大于 0。"
+        },
+        "MaxOutboundEntries": {
+          "en": "max_outbound_entries must be positive.",
+          "zh-CN": "max_outbound_entries 必须大于 0。"
+        },
+        "OutboundQueueMaxBytes": {
+          "en": "outbound_queue_max_bytes must fit in 1..=u32::MAX.",
+          "zh-CN": "outbound_queue_max_bytes 必须在 1..=u32::MAX 范围内。"
+        },
+        "ReceiveMaximum": {
+          "en": "receive_maximum must be positive.",
+          "zh-CN": "receive_maximum 必须大于 0。"
+        },
+        "MaxSubscriptions": {
+          "en": "max_subscriptions must be positive.",
+          "zh-CN": "max_subscriptions 必须大于 0。"
+        },
+        "ExpirySweepInterval": {
+          "en": "expiry_sweep_interval must be positive.",
+          "zh-CN": "expiry_sweep_interval 必须大于 0。"
+        },
+        "TlsMaterialPair": {
+          "en": "tls_cert and tls_key must be configured together.",
+          "zh-CN": "tls_cert 与 tls_key 必须同时配置。"
+        }
+      },
+      "source_sha256": "d0d3079dae745be6a0057b33930936bb60715a3ecae077296f0161562e68fc7a",
+      "translation_sha256": "e601fd613c95e4262386c32a1aaad73508caf8f1398b8df33a155a3d310b6a03"
+    },
+    {
+      "id": "mqtt_broker::OverflowPolicy",
+      "name": "OverflowPolicy",
+      "source": "crates/mqtt-broker/src/config.rs",
+      "en": "Bounded-queue behavior: disconnect, drop new, or drop old; online DropOld limitations are documented.",
+      "zh-CN": "有界队列行为：断连、丢新或丢旧；在线 DropOld 限制见架构与合规说明。",
+      "signature_sha256": "b02d1fe70d61ba69e0ad26058eae9fd664881f5e278fef3a30b089dc098cc43a",
+      "source_sha256": "e3ce7c989518ab1efbad46f814c64a4bf6aa4f7756bf5128c8853aa1ee10b494",
+      "translation_sha256": "acadabc5b0611e443fbba006143f27e97515d28a3ad3d2a55dbbd24fc5bb8956"
+    },
+    {
+      "id": "mqtt_broker::StoreBackend",
+      "name": "StoreBackend",
+      "source": "crates/mqtt-broker/src/config.rs",
+      "en": "Choose default in-memory storage or feature-gated redb persistence.",
+      "zh-CN": "选择默认内存存储或受 feature 控制的 redb 持久化。",
+      "signature_sha256": "a047adc792cf5fd685dabac9c0dececc3d6fdcea3818534a6cd8b7a144ae37e7",
+      "source_sha256": "a1288bebc58e516253fb9f8095263d6a017aee800205e919bb79507fe34eddb7",
+      "translation_sha256": "65817d96251e8f0ea5583d4d27ddea0fe5409c717b8ee62889b02e6a76e7ad2b"
+    },
+    {
+      "id": "mqtt_broker::accept_loop",
+      "name": "accept_loop",
+      "source": "crates/mqtt-broker/src/actor/listeners.rs",
+      "en": "Accept plaintext TCP streams and start broker connection actors on the supplied shared services.",
+      "zh-CN": "接受明文 TCP 流并使用指定共享服务启动 broker 连接 Actor。",
+      "signature_sha256": "4315753b61fd73a5d11a96d372965c9e9913b072b3d414301969713f890c2eff",
+      "source_sha256": "15150c1a460851950779269542b3a52d2d7308a7e99348368163bef7f3a91a14",
+      "translation_sha256": "d2bb09e8ac74370f0b9ea5d058bc907eaa013c22088311ca1abe0fa1ea3a17e4"
+    },
+    {
+      "id": "mqtt_broker::accept_loop_tls",
+      "name": "accept_loop_tls",
+      "source": "crates/mqtt-broker/src/actor/listeners.rs",
+      "en": "Accept through the transport listener and continue after per-connection TLS/WS handshake failures.",
+      "zh-CN": "通过传输监听器接受连接，单连接 TLS／WS 握手失败后继续监听。",
+      "signature_sha256": "15009a5b1e954e35b0edeaa3c6c9c005689815c8326b483c10de7def9e0d103e",
+      "source_sha256": "ad396aa449e226a3cd540a79029e48524a883fd345640cedca3e11a2ecd69236",
+      "translation_sha256": "615511f7132294190e6667e0d3f51ba1cee98f891231c0ae103112044449e1ad"
+    },
+    {
+      "id": "mqtt_broker::run_connection",
+      "name": "run_connection",
+      "source": "crates/mqtt-broker/src/actor/connection.rs",
+      "en": "Drive one broker connection through version probing, authentication, session actions, routing, and teardown.",
+      "zh-CN": "驱动单条 broker 连接的版本探测、认证、会话动作、路由与清理。",
+      "signature_sha256": "4be8b0ab1ff9a386b705aa50e15fdb89857b8eefc4f1159282a5f182f57b1527",
+      "source_sha256": "513db6b4e2a1e3c04b81ffb6faf4f584b07605eed8b7c1c74e56bfbd7f5fd5c2",
+      "translation_sha256": "9cb025fc315f3d9daf618aea0ae8273211e9d2ce6f143d546c861ca6f98cf820"
+    },
+    {
+      "id": "mqtt_broker::sweep_once",
+      "name": "sweep_once",
+      "source": "crates/mqtt-broker/src/actor/expiry.rs",
+      "en": "Sweep expired sessions, offline messages, and retained values using caller-supplied time; return purge counts.",
+      "zh-CN": "按调用方提供的时间清理过期会话、离线消息和保留值，返回清理计数。",
+      "signature_sha256": "7048b478fa3d200b1d15e738d216140c081420fd243b1a68153fabc3a1819a93",
+      "source_sha256": "326b8e3248ee342cd5c89c5d9e9daea1b1f7aa59ad48da9cf144508dca00b67b",
+      "translation_sha256": "52f2ce80b8f2c8e266f92221411ff3f1e2cce69283b1c96927d829739e34baf2"
+    },
+    {
+      "id": "mqtt_broker::Authenticator",
+      "name": "Authenticator",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "CONNECT authentication, an optional per-connection initial enhanced-auth factory, and the existing reauthentication callback. A None factory preserves authenticate behavior; unimplemented reauthentication challenges reject.",
+      "zh-CN": "CONNECT 认证、可选的逐连接首次增强认证工厂及原有重认证回调。工厂返回 None 时沿用 authenticate 行为，未实现的重认证挑战默认拒绝。",
+      "signature_sha256": "5f3591fc5e3fbe2c55231bb0cb4a8fca749a9d08720fa8ca8f3641c85b92c0f5",
+      "source_sha256": "b0149f72f7ffb6e4202c04ef4c43d6cc119a0ed2c6f3798738b9f9423aeecd0f",
+      "translation_sha256": "2ad0420164ea195d78a698f8a67caa74832ca76aa588cebd56dd68115908382b"
+    },
+    {
+      "id": "mqtt_broker::Acl",
+      "name": "Acl",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Authorization hooks for publish/subscribe access; supply an explicit production policy.",
+      "zh-CN": "发布／订阅访问授权钩子，生产环境须提供明确策略。",
+      "signature_sha256": "a314d403d8e0b384813d4ca042d332c2090e4fdd0621eb5280b6775aaad65f84",
+      "source_sha256": "7387054a39236fac91f13c1f4638a789b536aabab132b5ed10a2f94cb38452c0",
+      "translation_sha256": "c41bead2fc7e60b3b3172d273e36ad6b58d9bed06b5f1124b8ff11ab0d97d860"
+    },
+    {
+      "id": "mqtt_broker::AllowAllAuth",
+      "name": "AllowAllAuth",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Development authenticator allowing ordinary connections; not a production security policy.",
+      "zh-CN": "允许普通连接的开发认证器，不是生产安全策略。",
+      "signature_sha256": "47b09a88c37a11ef3e8288523cb9f0d1910a20327c923650de5e41e16a1e2619",
+      "source_sha256": "df229f751ff7b59d05f9a298ad194b75f5fd877ae353e6429fa06c13a8c35a5b",
+      "translation_sha256": "3261e3fb9267470d7ef2aed9e6fe8a49f059959af50b824a768b276876c8ecf3"
+    },
+    {
+      "id": "mqtt_broker::DenyAllAcl",
+      "name": "DenyAllAcl",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Authorization implementation denying all accesses by default.",
+      "zh-CN": "默认拒绝全部访问的授权实现。",
+      "signature_sha256": "f2d66b987ba17a0e88f54d61e7dd7fb05f544b06d8110306b13830baeaf32624",
+      "source_sha256": "79cc32008f93df73863aed20b9f3ab0d6226c3b46bc120de411d92dad22d1699",
+      "translation_sha256": "c49d2096967e7de255fb66be2d5ef653a4d917a0988fb8992155041a40fc0a31"
+    },
+    {
+      "id": "mqtt_broker::UserListAuth",
+      "name": "UserListAuth",
+      "source": "crates/mqtt-broker/src/auth_file.rs",
+      "en": "Exact-match username/password authenticator loaded by the CLI auth-file adapter.",
+      "zh-CN": "由 CLI 认证文件适配层加载的用户名／密码精确匹配认证器。",
+      "signature_sha256": "c74886b3529e6551b5f1dd0740ecf3d0edb9a0b65b7b545357640e6816d42b19",
+      "source_sha256": "23ede949fb568469e19332b0c7e206e870b50f9e5e0d9a66ffe2bfbb54e1ed2c",
+      "translation_sha256": "dd732fa41fb44577254414b3fbc5dcfe6f4710068b553fdb8d469cf1b13cbdfc"
+    },
+    {
+      "id": "mqtt_broker::SessionStore",
+      "name": "SessionStore",
+      "source": "crates/mqtt-broker/src/store/session.rs",
+      "en": "Session persistence and enumeration. Override save_will, list_wills and delete_will to recover delayed Wills across restarts.",
+      "zh-CN": "会话持久化与枚举接口。实现 save_will、list_wills 和 delete_will 可跨重启恢复延迟遗嘱。",
+      "signature_sha256": "9c374aaae4855b0b2ce44d4df3cf45ceb91ad8a45d891996b1b7eb29e83b7792",
+      "source_sha256": "ff2d56af77668e87dbb63c96ea59fe60e826d4f433470e426605034520527906",
+      "translation_sha256": "fcb7ddbdeddf622b687fbfef55102ab3e9e6021fde94715208c5fdb5495018ce"
+    },
+    {
+      "id": "mqtt_broker::MessageStore",
+      "name": "MessageStore",
+      "source": "crates/mqtt-broker/src/store/messages.rs",
+      "en": "Fallible inbound/outbound exchange and offline-message store. promote_offline atomically transfers ownership to an outbound exchange. Custom backends must implement offline operations and both outbound state methods, preserving publish, phase, and sequence.",
+      "zh-CN": "可失败的入站／出站交换及离线消息存储；promote_offline 原子交接到出站交换。自定义后端须实现离线操作和两个出站状态方法，完整保留 publish、phase、sequence。",
+      "signature_sha256": "76b0b63150f9de1dcc7e8bf2e035e439a90471c373c5e67d050bfd01ebafe823",
+      "source_sha256": "2995212e31651db4f25db8b98a85f29af64119888ba43b96856d0698d6938c6d",
+      "translation_sha256": "3a03bab783e935085a292e2749f4a35564af6a90127de402b368867bc92c45cb"
+    },
+    {
+      "id": "mqtt_broker::RetainedStore",
+      "name": "RetainedStore",
+      "source": "crates/mqtt-broker/src/store/retained.rs",
+      "en": "Fallible retained-message storage, matching, and expiry purge; errors remain visible to the broker.",
+      "zh-CN": "可失败的保留消息存储、匹配与过期清理接口，错误向 broker 传播。",
+      "signature_sha256": "b5673620a6d343eff0e95d24cc81d0ce5964a4c973062a7d5feff3283e90bb94",
+      "source_sha256": "75c609b9da2c9a610373bd558d3e6cf769c41279d406b0e57b400a86faf7f5b1",
+      "translation_sha256": "89178d0675d71ba14cb361eceac594c2eec417383d12ef60c33ece7820f80377"
+    },
+    {
+      "id": "mqtt_broker::Registry",
+      "name": "Registry",
+      "source": "crates/mqtt-broker/src/registry.rs",
+      "en": "Broker session registration, identity/takeover, and online/offline lifecycle registry.",
+      "zh-CN": "broker 会话注册、标识／接管及在线／离线生命周期注册表。",
+      "signature_sha256": "5a3b82f4dca7ce1183795b54c78d8b2b4ddb123383decf3d91df3acd0b051c85",
+      "source_sha256": "ffcbaf6c31a53e2934d634d477a612a315166ff4fe8ad03831fabbf33a7599fc",
+      "translation_sha256": "18aaec8cc138240db8a0d23ebfd3f0e14b261b30338f8f6d2074b0fa4db365c8"
+    },
+    {
+      "id": "mqtt_client::Client",
+      "name": "Client",
+      "source": "crates/mqtt-client/src/engine/handle.rs",
+      "en": "Rust client handle with byte-bounded command staging; connect returns the handle and EventReceiver before handshake completion.",
+      "zh-CN": "命令暂存按字节设限的 Rust 客户端句柄；connect 在握手完成前返回句柄与 EventReceiver。",
+      "signature_sha256": "1dd28e947b7ddbb79c890e62e63702a25705031a7e26b13b82e7401103b5d636",
+      "source_sha256": "7c6b864a016a1e7b467d7a0dcbdc6183739af459e54ac571beb06e78c073d3a8",
+      "translation_sha256": "4031f1f007cc6baccd7bd0c4583c1a83613b548789bf7dc7e93b172ef40b77d4"
+    },
+    {
+      "id": "mqtt_client::ClientConfig",
+      "name": "ClientConfig",
+      "source": "crates/mqtt-client/src/config.rs",
+      "en": "URI, credentials, optional MQTT 5 enhanced-authentication factory, Will, capabilities, reconnect/offline bounds and transport. max_packet_size is the independent local receive limit in every version; zero fails before transport. enhanced_auth defaults to None; complete struct literals must add it.",
+      "zh-CN": "URI、凭据、可选 MQTT 5 增强认证工厂、遗嘱、能力、重连／离线边界与传输。max_packet_size 是全部版本独立的本端接收上限，零值在传输前拒绝。enhanced_auth 默认 None，完整结构体字面量须补充它。",
+      "signature_sha256": "0f4ea636563ede93fc949d1281ef45ff94fd9d809c477a1c08606a299752e200",
+      "source_sha256": "04fd6ec4967471b5a19ac9d81876b7b5720e7873e7bee9eb10cbe4b3b74bb69c",
+      "translation_sha256": "70341ad5a6509769fe0e0feb6bf86af38ae6e5e417021c8e6f416a8ed3a2ecc7"
+    },
+    {
+      "id": "mqtt_client::EventReceiver",
+      "name": "EventReceiver",
+      "source": "crates/mqtt-client/src/event_queue.rs",
+      "en": "Client event receiver bounded to 256 queued entries and 64 MiB; recv/try_recv release the data-byte charge, close stops admission while allowing draining.",
+      "zh-CN": "最多暂存 256 条及 64 MiB 的客户端事件接收器；recv／try_recv 释放数据字节额度，close 停止入队并允许排空。",
+      "signature_sha256": "b5efbc5cf286764364aa24accb3181ae752e33655b263ddf18e8b37c971d0d22",
+      "source_sha256": "742d34c0e2a1d27df30b5f0971e54ca58d9d50ada232c1fb4f70858dc8170b16",
+      "translation_sha256": "886da5ecb63e99cc85103c1d491949776478d46ddef24f05fb4273576309cd6c"
+    },
+    {
+      "id": "mqtt_client::ClientEvent",
+      "name": "ClientEvent",
+      "source": "crates/mqtt-client/src/event.rs",
+      "en": "Background client events for delivery, connection lifecycle (including terminal ConnectFailed), disconnect, publication completion, and rejection; Published includes the original message and an optional packet id.",
+      "zh-CN": "后台客户端的投递、连接生命周期（含终止重试的 ConnectFailed）、断连、发布完成与拒绝事件；Published 包含原始消息和可选报文标识。",
+      "signature_sha256": "54104d054673d0ca38282648699b3022c96fb62c0fe82be23598cf1f7e28c2cc",
+      "source_sha256": "85efc8a915dd97e7628cf656e42decc77b94e82faaf7111ad805b9c23be6ed2a",
+      "translation_sha256": "d6711cc5073f3666465609c9df20f927a2e69ec31d25ad2509f9007bb67ef1a2"
+    },
+    {
+      "id": "mqtt_client::PublishResult",
+      "name": "PublishResult",
+      "source": "crates/mqtt-client/src/event.rs",
+      "en": "Immediate send or offline-queue status; do not treat it as broker PUBACK/PUBCOMP confirmation.",
+      "zh-CN": "立即发送或离线入队状态，不能当作 broker PUBACK／PUBCOMP 确认。",
+      "signature_sha256": "4be5f20b809191fb2e307a2b0fad7023bb6c1433a75125738a5d11b10e70d987",
+      "source_sha256": "9b5082a028bda3870df5cec2f886976d87adea1120431fc0095d4ef057af0b73",
+      "translation_sha256": "fd40b9fce31bc5dcc763d224cf0fa47955c7668246d24f756e17edf491827bcf"
+    },
+    {
+      "id": "mqtt_client::ClientError",
+      "name": "ClientError",
+      "source": "crates/mqtt-client/src/error.rs",
+      "en": "Typed client failure for connection, capabilities, controls, queues, transport and protocol. Nested codec/session details preserve typed causes; inspect variants rather than localized strings.",
+      "zh-CN": "类型化客户端错误，覆盖连接、能力、控制请求、队列、传输与协议。嵌套编解码／会话详情保留类型化原因；应检查变体而非本地化字符串。",
+      "signature_sha256": "369051242c9082f1fc6b02c428f55270148ba34bdee8efb4e382566e53b9a297",
+      "error": true,
+      "variants": {
+        "Connect": {
+          "en": "Transport connection failed with a typed transport source or explicit opaque detail.",
+          "zh-CN": "传输连接失败，携带类型化传输来源或显式不透明详情。"
+        },
+        "Rejected": {
+          "en": "Broker rejected the connection with a reason code.",
+          "zh-CN": "broker 以原因码拒绝连接。"
+        },
+        "UnsupportedByServer": {
+          "en": "Current CONNACK capabilities forbid the requested publish or subscription feature; the command is rejected locally with a standard reason code and the connection stays usable.",
+          "zh-CN": "当前 CONNACK 能力禁止请求的发布或订阅功能；本地以标准原因码拒绝命令，连接继续可用。"
+        },
+        "SubscriptionRejected": {
+          "en": "Broker rejected the subscription with a reason code.",
+          "zh-CN": "broker 以原因码拒绝订阅。"
+        },
+        "SubscriptionTimeout": {
+          "en": "Successful matching SUBACK did not arrive within the wait limit.",
+          "zh-CN": "等待时限内未收到匹配的成功 SUBACK。"
+        },
+        "UnsubscriptionRejected": {
+          "en": "Broker rejected the unsubscription with a reason code.",
+          "zh-CN": "broker 以原因码拒绝退订。"
+        },
+        "UnsubscriptionTimeout": {
+          "en": "Successful matching UNSUBACK did not arrive within the wait limit.",
+          "zh-CN": "等待时限内未收到匹配的成功 UNSUBACK。"
+        },
+        "NotConnected": {
+          "en": "Operation requires a connected client.",
+          "zh-CN": "操作要求客户端已连接。"
+        },
+        "OfflineQueueFull": {
+          "en": "Bounded offline queue reached its configured capacity.",
+          "zh-CN": "有界离线队列已达到配置容量。"
+        },
+        "PacketTooLarge": {
+          "en": "Complete packet size exceeds the applicable maximum; carries actual size and max bytes. Oversized new commands fail locally before reliable state changes.",
+          "zh-CN": "完整报文超出适用上限，携带实际 size 与 max 字节数；超限新命令在可靠状态变更前本地拒绝。"
+        },
+        "OutboundQueueFull": {
+          "en": "Online publication admission or staged commands exceed their entry or data-byte budget.",
+          "zh-CN": "在线发布准入或暂存命令超出各自条数或数据字节预算。"
+        },
+        "Io": {
+          "en": "Underlying I/O error, preserving its source.",
+          "zh-CN": "底层 I/O 错误，保留来源。"
+        },
+        "Proto": {
+          "en": "Typed underlying protocol error, preserving its source.",
+          "zh-CN": "类型化的底层协议错误，保留来源。"
+        },
+        "Codec": {
+          "en": "Framing or session operation failed with nested typed detail and an inspectable source chain.",
+          "zh-CN": "分帧或会话操作失败，携带嵌套类型化详情及可检查的来源链。"
+        },
+        "ShuttingDown": {
+          "en": "Client is shutting down and cannot accept the operation.",
+          "zh-CN": "客户端正在关闭，无法接受该操作。"
+        },
+        "ProtocolViolation": {
+          "en": "Peer violated the MQTT protocol; the client cannot continue the exchange.",
+          "zh-CN": "对端违反 MQTT 协议，客户端无法继续该交换。"
+        }
+      },
+      "source_sha256": "1692499ee337e3df2a6765efdd6dcac139c64b6df8339efb2c563cabff24ad35",
+      "translation_sha256": "f4bfed6b372339103fde21cc598a6d4cb5912e8382517b5e1d852faa400bc099"
+    },
+    {
+      "id": "mqtt_client::ClientCodecError",
+      "name": "ClientCodecError",
+      "source": "crates/mqtt-client/src/error.rs",
+      "en": "Nested typed detail for codec or session failures, or explicitly opaque detail without a fabricated source.",
+      "zh-CN": "编解码或会话失败的嵌套类型化详情，或不伪造来源的显式不透明详情。",
+      "signature_sha256": "0f9799b8212dfa18b4dafe0727223640fd11079e391568c65b20ec06d3a7d085",
+      "error": true,
+      "variants": {
+        "Codec": {
+          "en": "Preserves the original typed codec error as a source.",
+          "zh-CN": "将原始类型化编解码错误保留为来源。"
+        },
+        "Session": {
+          "en": "Preserves the original typed session error as a source.",
+          "zh-CN": "将原始类型化会话错误保留为来源。"
+        },
+        "Opaque": {
+          "en": "Retains opaque detail without inventing a source.",
+          "zh-CN": "保留不透明详情，但不伪造来源。"
+        }
+      },
+      "source_sha256": "bb53968d698b232901964f01cfc42fce371847bee92758b54245b0051704d04d",
+      "translation_sha256": "f3561898740bd68efd570bddd3d34c2b372f72478a15ef22a465c885760dcbb2"
+    },
+    {
+      "id": "mqtt_client::ClientConnectError",
+      "name": "ClientConnectError",
+      "source": "crates/mqtt-client/src/error.rs",
+      "en": "Nested transport connection failure or explicitly opaque connection detail.",
+      "zh-CN": "嵌套传输连接失败或显式不透明的连接详情。",
+      "signature_sha256": "13d31a34376d3cffb52a3627236128e056b1fc7f5f85d043edf2e3b803d1d89a",
+      "error": true,
+      "variants": {
+        "Transport": {
+          "en": "Preserves the original typed transport error as a source.",
+          "zh-CN": "将原始类型化传输错误保留为来源。"
+        },
+        "Opaque": {
+          "en": "Retains generic detail without inventing a source.",
+          "zh-CN": "保留通用详情，但不伪造来源。"
+        }
+      },
+      "source_sha256": "8f32bdae59572750cf1c1dd7f9350cadf4b30f9d0a3367650b85c21857ced53d",
+      "translation_sha256": "b6c36ab868840921644d52a7dc23f3f485b075451a9ac902c4b7e68f5423fe55"
+    },
+    {
+      "id": "mqtt::PubArgs",
+      "name": "PubArgs",
+      "source": "crates/mqtt-cli/src/publisher/args.rs",
+      "en": "Publish CLI argument model in the mqtt binary; supports payload sources, QoS, retain, format, properties, protocol version, and optional acknowledgment waiting/deadline.",
+      "zh-CN": "mqtt 二进制的发布 CLI 参数模型，支持载荷来源、QoS、retain、格式、属性、协议版本以及可选确认等待／截止时间。",
+      "signature_sha256": "cd5da97df416cf838fc01a2011917dd2e553348230943babb11db1b5d9ca3791",
+      "source_sha256": "a43623668a5f5879b3944b870c6d4c36f90fa842d61c19eb02f72c5e789bf1c6",
+      "translation_sha256": "398a8c4e0e9acc6b6e340b486b59e9a2ab33e75e6347e07c9b7b6c0478e1a217"
+    },
+    {
+      "id": "mqtt::BrokerArgs",
+      "name": "BrokerArgs",
+      "source": "crates/mqtt-cli/src/broker/args.rs",
+      "en": "Broker CLI arguments for listeners, TLS, auth/ACL files, strict production mode, configuration, and client limits.",
+      "zh-CN": "broker CLI 参数，包括监听地址、TLS、认证/ACL 文件、严格生产模式、配置及客户端上限。",
+      "signature_sha256": "b5973aec533d7beb13bc4966fcb1df1afc4ce4653d1c3616bd74b1acdd60faf8",
+      "source_sha256": "5bab5f3a965dadfc18b554ea7835101358deb99f04b5fa4dd11e6b05087f855f",
+      "translation_sha256": "4d98f855c407f6a47f2f47d274ab46e298f227c4540b6f2d012a6caa9147057f"
+    },
+    {
+      "id": "mqtt_broker::SweepCounts",
+      "name": "SweepCounts",
+      "source": "crates/mqtt-broker/src/actor/expiry.rs",
+      "en": "Counts of expired sessions, offline messages, and retained messages removed by a sweep.",
+      "zh-CN": "一次清理中移除的过期会话、离线消息和保留消息计数。",
+      "signature_sha256": "7c26a7002aba249b9163a0a413505037b7353722d4935d6428f3eaa793e92ad6",
+      "source_sha256": "c7f57951fbdce9dd1be8654dd882774e0a243c9ec661d5a848c2c01e3ba9e5aa",
+      "translation_sha256": "ef5dc88c08a5111bca3bf266ee1b7f9efebab3e6aba796e2e564e90e00990ceb"
+    },
+    {
+      "id": "mqtt_broker::expiry_sweep_loop",
+      "name": "expiry_sweep_loop",
+      "source": "crates/mqtt-broker/src/actor/expiry.rs",
+      "en": "Run periodic expiry sweeps using the supplied shared broker state and interval.",
+      "zh-CN": "使用指定的 broker 共享状态和间隔周期性清理过期数据。",
+      "signature_sha256": "c54448f2de9aac3184f1c8f9d8b300d5faec75e5a3f1429845fe1fb3587e7b9c",
+      "source_sha256": "9aec5f6a96fa2a7b7826fe38604e70b231ce6b829a70272e0217c5de0a4678fe",
+      "translation_sha256": "8e632459771762198fd6a20fb1fe09413c3a98a86947e6aaa3f23ef13ee48da2"
+    },
+    {
+      "id": "mqtt_broker::AclDecision",
+      "name": "AclDecision",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Allow or deny an ACL operation.",
+      "zh-CN": "允许或拒绝一次 ACL 操作。",
+      "signature_sha256": "502923a1f8bd7f94da945cae12d6f2b7df896bc8571137c20162e3d10f53e240",
+      "source_sha256": "c27463184c48264569a2590ad825343af85b42de3fe076bb2255e1fb2b9673a0",
+      "translation_sha256": "8063ffe234252484eeeba79a0d98f9a5679572726e612f8aea3f9fb0529a5bbf"
+    },
+    {
+      "id": "mqtt_broker::AllowAllAcl",
+      "name": "AllowAllAcl",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Development ACL that allows every operation.",
+      "zh-CN": "允许所有操作的开发用 ACL。",
+      "signature_sha256": "5001fb3041d3bdd26310839ae3b621c4bb81666b2edc492a9641bd8bd62eb270",
+      "source_sha256": "c549879f8ce4e1914633f4379dcd0d3f2afcaa52d26bc55822152fab6426e8c2",
+      "translation_sha256": "40a0b82e7431808d5381591e5fc16354abd3dfa321a89a9e5846e572bf3e9937"
+    },
+    {
+      "id": "mqtt_broker::AuthResult",
+      "name": "AuthResult",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Authentication outcome: allow, reject, or continue an enhanced-authentication exchange.",
+      "zh-CN": "认证结果：允许、拒绝或继续增强认证交互。",
+      "signature_sha256": "7fc731327ab810f463baffd8c7ee393cf0dad8b7ca6fb9c6bb1e1a85ce67ac35",
+      "source_sha256": "f0dbab568208007a9fdaf89167105e89e797a027965a4c618b71e85d8a5c7714",
+      "translation_sha256": "275e02275f05e84a216caf6daadefcadfb24adbd3a170132fd89cf54281245a2"
+    },
+    {
+      "id": "mqtt_broker::AuthReply",
+      "name": "AuthReply",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Initial authentication decision with up to 65535 bytes of challenge data on Continue or final server data on Allow. Reject discards data; Debug hides it.",
+      "zh-CN": "首次认证决策，Continue 附带挑战数据，Allow 附带最终服务端数据，最多 65535 字节；Reject 丢弃数据，Debug 隐去数据。",
+      "signature_sha256": "69a289e92e13eae59914659fe8e70906cc6e1b822ab48d124f8c74d5230e6ee8",
+      "source_sha256": "f43692d1f425f80a6bdade19d4911db87b040bf71386f16060d8560591f42e00",
+      "translation_sha256": "6c384920a92599eafa865db53ca711581d97833cc159369847f415349e58fe82"
+    },
+    {
+      "id": "mqtt_broker::EnhancedAuthSession",
+      "name": "EnhancedAuthSession",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Send algorithm state owned by one initial connection exchange. step handles CONNECT data then validated AUTH responses; synchronous callbacks must return promptly. Dropped on completion or cancellation, independently of delivery Sessions and reauthentication.",
+      "zh-CN": "单次初始连接交换独占的 Send 算法状态；step 处理 CONNECT 数据及随后已校验的 AUTH 回复，同步回调须快速返回。完成或取消即释放，与投递 Session 和重认证独立。",
+      "signature_sha256": "9023f5254abed29f984911266c81e55193908849f16be552abb0b2db9118e00a",
+      "source_sha256": "60cdc340285af70ef2777ecada896ebd3b16bc74495fb6667f3545d8ec2edbc1",
+      "translation_sha256": "654d83e2377ae4fd0395fa9747df59432fa81fcc9b96eae9733c28acfb65e3f7"
+    },
+    {
+      "id": "mqtt_client::EnhancedAuth",
+      "name": "EnhancedAuth",
+      "source": "crates/mqtt-client/src/auth.rs",
+      "en": "Clonable MQTT 5 method/factory configuration. new accepts a Send + Sync factory that creates fresh AuthSession state for every attempt; Debug omits method and factory contents.",
+      "zh-CN": "可克隆的 MQTT 5 方法／工厂配置；new 接受 Send + Sync 工厂，为每次尝试创建新的 AuthSession 状态，Debug 隐去方法与工厂内容。",
+      "signature_sha256": "b268379e79c539f175650327304a4b7c5090a7309a2d6f97aa27e5de61e33750",
+      "source_sha256": "d29e605c7a365b716f680fe697aa676006f54d7fab0fe7701a68cfefef11e8e4",
+      "translation_sha256": "50c1ef38e26d444b5a55a45f13a17a3e6d17fb68976bc4bb8eb5357f4f499168"
+    },
+    {
+      "id": "mqtt_client::AuthSession",
+      "name": "AuthSession",
+      "source": "crates/mqtt-client/src/auth.rs",
+      "en": "One attempt's Send algorithm state with required initial_data, respond and finish callbacks. Data is at most 65535 bytes; finish explicitly verifies final server data before Connected or Session recovery. Callbacks must return promptly; engine errors hide callback contents.",
+      "zh-CN": "单次尝试的 Send 算法状态，须实现 initial_data、respond、finish；数据最多 65535 字节，finish 在 Connected 或 Session 恢复前显式校验最终服务端数据。回调须快速返回，引擎错误隐藏回调内容。",
+      "signature_sha256": "669594481572e7d9833a76a96303345e9042cf89c00715306230e9500a7551ef",
+      "source_sha256": "b09af51f4c975ad3f973b81373a0df39be20b51ba27175471ac8505485dd9a32",
+      "translation_sha256": "12a0c267a8d475c7b860c1cf462e85d4b3a0ee8f892ac27d6862e2837045a46d"
+    },
+    {
+      "id": "mqtt_broker::Identity",
+      "name": "Identity",
+      "source": "crates/mqtt-broker/src/auth.rs",
+      "en": "Authenticated principal and MQTT client identifier supplied to authorization checks.",
+      "zh-CN": "提供给授权检查的已认证主体与 MQTT 客户端标识。",
+      "signature_sha256": "6e9c5a703f62fe24978014bf91f336f8bd79a4939e270b9280020c665c002109",
+      "source_sha256": "79b26d6101e9d4a7ea6c26bfad0fc7473a835023a801fb698df4cb2763a19d12",
+      "translation_sha256": "d7356cf75fa8ef0c40d9944f4036e73b9a27f34cc5a72201f50021b160603007"
+    },
+    {
+      "id": "mqtt_broker::load_auth_file",
+      "name": "load_auth_file",
+      "source": "crates/mqtt-broker/src/auth_file.rs",
+      "en": "Load a JSON user/password file into an authenticator; report read or format failures as BrokerError.",
+      "zh-CN": "从 JSON 用户密码文件加载认证器；读取或格式错误返回 BrokerError。",
+      "signature_sha256": "b69a8101bbd36959d2800bdd911f589404a04b78307c31df9bad3bd95350514f",
+      "source_sha256": "fe58f23c2783e0babb6b85fb251f0ce4ccaf23d3d0a62c2323a9394b87407cc0",
+      "translation_sha256": "804f9cd4892908d840f1585eee4d097bee84b36eef436ea5dbfcaf4ad9c478a8"
+    },
+    {
+      "id": "mqtt_broker::default_shared",
+      "name": "default_shared",
+      "source": "crates/mqtt-broker/src/broker_shared/factory.rs",
+      "en": "Construct shared broker state with in-memory storage and configured authentication/ACL profiles; ignore store_backend and reject invalid profiles.",
+      "zh-CN": "使用内存存储和配置的认证／ACL 策略构造 broker 共享状态；忽略 store_backend，拒绝非法策略配置。",
+      "signature_sha256": "070d7b576f10b6cbaa8a39a3cfb48d1eacd08fab4fec78f55315019fd8090ee9",
+      "source_sha256": "58dfaf2733ff32f3a991efad313358acd4a25a6899e643ce96e59c3d77595571",
+      "translation_sha256": "01ecc03105c7f1a489c5dd8c81e070b88e88f35a97cd72f26a32c2ac3a0522b4"
+    },
+    {
+      "id": "mqtt_broker::shared_with_backend",
+      "name": "shared_with_backend",
+      "source": "crates/mqtt-broker/src/broker_shared/factory.rs",
+      "en": "Construct shared broker state using the configured storage backend and authentication policy.",
+      "zh-CN": "使用配置中的存储后端和认证策略构造 broker 共享状态。",
+      "signature_sha256": "c723e6ba9a1204d1246dd94204fe9bb42f80b7cd99208e1009422b19e6fb7599",
+      "source_sha256": "fd45d6e9d7fd8acdc8183897a3d2d8fadce4c71ac4b2e770d39d1fff7d5b7ca2",
+      "translation_sha256": "72c2d2b846861a2049546bbb2c523534711a3440afe21c10813940642ddb56fc"
+    },
+    {
+      "id": "mqtt_broker::BrokerError",
+      "name": "BrokerError",
+      "source": "crates/mqtt-broker/src/error.rs",
+      "en": "Typed broker failures; standard Display remains English and preserves underlying details.",
+      "zh-CN": "broker 的类型化错误；标准 Display 保持英文并保留底层详情。",
+      "error": true,
+      "variants": {
+        "Protocol": {
+          "en": "Broker protocol constraint was violated.",
+          "zh-CN": "违反了 broker 协议约束。"
+        },
+        "Transport": {
+          "en": "Transport operation failed; retains the detail.",
+          "zh-CN": "传输操作失败，保留详情。"
+        },
+        "Listen": {
+          "en": "Binding the listener address failed; retains the I/O source.",
+          "zh-CN": "绑定监听地址失败，保留 I/O 错误来源。"
+        },
+        "AuthenticationFailed": {
+          "en": "Client authentication was rejected.",
+          "zh-CN": "客户端认证被拒绝。"
+        },
+        "AclDenied": {
+          "en": "An operation was denied by the ACL.",
+          "zh-CN": "ACL 拒绝了该操作。"
+        },
+        "SessionTakenOver": {
+          "en": "Another connection took over the client session.",
+          "zh-CN": "另一个连接接管了客户端会话。"
+        },
+        "SlowConsumer": {
+          "en": "A slow consumer exceeded the permitted queue behavior.",
+          "zh-CN": "慢消费者触发了队列限制策略。"
+        },
+        "ShuttingDown": {
+          "en": "The broker is shutting down.",
+          "zh-CN": "broker 正在关闭。"
+        },
+        "Store": {
+          "en": "A storage operation failed; retains the detail.",
+          "zh-CN": "存储操作失败，保留详情。"
+        },
+        "Builder": {
+          "en": "Shared-state construction is missing a required dependency.",
+          "zh-CN": "共享状态构造缺少必要依赖。"
+        },
+        "RetainedQuota": {
+          "en": "Global retained-topic count or charged-byte budget exceeded; the RETAIN=1 PUBLISH is refused, existing values untouched.",
+          "zh-CN": "保留主题总数或计费字节预算超限；拒绝 RETAIN=1 的 PUBLISH，已有保留值不变。"
+        },
+        "UnsafeListener": {
+          "en": "Refused to listen because the configuration is not production-safe and allow_insecure_listener was not set.",
+          "zh-CN": "拒绝监听：配置非 production-safe 且未置 allow_insecure_listener（库级守卫）。"
+        }
+      },
+      "signature_sha256": "bd1dd690bb53e89faf692c3432365e71192388d5dfd97ae48c0a9492e1f490e7",
+      "source_sha256": "1ac13b44587b7290d3fdc10dc3983e05a950cec2fb1449044a8e8eab08748500",
+      "translation_sha256": "c5363139deea5a75c54c877dd0ab8c4b7a6a46441fb81cf2220554bb137da291"
+    },
+    {
+      "id": "mqtt_broker::ConnCmd",
+      "name": "ConnCmd",
+      "source": "crates/mqtt-broker/src/registry.rs",
+      "en": "Connection actor commands for delivery, stored-message replay, versioned Will wakeups, disconnection and shutdown.",
+      "zh-CN": "连接 Actor 命令，支持投递、存储消息重放、带版本的遗嘱唤醒、断连和关闭。",
+      "signature_sha256": "eaa95392a42394d7a7a0e35c6f7c1a4f02b080980991f22ee7f9f66b7aae4a87",
+      "source_sha256": "8e6b8aeb22c4ac31880cebb5b984659f55fd4113e94224b14f6c65f4ede6ea1d",
+      "translation_sha256": "b379ba39824b620e044ac1d310323a7af2f8c787ed994e48e2495185d2a4b0a6"
+    },
+    {
+      "id": "mqtt_broker::ConnectionHandle",
+      "name": "ConnectionHandle",
+      "source": "crates/mqtt-broker/src/registry/connection.rs",
+      "en": "Registry handle with a command sender, principal and persistent-session flag; internally retains the connection version and outbound packet limit so recipient-size rejection precedes queue overflow policies.",
+      "zh-CN": "注册表连接句柄，保存命令发送端、主体与持久会话标志；内部保留连接版本及发送报文上限，让接收方长度拒绝先于队列溢出策略执行。",
+      "signature_sha256": "b8aa16e04ad3da4f16e0da22cf7b36f2119b3004693b0153f395f65d213c9b32",
+      "source_sha256": "0290e6a3242260540b6372df74b9e99aff1f5cedab18bb3a1e29c28a9ebec65a",
+      "translation_sha256": "cba8ce925368cb74dc1d90be44b1795e384229656fe95360ff5da3ddc414a55f"
+    },
+    {
+      "id": "mqtt_broker::InMemoryMessageStore",
+      "name": "InMemoryMessageStore",
+      "source": "crates/mqtt-broker/src/store/messages.rs",
+      "en": "In-memory inbound/outbound exchange and bounded offline-message store; not crash-persistent.",
+      "zh-CN": "入站／出站交换与有界离线消息的内存存储，不提供崩溃持久化。",
+      "signature_sha256": "d238da97efb83c8ba612bf039e00fcaedc1c80f9453e6743d2d8139007b58163",
+      "source_sha256": "8c96c014cec319655be9c516ff55d70d08c63dc89682a60972c7e6b73f2679ac",
+      "translation_sha256": "06ef6a24e9528a34e78d1115daf970c25190294ade7d8fabec8ab71b31729327"
+    },
+    {
+      "id": "mqtt_broker::InMemoryRetainedStore",
+      "name": "InMemoryRetainedStore",
+      "source": "crates/mqtt-broker/src/store/retained.rs",
+      "en": "In-memory retained-message storage keyed by topic, enforcing global entry/byte quotas through a synchronized admission check before mutation.",
+      "zh-CN": "按主题保存保留消息的内存存储，在变更前通过同步准入校验强制执行全局条目与字节配额。",
+      "signature_sha256": "85a6286b9d159b9b0a9c6a098551d89aa34e6218d5307471f0922fb8d025bc5e",
+      "source_sha256": "96aa5e99f773194e1b9d45864748305eb7a7a7174909ac6ed895a6d4788a5d0c",
+      "translation_sha256": "969136e30e4c84f5169e91ecae16ce2cfbb84333d557abff6f0a818d499b4fd5"
+    },
+    {
+      "id": "mqtt_broker::InMemorySessionStore",
+      "name": "InMemorySessionStore",
+      "source": "crates/mqtt-broker/src/store/session.rs",
+      "en": "In-memory session storage keyed by client identifier.",
+      "zh-CN": "按客户端标识保存会话的内存存储。",
+      "signature_sha256": "8d0d2e987d82a871bdc775563b76f1b249a5a59f130a937ed03a8ddef3ce85ed",
+      "source_sha256": "99d0b8d59da8e613fe87c73e2971c9a0aebeb64ece3aa5f73c30f6bd1c84ddd4",
+      "translation_sha256": "7041265f4bb063e01e3b1abfd0d8d902c2fabb4de5eee3bfd6120c654c20f74e"
+    },
+    {
+      "id": "mqtt_broker::RetainedMessage",
+      "name": "RetainedMessage",
+      "source": "crates/mqtt-broker/src/store/retained.rs",
+      "en": "Stored retained publication with topic, payload, QoS, properties, and optional expiry deadline.",
+      "zh-CN": "保存主题、载荷、QoS、属性及可选过期时刻的保留发布消息。",
+      "signature_sha256": "6f0c5bf89fbaa273bb8419475a3335dddafbae30d11210509f12c79b7213e57e",
+      "source_sha256": "3d68b0960559448b0c5fc5b947f8f70edc359dfff586aab7bbc50f021836854d",
+      "translation_sha256": "54b5654eb3dac9b0738aa42884eb8ed2eaa00f704e51504484e45d4e0cc55d9b"
+    },
+    {
+      "id": "mqtt_broker::StoredSession",
+      "name": "StoredSession",
+      "source": "crates/mqtt-broker/src/store/session.rs",
+      "en": "Stored principal, complete subscriptions, and expiry deadline. queued_outbound is legacy-only: a nonempty unexpired queue requires explicit migration.",
+      "zh-CN": "保存主体、完整订阅与过期时刻；queued_outbound 仅兼容旧记录，非空未过期队列须显式迁移。",
+      "signature_sha256": "68bd3d31d7a571a308ddd46a7df0127e75fa473fca560d096dcd001599a1b68c",
+      "source_sha256": "06a5f6ad678850c7ade81594f2ae57840a7a353f37f83c70e05521e6b596952b",
+      "translation_sha256": "4b6256a4e21f4f9803cdc9e7453968fd41eafcbdc5fbf49be73eb8c7adef8a58"
+    },
+    {
+      "id": "mqtt_broker::StoredWill",
+      "name": "StoredWill",
+      "source": "crates/mqtt-broker/src/store/session.rs",
+      "en": "Pending Will with a unique schedule ID, original publisher identity, message and publication deadline.",
+      "zh-CN": "待发布遗嘱，包含唯一调度 ID、原发布者身份、消息和发布截止时间。",
+      "signature_sha256": "ec7d9fdbe04588ef4f2a5f6ca7034cb983ea475e5b2b56555b08c2b033c6d473",
+      "source_sha256": "af0c21af06ab96e5a370bb5ad4b8caa2795d49702e586f29d3584dc2261e7ea8",
+      "translation_sha256": "58e6e65054b3b2dea34a58f07950f36cacc5a2aabc1a480e2ed227c0b93caefb"
+    },
+    {
+      "id": "mqtt_broker::RedbStoreSet",
+      "name": "RedbStoreSet",
+      "source": "crates/mqtt-broker/src/store_redb.rs",
+      "en": "Session, inflight-message, and retained-message store handles returned by the redb backend.",
+      "zh-CN": "redb 后端返回的会话、在途消息和保留消息存储句柄。",
+      "signature_sha256": "0627da95aae8d24cb6ae90265b091c0a73dace64f39e6d61dd346a0d598114dc",
+      "source_sha256": "d6bb8535fa773d20ceb3fbe8d4232a85ff9a2bd0a30c350d28178b300e8284e4",
+      "translation_sha256": "9106c124752278342d8bcc5865636d56533a84c7635db9b117d6e1e64b0c12d2"
+    },
+    {
+      "id": "mqtt_broker::open_redb_stores",
+      "name": "open_redb_stores",
+      "source": "crates/mqtt-broker/src/store_redb.rs",
+      "en": "Open redb-backed stores at the supplied path; available with the redb feature.",
+      "zh-CN": "在指定路径打开 redb 存储；需启用 redb feature。",
+      "signature_sha256": "48966f43374fb2aa4c9d39279f0e241fcbb87f0bfc507d8c85e338d0cb94dba0",
+      "source_sha256": "70987df513d821d552fcb427a9943a0100cf00472afc3961d7679194883104e8",
+      "translation_sha256": "fb8bb6be88333f2a724a3f96b1a4e38e0d104f7c0fe22fde81a9f2e0a3cfabc5"
+    },
+    {
+      "id": "mqtt_codec::frame_len",
+      "name": "frame_len",
+      "source": "crates/mqtt-codec/src/decode/frame.rs",
+      "en": "Return the first MQTT frame length from its fixed header, or None for incomplete or invalid length encoding.",
+      "zh-CN": "从固定报头读取首个 MQTT 帧长度；长度编码不完整或无效时返回 None。",
+      "signature_sha256": "83d86cb2a1d3589d769b69f613784ecd046d464bd6557929dba6e53d95de8b6f",
+      "source_sha256": "71088a4357df701f23ae0bc334234f45259ee2b366fd7444ebb8a39f6520cb85",
+      "translation_sha256": "3994cd4a497f7462e03267f28cabb60fa0a8837f2df1177f644b77b4450b1c9b"
+    },
+    {
+      "id": "mqtt_codec::decode_bytes",
+      "name": "decode_bytes",
+      "source": "crates/mqtt-codec/src/decode/frame.rs",
+      "en": "Decode at most one packet from Bytes using the default size limit, advancing consumed bytes on success.",
+      "zh-CN": "使用默认大小限制从 Bytes 解码至多一个报文，成功时推进已消费的字节。",
+      "signature_sha256": "90183addec7bff7d3eb71507ca1d541583574636f814dc7ca7d48777870e3227",
+      "source_sha256": "eac14f4f51cffc2d6517e3698e698ee10ac0f1a075d5aeef4c8cdcd152eaaeba",
+      "translation_sha256": "9b683a7201a77f14f40d0970a1a14407e69460a70fe6b0686885947b2ee5a1ad"
+    },
+    {
+      "id": "mqtt_codec::MAX_REMAINING_LENGTH",
+      "name": "MAX_REMAINING_LENGTH",
+      "source": "crates/mqtt-codec/src/decode/frame.rs",
+      "en": "MQTT maximum Remaining Length value: 268,435,455 bytes.",
+      "zh-CN": "MQTT Remaining Length 的最大值：268,435,455 字节。",
+      "signature_sha256": "9c0e772de322e65e86766833148fa53d2a1eca32b925774afbd3695575eeebfa",
+      "source_sha256": "f9b39bd1d24fd5d2cb250068e8e2e48f168e64689befae091f81be66c04b53c4",
+      "translation_sha256": "d8d983648cd92df6b569cd8383c449e89b0845c137d99498360474acae297b50"
+    },
+    {
+      "id": "mqtt_codec::properties_from_bytes",
+      "name": "properties_from_bytes",
+      "source": "crates/mqtt-codec/src/decode/properties.rs",
+      "en": "Decode a length-prefixed MQTT 5 property section into typed properties.",
+      "zh-CN": "将带长度前缀的 MQTT 5 属性区解码为类型化属性。",
+      "signature_sha256": "0f9c7a98a28fe5e32a882a46cc2c5bcb97b000b00df03437f1be0166d2cfd20c",
+      "source_sha256": "50c471f8c036293cd8a47e49135a61a171ca783eb06ba2383b6fc4687a53390f",
+      "translation_sha256": "71f8e3d8e04abcd9f976bfa4e895f94d3c301ae827e812cc60d4cdab9df1165a"
+    },
+    {
+      "id": "mqtt_codec::properties_to_bytes",
+      "name": "properties_to_bytes",
+      "source": "crates/mqtt-codec/src/encode/properties.rs",
+      "en": "Encode typed properties as a length-prefixed MQTT 5 property section.",
+      "zh-CN": "将类型化属性编码为带长度前缀的 MQTT 5 属性区。",
+      "signature_sha256": "b5135bd557c45b14895aed56d1cac44943646d2e21b1b27330c5cb79aa92a8f2",
+      "source_sha256": "cafbfacba955a2b167be859ce5614071941d8dfc607c2361d3d05a31cdc82493",
+      "translation_sha256": "bfa900b314f65614eb34c3e0f88cc33c63d352cde4f73196493822e8d1b25733"
+    },
+    {
+      "id": "mqtt_i18n::CatalogError",
+      "name": "CatalogError",
+      "source": "crates/mqtt-i18n/src/catalog.rs",
+      "en": "Catalog validation failure identifying the language, resource, and explanation.",
+      "zh-CN": "包含语言、资源名称与说明的 catalog 校验错误。",
+      "signature_sha256": "5a0ae1806e7b8c6fb331f487ec5a302732b6fe721b23298e1391d570e01b57f0",
+      "source_sha256": "219fd6e209375411cb40c3b38433561b7a1ce2481bbd96209c7b4db24088d369",
+      "translation_sha256": "067687a36929d27f56df69cad81522fa40438057cecefef635cdbcf413680200"
+    },
+    {
+      "id": "mqtt_i18n::CatalogResource",
+      "name": "CatalogResource",
+      "source": "crates/mqtt-i18n/src/catalog.rs",
+      "en": "Named Fluent source borrowed by catalog validation and bundle construction.",
+      "zh-CN": "供 catalog 校验与 bundle 构造借用的命名 Fluent 源文本。",
+      "signature_sha256": "ffddc0fee9240d239f3dcbe4ceb8abe2896b0885a173f16fd1ec163399291e15",
+      "source_sha256": "c2f7ce44f416b4d99bbbaffc4e80599a636862d49af774cabd86adb7d8e56f2d",
+      "translation_sha256": "54047352806e74a648c569e751c9bc307e370a671f4643b679f245b501b9cfb8"
+    },
+    {
+      "id": "mqtt_i18n::embedded_catalogs",
+      "name": "embedded_catalogs",
+      "source": "crates/mqtt-i18n/src/catalog.rs",
+      "en": "Return the embedded Fluent resources for a supported language.",
+      "zh-CN": "返回指定受支持语言的嵌入式 Fluent 资源。",
+      "signature_sha256": "454857764703d848c05e9143855a8a5dcb5d362ca4d34ed243aabf9c2b290908",
+      "source_sha256": "7dfd39859a08c8088bd74608669143cdb0e6400f944924269370041b26534a6f",
+      "translation_sha256": "2c68ba8a8a72e976867f30610d2ec73fed3352cd59bc2dcc89fe7e0637b21336"
+    },
+    {
+      "id": "mqtt_i18n::validate_catalogs",
+      "name": "validate_catalogs",
+      "source": "crates/mqtt-i18n/src/catalog.rs",
+      "en": "Check translated resources against English keys, arguments, selectors, and representative formatting.",
+      "zh-CN": "对照英文检查翻译资源的键、参数、选择分支与代表性格式化结果。",
+      "signature_sha256": "0550aca424b5cc277b60f0aebe8d449af5db4417862d2abdd863860fef71eb92",
+      "source_sha256": "cb457a60332f67d421408e3e50aa6f4a06fc510f79161306155c0c94c7897dd8",
+      "translation_sha256": "cf491e282b0138b4ca202e47512d878d1efbe1407c73053ccc69925ad090f26b"
+    },
+    {
+      "id": "mqtt_i18n::validate_embedded_catalogs",
+      "name": "validate_embedded_catalogs",
+      "source": "crates/mqtt-i18n/src/catalog.rs",
+      "en": "Validate all embedded language catalogs and collect catalog errors.",
+      "zh-CN": "校验全部嵌入式语言 catalog，并收集 catalog 错误。",
+      "signature_sha256": "9f801e0ef73b46d4cf7d67b7438d40582edbfcd9b7185307727f3463f562d614",
+      "source_sha256": "1b17b753b5fcbcd05f084cc6625f47970139b3ffe4b37a202526142e243d61b0",
+      "translation_sha256": "15b40a7722460e34070b705f0efd4d20d0f7d3c59f85da5906a2be7c364ef981"
+    },
+    {
+      "id": "mqtt_i18n::sanitize_diagnostic",
+      "name": "sanitize_diagnostic",
+      "source": "crates/mqtt-i18n/src/sanitize.rs",
+      "en": "Redact credential-bearing diagnostic text for display without changing stored error causes.",
+      "zh-CN": "对展示的诊断文本进行凭据脱敏，不改变存储的错误原因。",
+      "signature_sha256": "8a189980525318c9af9746ae1080731c48de23e5a65df2c19f1f844f509dcdb9",
+      "source_sha256": "0c59cb8e856d8f3a9ba5f9056b2fe16936af097fef5a4faac9d48ec0011a30f7",
+      "translation_sha256": "cb719fd0457344c5fd3d9f40c6bd3c18ddd7ae5929cf4d67db4930e2219ff450"
+    },
+    {
+      "id": "mqtt_i18n::Language",
+      "name": "Language",
+      "source": "crates/mqtt-i18n/src/locale.rs",
+      "en": "Supported translation languages, with alias parsing and canonical en or zh-CN tags.",
+      "zh-CN": "受支持的翻译语言，提供别名解析及规范 en 或 zh-CN 标签。",
+      "signature_sha256": "056b8963bafd3c67e896941bbc519c09bafa0f5ab63cb7c2721062ebc000aafd",
+      "source_sha256": "54f3951bd940285ec835af6d530e9b717e3cfa72de4b2f6ddb1eaa44ef66c6ec",
+      "translation_sha256": "e1a0f0ef32135fae3a19d83f2c7422656e4eaf55eb4633df7dff868c036eeeba"
+    },
+    {
+      "id": "mqtt_i18n::LocaleError",
+      "name": "LocaleError",
+      "source": "crates/mqtt-i18n/src/locale.rs",
+      "en": "An unsupported explicitly selected locale; Display lists the supported choices.",
+      "zh-CN": "显式选择了不支持的 locale；Display 列出可用选项。",
+      "signature_sha256": "a8ee6bd89d7605e42bf6960fecf970478b0c3041501c4cd1807e265fe8b6ceb3",
+      "source_sha256": "b1c931462823cf4430d3cbc34f14547df5fd604e497d5d3fc39cb69c99280b64",
+      "translation_sha256": "d98441247a03e7b84b9f1ef249a85416852703712bd52d57bbfb40392521fcc7"
+    },
+    {
+      "id": "mqtt_i18n::LocaleInputs",
+      "name": "LocaleInputs",
+      "source": "crates/mqtt-i18n/src/locale.rs",
+      "en": "Injectable snapshot of explicit, application, environment, and platform locale preferences.",
+      "zh-CN": "可注入的显式、应用、环境与平台 locale 偏好快照。",
+      "signature_sha256": "87a282f73244fa2e66aefe7008ec0046435fd6bd5fb69fb0937932f992ebe317",
+      "source_sha256": "3f3e4be482ef6540c4eafd15087acffa1489e3e6916521fff0c7e7c86644f9ff",
+      "translation_sha256": "da6d0393d550147f9277cdfde0b0a825351c0bdf41e065721f4565e91d44e72d"
+    },
+    {
+      "id": "mqtt_i18n::resolve",
+      "name": "resolve",
+      "source": "crates/mqtt-i18n/src/locale.rs",
+      "en": "Resolve injected locale preferences using the documented precedence and English fallback.",
+      "zh-CN": "按已记录的优先级解析注入的 locale 偏好，并以英文兜底。",
+      "signature_sha256": "2b4c7feab071201fc9efc9b817bc81941db35929ea8d32e971e449c07fe385e2",
+      "source_sha256": "74e891598c6c9e561f9abdcb4942490b23f4c6e6c6e72e7179d9700d95adb39d",
+      "translation_sha256": "ce00e8fe30d6cb3da097baab2b0101cf06ab951fca5d0d6fc11cdd3cc5189d36"
+    },
+    {
+      "id": "mqtt_i18n::system_inputs",
+      "name": "system_inputs",
+      "source": "crates/mqtt-i18n/src/locale.rs",
+      "en": "Snapshot MQTT_LANG, standard locale environment variables, and the platform UI locale without mutation.",
+      "zh-CN": "读取 MQTT_LANG、标准 locale 环境变量与平台界面 locale，生成快照且不修改环境。",
+      "signature_sha256": "e19a4fff7bd291b3495a88aa86f50833ca66556f5eecce300ee4939561ff2531",
+      "source_sha256": "9adca8cb21916ee447d3edd517bf67c835a7cb51ca2dce6447fbd45560650d72",
+      "translation_sha256": "40db86977d568f9f12cfd67c3cc9cea5c0c75eb3b3ebe8077475d90b391b5805"
+    },
+    {
+      "id": "mqtt_i18n::Localizer",
+      "name": "Localizer",
+      "source": "crates/mqtt-i18n/src/localizer.rs",
+      "en": "Immutable, shareable language context that formats embedded messages with a deterministic English fallback.",
+      "zh-CN": "可共享的不可变语言上下文，格式化嵌入式消息并提供确定性的英文兜底。",
+      "signature_sha256": "186bcb847504247e198b4971224d0b7a1c21d7bf46f032ef6717d925bee47093",
+      "source_sha256": "36830e68b3222662663c7ae099b2055c6810e511aaa47019d1ad1c125d493271",
+      "translation_sha256": "a6691dfb2850288d31cd176180d5c57f27bd36978337e7f41547be3793993a8c"
+    },
+    {
+      "id": "mqtt_i18n::Value",
+      "name": "Value",
+      "source": "crates/mqtt-i18n/src/localizer.rs",
+      "en": "Named message argument value: borrowed text, integer, or decimal number.",
+      "zh-CN": "命名消息参数值：借用文本、整数或小数。",
+      "signature_sha256": "bc60fe146fb16825f14c5a38cfd9530e6002f25391d3b12a2563387d398937a7",
+      "source_sha256": "7b052b5ba10bdf6a1d1d58d73ccac3057a8942a5d89185ed8e9e867ee14cc76b",
+      "translation_sha256": "c0641178900b2be00b6f51c11dd5f9ab4dd2585fe5830c30f43191c747c04ac6"
+    },
+    {
+      "id": "mqtt_proto::PacketKind",
+      "name": "PacketKind",
+      "source": "crates/mqtt-proto/src/lib.rs",
+      "en": "MQTT control packet type identifiers encoded in the fixed-header high nibble.",
+      "zh-CN": "编码在固定报头高半字节中的 MQTT 控制报文类型标识。",
+      "signature_sha256": "95c1db4ba5ce15b35537df9aa0ab3de6dd8f51af17ea0bc840e6cf75390c1192",
+      "source_sha256": "be80d102214ece50da028dd35ee74b2715a7dc53106f9cc762ab347d2542b849",
+      "translation_sha256": "ff080f40be2c4ffb2710c8a1d3834a59daae4f128fca030daa6d4ce933999aef"
+    },
+    {
+      "id": "mqtt_proto::Auth",
+      "name": "Auth",
+      "source": "crates/mqtt-proto/src/packet/session.rs",
+      "en": "MQTT 5 enhanced-authentication packet carrying a reason, properties, and authentication data.",
+      "zh-CN": "携带原因码、属性与认证数据的 MQTT 5 增强认证报文。",
+      "signature_sha256": "f6e3d3cb0c940b1f74e41811862afdc66a8a5294546568206a4178ba3d53ff03",
+      "source_sha256": "a3f466465ef90ec6ec39d2f8a403c9e2d3df414744b94ad48f25158b84057445",
+      "translation_sha256": "8c605f4576d8bb790c6d25310b7340ab165e3995da04361bc3fe879d39d5a605"
+    },
+    {
+      "id": "mqtt_proto::Disconnect",
+      "name": "Disconnect",
+      "source": "crates/mqtt-proto/src/packet/session.rs",
+      "en": "DISCONNECT packet reason and MQTT 5 properties.",
+      "zh-CN": "DISCONNECT 报文的原因码与 MQTT 5 属性。",
+      "signature_sha256": "7abb373577601f1c7b3eb198050412db3d1ba4af97fedf46f4d1031e7011dfbe",
+      "source_sha256": "7672b310fc2d714c64435ed6daa5c0592d8ec0ed370a94e3451b0f88a6d54e3a",
+      "translation_sha256": "6abc90537ee453f5fda9925b2898d1761046de72e575999a989353c293842518"
+    },
+    {
+      "id": "mqtt_proto::PacketId",
+      "name": "PacketId",
+      "source": "crates/mqtt-proto/src/packet/connect.rs",
+      "en": "Packet identifier used to correlate acknowledged MQTT operations.",
+      "zh-CN": "用于关联需确认的 MQTT 操作的报文标识。",
+      "signature_sha256": "f9667b5fd57e7ac3491672a8ead3031fa7881bab1ad87a7b288431e9e663b376",
+      "source_sha256": "990e3a5df8032babfd6e2b4835b4c8323211ac4ea616ee1c3560b6b5c17b1d87",
+      "translation_sha256": "ed77302c680f38f2535b00e39120ebc7831ef91b4376140bf17a848c7739bc34"
+    },
+    {
+      "id": "mqtt_proto::Puback",
+      "name": "Puback",
+      "source": "crates/mqtt-proto/src/packet/publish.rs",
+      "en": "QoS 1 publish acknowledgment with packet identifier, reason, and properties.",
+      "zh-CN": "包含报文标识、原因码与属性的 QoS 1 发布确认。",
+      "signature_sha256": "7d1d7d5ff47c8fd374e76381fb9047d505f5e61fb3c40ffd319e0185323de2b0",
+      "source_sha256": "0bbed81c11d4584ea02c5b56fbd9726e3dce8a1fbf4e101a27f6d9be9d3e8c11",
+      "translation_sha256": "74f09716d73e70e4771815928fe4a68587a28f225a8ae1cec367849ce765ddc7"
+    },
+    {
+      "id": "mqtt_proto::Pubcomp",
+      "name": "Pubcomp",
+      "source": "crates/mqtt-proto/src/packet/publish.rs",
+      "en": "Final QoS 2 publish acknowledgment with packet identifier, reason, and properties.",
+      "zh-CN": "包含报文标识、原因码与属性的 QoS 2 最终发布确认。",
+      "signature_sha256": "aa0d1ac6b43eb66ded5f3972e27bfb5a6cab38857ae5abe0dcbd59591f82a00e",
+      "source_sha256": "e7ed354ee3620a99fe6c52b144b2949ebd4399651c41aca8edf89906d5ef8e5a",
+      "translation_sha256": "dc916ebdefaa39cb4a1efafeeda3a763d84e75e6956711ba443147e0e8d1d712"
+    },
+    {
+      "id": "mqtt_proto::Pubrec",
+      "name": "Pubrec",
+      "source": "crates/mqtt-proto/src/packet/publish.rs",
+      "en": "QoS 2 publish-received acknowledgment with packet identifier, reason, and properties.",
+      "zh-CN": "包含报文标识、原因码与属性的 QoS 2 发布已接收确认。",
+      "signature_sha256": "1a5152f41a5995f9fdb7e9e46256ec2fa4064df39b60005215bf818340de740f",
+      "source_sha256": "2f3b28dc7c4d21d275a99c2fd61b7d94b1ae8135611e89c3e5190c40284f17bf",
+      "translation_sha256": "f7358b05546bc30ff15e436a9ccd11d488fa2022454b685bae87423783b07bef"
+    },
+    {
+      "id": "mqtt_proto::Pubrel",
+      "name": "Pubrel",
+      "source": "crates/mqtt-proto/src/packet/publish.rs",
+      "en": "QoS 2 publish-release packet with packet identifier, reason, and properties.",
+      "zh-CN": "包含报文标识、原因码与属性的 QoS 2 发布释放报文。",
+      "signature_sha256": "fae4357bb6c3eaee23dc22cd5b6b6467d7b936803adc103640355e7687fc19f4",
+      "source_sha256": "d592c103f6292c6cf4896f50c6bc6a7b81bb7b0f85dde26ab8aeaa63feaffd19",
+      "translation_sha256": "58cb77252a4d31fb8cfaa6d2211f569d5d8ced3b15add437ffe98c9d7fefb76b"
+    },
+    {
+      "id": "mqtt_proto::SubRequest",
+      "name": "SubRequest",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "One subscription request pairing a topic filter with subscription options.",
+      "zh-CN": "将一个主题过滤器与订阅选项配对的订阅请求。",
+      "signature_sha256": "5265f5c9d73ed7f11750ecd4ded8ba5ff14fc0100fe7681bf800d37dc1f4cdc8",
+      "source_sha256": "5682c9dc29a82b4d3852841d334931d591122247e037e579a1af511d4a41d043",
+      "translation_sha256": "5cc52075747e2004dd62872f2aa63a9613c5ab776a51a937124cef13507476c0"
+    },
+    {
+      "id": "mqtt_proto::Suback",
+      "name": "Suback",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "Subscription acknowledgment containing a packet identifier, per-filter results, and properties.",
+      "zh-CN": "包含报文标识、各过滤器结果与属性的订阅确认。",
+      "signature_sha256": "1df28217668d0243f78f37ba78adf45bd7c24f55026d67022da7e758b7c5af9b",
+      "source_sha256": "ed0627a93ea06bfecc4b8e68e97c85bb6c2eda136e587260bc5c8d5cbc599e91",
+      "translation_sha256": "8f90de2192304aa7b89f63e8e181175065a4433b5e2b6118bbd888f068ef7fad"
+    },
+    {
+      "id": "mqtt_proto::SubackEntry",
+      "name": "SubackEntry",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "Reason code for one topic filter in a subscription acknowledgment.",
+      "zh-CN": "订阅确认中单个主题过滤器的原因码。",
+      "signature_sha256": "5e44e20c7b15c6ee682ffa1b2f9e280a4f6ce6faf798fa22c772d700a22cae96",
+      "source_sha256": "82feb921a36c23223f4abbc0504bb462b558ff7dcb58e009c61da4d9103d9458",
+      "translation_sha256": "efed81748531ab0fd68bb2fcc174a340bcffc2afc1ea60271e8f87fd79f11990"
+    },
+    {
+      "id": "mqtt_proto::SubscribeOptions",
+      "name": "SubscribeOptions",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "Shared subscription options covering QoS, local delivery, retain behavior, and subscription identifier.",
+      "zh-CN": "统一的订阅选项，涵盖 QoS、本地投递、保留行为与订阅标识。",
+      "signature_sha256": "03687a672650d553e44b9c17244dec08d116d04d465bc38dcb11cec39eb8fb55",
+      "source_sha256": "c39cca0578a69989670935c9a8d52ca67bb16aeb2d58a794e30db9f6329b4f96",
+      "translation_sha256": "61c00d110d087c5eb751bba824844b0632beca50acafd7d5778fe9c0bf9edcd1"
+    },
+    {
+      "id": "mqtt_proto::Unsuback",
+      "name": "Unsuback",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "Unsubscription acknowledgment containing a packet identifier, per-filter results, and properties.",
+      "zh-CN": "包含报文标识、各过滤器结果与属性的取消订阅确认。",
+      "signature_sha256": "74661ddb56e9b0375ef6e63b0d1a084c4460df128b622aea37638781117ce450",
+      "source_sha256": "f896767f5e663eb632769dd12e14a9d822aa11e41b29dfb2c1eb66edca000f17",
+      "translation_sha256": "3a37cc2c0399c7919a13af43788ba7101abd5686a9e407557b072786e5a0520f"
+    },
+    {
+      "id": "mqtt_proto::UnsubackReason",
+      "name": "UnsubackReason",
+      "source": "crates/mqtt-proto/src/packet/subscribe.rs",
+      "en": "Reason code for one topic filter in an unsubscription acknowledgment.",
+      "zh-CN": "取消订阅确认中单个主题过滤器的原因码。",
+      "signature_sha256": "440610984a3f79d50177192747d57a9263d88e1617ed1b1b4fe1c2d5a8491110",
+      "source_sha256": "573fd2c73ad1073516480e0ac1aa0cbbdd3d820f6667263d096378aa7402ec9d",
+      "translation_sha256": "3c6825c283c86041a9670a4e59baa157ec37ae83b1f73e2121f7bb44e7b14510"
+    },
+    {
+      "id": "mqtt_proto::PropertyId",
+      "name": "PropertyId",
+      "source": "crates/mqtt-proto/src/properties/id.rs",
+      "en": "Wire identifiers for supported MQTT 5 property types.",
+      "zh-CN": "受支持的 MQTT 5 属性类型在线路上的标识值。",
+      "signature_sha256": "e5d77f37573a4116e2207d165358068b91665608927174085b54dc8cf12cec05",
+      "source_sha256": "f853f2dd04dbb09fc1fef900e95b38250c9db4a9c1611a38cc9fc8022d9ca69e",
+      "translation_sha256": "52194e276b849d9156dd4f2b78bb6c2faa6478ae2c583b02326d076447e27418"
+    },
+    {
+      "id": "mqtt_proto::UserProperty",
+      "name": "UserProperty",
+      "source": "crates/mqtt-proto/src/properties/value.rs",
+      "en": "One MQTT 5 user-property key/value pair; application data is preserved verbatim.",
+      "zh-CN": "一组 MQTT 5 用户属性键值对；应用数据保持原样。",
+      "signature_sha256": "4e358a6aad541848fcea15af4b1b63e936c5bfedb1715290e77b33dd1d0fe171",
+      "source_sha256": "de5089d9e05081388abc3efb9b0c5df58ac170884295c0f6d26276a72a7ef45c",
+      "translation_sha256": "43837b1875d4fa8f5db08fa71b89f4a346e90a4a6a5daac6a90b4e507a356921"
+    },
+    {
+      "id": "mqtt_proto::DEFAULT_KEEP_ALIVE",
+      "name": "DEFAULT_KEEP_ALIVE",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "Default keep-alive interval: 60 seconds.",
+      "zh-CN": "默认保活间隔：60 秒。",
+      "signature_sha256": "86fc154b30c18dbe19fd9e3c5658b7f2bb27b04eedc2748eb765a75b0e590547",
+      "source_sha256": "1a9c1932361fcc98001fcd0b5d387edd85ce88944a469f01982046931d0dbd84",
+      "translation_sha256": "9a89fef8722f19f67284a489d342aacd65572cec381544a6ca1d0e8c6d07a52b"
+    },
+    {
+      "id": "mqtt_proto::DEFAULT_OFFLINE_QUEUE_MAX_BYTES",
+      "name": "DEFAULT_OFFLINE_QUEUE_MAX_BYTES",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "Default offline-queue byte limit: 64 MiB.",
+      "zh-CN": "默认离线队列字节上限：64 MiB。",
+      "signature_sha256": "2f28f7213b78cec57611f8d50341ab9bc130f6dee7aec7996bb887631962c277",
+      "source_sha256": "f24e76f4f78707d85209f8cb27fdbedd53309b5892d766d54542b3386e5e868a",
+      "translation_sha256": "c8da6d36d07c1f6b9c04f2328eed932747463278be575c9d04341bf5e78f40da"
+    },
+    {
+      "id": "mqtt_proto::DEFAULT_OFFLINE_QUEUE_MAX_ENTRIES",
+      "name": "DEFAULT_OFFLINE_QUEUE_MAX_ENTRIES",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "Default offline-queue entry limit: 10,000.",
+      "zh-CN": "默认离线队列条目上限：10,000。",
+      "signature_sha256": "3f5d9dc3642c4d1012e4dc41063790ac89f453bbaf64f31f8567a67facec187d",
+      "source_sha256": "a9a3ac59919ee2fcf6b54780307e1f46fc025cadb9bfa017f6c9cc721b0c0a66",
+      "translation_sha256": "d2c0cccd26495462d21a9ccdc78a086e09bc482f2abea623ea144c2032581ff8"
+    },
+    {
+      "id": "mqtt_proto::DEFAULT_RECEIVE_MAXIMUM",
+      "name": "DEFAULT_RECEIVE_MAXIMUM",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "Default maximum concurrent inbound QoS 1/2 publications: 64.",
+      "zh-CN": "默认入站 QoS 1／2 并发发布上限：64。",
+      "signature_sha256": "8f8a51e36915ed27fde36cd1833e119ced23cc88b1dd8590435c67f5289393e2",
+      "source_sha256": "fd993fd0980baf3c200b9f0ec0f3b04c462cc072b60675ebed515d94e8746938",
+      "translation_sha256": "0f9186553438f6bc08e877be513fc3b3f6861935c8d54825dac5e77f0815b2f3"
+    },
+    {
+      "id": "mqtt_broker::store::StoreResult",
+      "name": "StoreResult",
+      "source": "crates/mqtt-broker/src/store.rs",
+      "en": "Storage result carrying BrokerError; a successful write means the selected backend committed the operation.",
+      "zh-CN": "携带 BrokerError 的存储结果；写入成功表示所选后端已提交该操作。",
+      "signature_sha256": "1fe1643b429a6dd11202ad4353106565cb33fe2e764f55c5fb9480cd4b2b7ddc",
+      "source_sha256": "ace59d42abab46fd5a4c0f5f8b00ad03ff9db83b540c859b359c022af58c5538",
+      "translation_sha256": "6005d3952ac33b499e9aae8523fcb3b6102b9256150820bc6499d72cb64f87d2"
+    },
+    {
+      "id": "mqtt_broker::store::StoredOffline",
+      "name": "StoredOffline",
+      "source": "crates/mqtt-broker/src/store/offline.rs",
+      "en": "Already-routed offline message with its queue sequence and optional expiry deadline, awaiting atomic outbound promotion.",
+      "zh-CN": "已完成路由的离线消息，带队列序号及可选过期时刻，等待原子交接到出站交换。",
+      "signature_sha256": "6dedfdbdb0f2a51a65a503c5d47a613d7ccd3bd161485d0d6cb549679e4e4442",
+      "source_sha256": "508fca33e9774a85158cb92e70de256d13802e40e3f7cd62e592bb2baaaee326",
+      "translation_sha256": "255bd95a78e7b3362ee9719870dc34e1ebec8d3e149b153f6fed209ae25371df"
+    },
+    {
+      "id": "mqtt_broker::store::OfflineLimits",
+      "name": "OfflineLimits",
+      "source": "crates/mqtt-broker/src/store/offline.rs",
+      "en": "Offline admission limits for message count and data bytes, with an optional oldest-entry eviction policy.",
+      "zh-CN": "离线准入的消息条数与数据字节上限，可选择淘汰最旧条目。",
+      "signature_sha256": "43467ee38c55e8a202947f11af5498f144c7321d23e58599955c1f2fd38ecb0b",
+      "source_sha256": "8f76ee9ddf73addcf143f3fda7a4481448f0e3d7a2ef51c0f2ecd18e1ea8d959",
+      "translation_sha256": "f6d84f4d312ce9849bd9e4c4e245c5ed36c99e928575acbf953fb29ad5c10763"
+    },
+    {
+      "id": "mqtt_transport::PendingConnection",
+      "name": "PendingConnection",
+      "source": "crates/mqtt-transport/src/accept.rs",
+      "en": "Accepted TCP socket before TLS/WebSocket negotiation; the listener owner supplies the concurrency slot and handshake deadline.",
+      "zh-CN": "TLS／WebSocket 协商前已接受的 TCP socket，由监听所有者提供并发额度与握手期限。",
+      "signature_sha256": "7c7fbe4ccfb336e732aa11ec1ee82f72c6768f49a6a1386ecb33f289a38044b1",
+      "source_sha256": "dd3ed4505445cf2d72f752920df7984a4ea07774328da3bf6ef2e349564125cb",
+      "translation_sha256": "cb23fe44c043589044e32466209e071bb82f6e777983e13673ab1d94c39acef3"
+    },
+    {
+      "id": "mqtt_transport::WsStreamSocket",
+      "name": "WsStreamSocket",
+      "source": "crates/mqtt-transport/src/websocket.rs",
+      "en": "WebSocket stream/sink bounds required by the MQTT transport adapter.",
+      "zh-CN": "MQTT 传输适配器要求的 WebSocket 流与发送端 trait 约束。",
+      "signature_sha256": "9b52a485a0a430390dc5d14399107882ff49cd24104c4e4b7d9a61a11c838b74",
+      "source_sha256": "46502dcae1ce2efd882469b5cfeba5bfd85d9b70049cad1a9f5e154f03f10f5b",
+      "translation_sha256": "bca947d23ad229fd414661efb5302953894743acdb9f1abd2c5a488c25ff0705"
+    },
+    {
+      "id": "mqtt_proto::DEFAULT_RETAINED_MAX_ENTRIES",
+      "name": "DEFAULT_RETAINED_MAX_ENTRIES",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "Default retained-message entry limit: 10,000.",
+      "zh-CN": "保留消息默认条目上限：10,000。",
+      "signature_sha256": "9dc07ce759b7f3dff902b4dfb0378b914d8eeb4f922ee0b66406b0afb3394032",
+      "source_sha256": "7d26bc00c6517d22b6341496840c9d38d7a12c0654c7c4b52e314130aec02ec3",
+      "translation_sha256": "05e55142a78ffe53fe5eb868f2229ddb147ee76abddb51f6eb8daad2328a21f3"
+    },
+    {
+      "id": "mqtt_proto::DEFAULT_RETAINED_MAX_BYTES",
+      "name": "DEFAULT_RETAINED_MAX_BYTES",
+      "source": "crates/mqtt-proto/src/reason.rs",
+      "en": "Default retained-message byte limit: 64 MiB.",
+      "zh-CN": "保留消息默认字节上限：64 MiB。",
+      "signature_sha256": "c2619deabab747268f5cd78948bc7800f378162aef2680c55cd40459ecdee326",
+      "source_sha256": "8227f2b85dbcd879b4c9e88941b99fe93a094f5e9f8342e263dcbec7b365bfd6",
+      "translation_sha256": "0b2ceec3a9c0dd06aedef691062372293ce1eff2f4230abc38c28fa852ab98b4"
+    }
+  ]
+}

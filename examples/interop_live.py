@@ -1,0 +1,146 @@
+"""Exercise independent Rust and Paho clients using the local interoperability fixtures."""
+
+import socket
+import subprocess
+import sys
+from contextlib import contextmanager
+from tempfile import NamedTemporaryFile
+
+import paho.mqtt.client as mqtt
+from interop_matrix import CERTS, HOST, broker, listener, peer, receive_window
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind((HOST, 0))
+        return probe.getsockname()[1]
+
+
+@contextmanager
+def mosquitto(scheme):
+    port = free_port()
+    with NamedTemporaryFile(mode='w', suffix='.conf') as config:
+        print('allow_anonymous true', file=config)
+        if scheme in ('ws', 'wss'):
+            # Mosquitto 2.0 also needs a native MQTT listener for its event loop.
+            print(f'listener {free_port()} {HOST}', file=config)
+        print(f'listener {port} {HOST}', file=config)
+        if scheme in ('ws', 'wss'):
+            print('protocol websockets', file=config)
+        if scheme in ('mqtts', 'wss'):
+            print(f'certfile {CERTS / "server.crt"}', file=config)
+            print(f'keyfile {CERTS / "server.key"}', file=config)
+        config.flush()
+        with listener(['mosquitto', '-c', config.name], port):
+            yield f'{scheme}://{HOST}:{port}', port
+
+
+def exchange(executable, uri, port, scheme, version, protocol):
+    command = [executable, uri, version]
+    if scheme in ('mqtts', 'wss'):
+        command.append(CERTS / 'ca.crt')
+    with peer(port, scheme, 'paho-live', protocol=protocol) as (client, events, _):
+        client.subscribe('live/request', qos=2)
+        if events.get(timeout=5) != [2]:
+            raise AssertionError('request subscription denied')
+        with subprocess.Popen(command) as rust:
+            try:
+                for qos in range(3):
+                    msg = events.get(timeout=5)
+                    if (msg.topic, msg.qos, msg.retain, msg.payload) != (
+                        'live/request',
+                        qos,
+                        False,
+                        bytes([qos, 0, 255]),
+                    ):
+                        raise AssertionError((msg.topic, msg.qos, msg.retain, msg.payload))
+                    props = None
+                    if protocol == mqtt.MQTTv5:
+                        props = mqtt.Properties(mqtt.PacketTypes.PUBLISH)
+                        props.ContentType = 'application/octet-stream'
+                        props.CorrelationData = b'\x00\xff'
+                        props.UserProperty = [('zone', '北'), ('zone', '南')]
+                        for name in ('ContentType', 'CorrelationData', 'UserProperty'):
+                            if getattr(msg.properties, name) != getattr(props, name):
+                                raise AssertionError(name)
+                    sent = client.publish('live/reply', bytes([255, 0, qos]), qos=qos, properties=props)
+                    sent.wait_for_publish(timeout=5)
+                    if not sent.is_published():
+                        raise AssertionError('reply not acknowledged')
+                if rust.wait(timeout=5) != 0:
+                    raise AssertionError('Rust peer failed')
+            finally:
+                if rust.poll() is None:
+                    rust.kill()
+
+
+def subscribe(client, events, topic):
+    client.subscribe(topic, qos=2)
+    if events.get(timeout=5) != [2]:
+        raise AssertionError(f'subscription denied for {topic}')
+
+
+def publish(client, topic, payload, *, retain=False):
+    sent = client.publish(topic, payload, qos=2, retain=retain)
+    sent.wait_for_publish(timeout=5)
+    if not sent.is_published():
+        raise AssertionError(f'missing PUBCOMP for {topic}')
+
+
+def session_recovery(port, protocol=mqtt.MQTTv311):
+    client_id = f'offline{int(protocol)}'
+    topic = f'live/{client_id}'
+    with peer(port, 'mqtt', 'observer', protocol=protocol) as (writer, notices, _):
+        subscribe(writer, notices, 'interop/will')
+        with peer(port, 'mqtt', client_id, persistent=True, will=True, protocol=protocol) as (reader, events, resumed):
+            if resumed:
+                raise AssertionError('unexpected session')
+            subscribe(reader, events, topic)
+            reader.socket().shutdown(socket.SHUT_RDWR)
+            # The Will proves that the broker noticed the lost connection.
+            will = notices.get(timeout=5)
+            if (will.topic, will.payload, will.qos) != ('interop/will', b'gone', 1):
+                raise AssertionError('incorrect Will')
+        publish(writer, topic, b'queued')
+        with peer(port, 'mqtt', client_id, persistent=True, protocol=protocol) as (_, events, resumed):
+            # MQTT 3.1 has no Session Present flag. Replay without SUBSCRIBE proves recovery.
+            if protocol != mqtt.MQTTv31 and not resumed:
+                raise AssertionError('Session Present was false')
+            msg = events.get(timeout=5)
+            if (msg.topic, msg.payload, msg.qos, msg.retain) != (topic, b'queued', 2, False):
+                raise AssertionError('offline replay failed')
+
+
+def clear_retained(port):
+    with peer(port, 'mqtt', 'writer') as (writer, _, _):
+        publish(writer, 'live/retained', b'original', retain=True)
+        with peer(port, 'mqtt', 'before') as (reader, events, _):
+            subscribe(reader, events, 'live/retained')
+            msg = events.get(timeout=5)
+            if (msg.payload, msg.retain, msg.qos) != (b'original', True, 2):
+                raise AssertionError('missing retained publication')
+        publish(writer, 'live/retained', b'', retain=True)
+        with peer(port, 'mqtt', 'after') as (reader, events, _):
+            subscribe(reader, events, 'live/retained')
+            publish(writer, 'live/retained', b'live')
+            msg = events.get(timeout=5)
+            if (msg.payload, msg.retain, msg.qos) != (b'live', False, 2):
+                raise AssertionError('stale retained publication')
+
+
+if __name__ == '__main__':
+    binary, executable = sys.argv[1:]
+    for name in ('mosquitto', 'mqtt-rs'):
+        for scheme in ('mqtt', 'mqtts', 'ws', 'wss'):
+            with mosquitto(scheme) if name == 'mosquitto' else broker(binary, scheme) as (uri, port):
+                if scheme == 'mqtt':
+                    clear_retained(port)
+                    print('PASS', name, 'retained deletion', flush=True)
+                    receive_window(port)
+                for version, protocol in [('3.1', mqtt.MQTTv31), ('3.1.1', mqtt.MQTTv311), ('5.0', mqtt.MQTTv5)]:
+                    if scheme == 'mqtt':
+                        session_recovery(port, protocol)
+                        print('PASS', name, version, 'Will and offline replay', flush=True)
+                    print('Running', name, scheme, version, flush=True)
+                    exchange(executable, uri, port, scheme, version, protocol)
+                    print('PASS', name, scheme, version, 'QoS 0/1/2', flush=True)

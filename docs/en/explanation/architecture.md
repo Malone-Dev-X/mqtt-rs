@@ -1,0 +1,330 @@
+# Architecture :lucide-network:
+
+> Protocol types, codec, session, and routing are independent components.
+> Broker/client engines orchestrate them; transports provide byte streams.
+
+Throughput and delivery model (routing-independent, terminated at the broker):
+
+$$
+\text{fanout} = \frac{\text{delivered}}{\text{published}} \qquad
+\text{expected\_delivered} = \text{published} \times \text{fanout}
+$$
+
+`fanout` is delivery targets per message and `published` is publication count;
+see the [benchmark report](bench-report.md).
+
+## Acyclic dependency graph :lucide-sitemap:
+
+The diagram uses source component names. Cargo packages are `rs-mqtt-*`; library
+targets retain names such as `mqtt_proto`, the executable is `mqtt`, and the Python
+module is `pyrs_mqtt`. Arrows point from dependency to consumer, excluding test dependencies.
+
+```mermaid
+graph LR
+    proto(mqtt-proto) --> codec(mqtt-codec)
+    proto --> session(mqtt-session)
+    proto --> router(mqtt-router)
+    proto --> broker(mqtt-broker)
+    proto --> client(mqtt-client)
+    proto --> cli(mqtt-cli)
+    proto --> pycore(mqtt-py-core)
+    proto --> pyr(mqtt-py)
+    codec --> broker
+    codec --> client
+    session --> broker
+    session --> client
+    router --> broker
+    transport(mqtt-transport) --> broker
+    transport --> client
+    transport --> cli
+    transport --> pyr
+    broker --> cli
+    client --> cli
+    client --> pyr
+    pycore --> pyr
+    i18n(mqtt-i18n) --> cli
+    i18n --> pyr
+```
+
+## Purity boundaries
+
+| Component | Purity | Reason |
+| --- | --- | --- |
+| `mqtt-proto` | Value types and validation; no I/O, Tokio, or ambient clock | Shared protocol model for codec/session/router |
+| `mqtt-session` | Event-in/action-out state machine; injected `now: Instant` | Deterministic tests with injected time |
+| `mqtt-router` | Trie, retained index, shared matching; no channels/network | Broker executes matching results |
+| `mqtt-codec` | Framing (`tokio-util` Codec), no business logic | Coalesced/partial packets and variable-integer boundaries |
+
+`rs-mqtt-i18n` is a std-only presentation component. Immutable localization
+contexts format embedded catalogs for CLI/Python. Domain errors and `no_std`
+state machines do not depend on ambient language state.
+
+## Connection actors
+
+Each connection actor polls inbound packets and a **bounded** delivery channel
+(default 1024 entries). Shutdown and takeover use a separate control signal.
+
+- Handshake: buffer the first CONNECT → `probe_connect_version` reads the embedded
+  level → rebuild the codec for that version. A v5 CONNECT includes Properties,
+  so one preselected codec cannot decode every version safely.
+- Auth/ACL: `Authenticator`/`Acl` decide after CONNECT. Builder defaults allow all
+  for development; production must explicitly configure authentication/authorization.
+- Initial enhanced authentication: the optional `begin_enhanced_auth` factory gives
+  admission its own `EnhancedAuthSession`. The handshake driver validates MQTT
+  method/direction/order and transports `AuthReply` challenge/final bytes before
+  identity checks, leases, takeover or Session restoration. One `connect_timeout`
+  and shutdown cancellation cover admission. Without an exchange, `authenticate`
+  retains its existing behavior. ACL principals still come from CONNECT username.
+- Client authentication: `EnhancedAuth` creates a fresh `AuthSession` per attempt.
+  `initial_data`/`respond`/`finish` own the algorithm; the handshake owns wire checks
+  and one 10-second CONNECT/AUTH/CONNACK deadline. Final verification precedes
+  delivery Session reconciliation, `Connected` and replay. Cancellation/failure
+  drops the algorithm without consuming the previous delivery Session.
+- Reauthentication: the connection actor retains its CONNECT Authentication Method
+  and a ready/challenged phase. A successful CONNACK confirms the original method.
+  It validates AUTH method, direction and order before
+  calling `auth_challenge`; successful/continuing responses include the same method.
+  Normal packet flow continues during reauthentication. Method and phase are never
+  persisted in a Session and are rebuilt on reconnect.
+- Takeover: a new connection with the same client ID closes the old one with v5
+  reason 0x8E (Session Taken Over), then waits for its storage and Will cleanup.
+  The registry retains that instance until cleanup completes.
+- Outbound: persistent subscribers' QoS 1/2 deliveries enter the bounded message
+  store before publisher acknowledgment, including while online. Channel entries
+  only wake replay; atomic promotion transfers ownership to the outbound exchange.
+  Other deliveries use the bounded channel. Policies are `drop_new`, `drop_old`,
+  and **`disconnect` (default)**; the stored queue evicts the oldest under `drop_old`.
+- Slow consumers: full queues disconnect/count according to policy via `slow_consumer_disconnects`.
+
+## Pluggable storage
+
+`SessionStore`, `MessageStore`, and `RetainedStore` default to memory; optional
+`redb-store` enables redb persistence. Inbound QoS 1 persists before PUBACK;
+QoS 2 persists before PUBREC and delivers/clears on PUBREL; outbound persists before send.
+
+Both shared-state factories use one Auth/ACL and RoundRobin router assembly path.
+`default_shared` always uses memory; only `shared_with_backend` selects
+`store_backend`. The builder wraps each store for observation and restores
+sessions once. Storage and security-configuration failures return before binding
+listeners.
+
+Custom `MessageStore` implementations must explicitly implement `put_outbound_state`
+and `list_outbound_state`, preserving all `StoredOutbound` fields: `publish`, `phase`,
+and `sequence`. These methods have no default implementation. The PUBLISH-only
+`put_outbound` and `list_outbound` methods remain available, but cannot preserve a
+QoS 2 exchange awaiting PUBCOMP or its original send order. Existing custom backends
+must add both state methods; the built-in memory and redb backends already implement
+them. redb continues to read legacy PUBLISH-only records using their original
+compatibility rules.
+
+## Backpressure and limits
+
+The broker's receive limit is a fixed 1 MiB via `MqttCodec::with_default_limit`,
+not a `BrokerConfig` knob, and MQTT 5 CONNACK advertises it. Clients configure
+`ClientConfig.max_packet_size`, enforced by the receive codec in every protocol
+version and advertised in MQTT 5 CONNECT. A zero client setting fails before
+transport connection. The two directions are independent: CONNECT limits broker
+sends, while CONNACK limits client sends. An absent peer Maximum Packet Size
+defaults to `u32::MAX`, subject to MQTT's maximum Remaining Length; zero is invalid.
+
+Limits count the complete control packet, including the fixed header, Remaining
+Length prefix, topic, packet ID, properties and payload. An exact fit is allowed.
+Session validates PUBLISH before acquiring IDs, quota, byte budget or aliases;
+the codec checks every final encoded frame before appending any output. Automatic
+Topic Alias metadata is omitted when its overhead would exceed the peer limit.
+New online client PUBLISH, SUBSCRIBE and UNSUBSCRIBE requests that do not fit
+return `ClientError::PacketTooLarge { size, max }` locally, leaving the connection usable.
+
+Previously accepted client messages retain their order, IDs and bounded storage
+across a smaller reconnect limit. A blocked PUBLISH prevents later publications
+from overtaking it; a fitting independent PUBREL can still complete. Messages can
+wait until a compatible connection or application shutdown. There is no new
+cancellation or local-discard API.
+
+The broker discards oversized live and retained deliveries per recipient, leaving
+retained storage and other recipients intact. Connected-recipient size checks run
+before queue admission, so an oversized delivery neither disconnects a slow consumer
+nor evicts a fitting queued message under DropOld. Live `$SYS` updates use the same
+recipient-size check before entering the online queue. It atomically discards an oversized
+offline head before advancing, and clears oversized restored PUBLISH records before
+replay. An exchange awaiting PUBCOMP retains its PUBREL. Storage cleanup failure
+closes that connection without advancing to later messages. Shared subscriptions
+keep their existing recipient selection; size rejection does not select a substitute.
+
+Diagnostic controls may lose optional Reason String and User Property fields to
+fit, preserving reason codes, acknowledgment entries and authentication method/data.
+If the mandatory response still cannot fit, the connection closes. PUBLISH content
+is never trimmed. An oversized received frame triggers a fitting MQTT 5
+`DISCONNECT(PacketTooLarge)` before closure; if that response cannot fit, closure
+is silent. MQTT 3 receive violations continue to close without that response.
+Normal MQTT 5 DISCONNECT with no properties uses its two-byte form, so a peer limit
+of two bytes still permits graceful shutdown and suppression of the client's Will.
+
+Other defaults:
+topic depth ≤64, ≤1024 subscriptions
+per session, Receive Maximum 64, outbound queue 1024, offline queue 10000 entries /
+64MiB. Each Session holds at most 10,000 outbound QoS exchanges / 64MiB until
+completion; this budget is independent of the delivery channel and Receive Maximum.
+The delivery channel also has a 64MiB data-byte budget. Both include topic and
+dynamic property values, excluding allocator overhead and spare capacity.
+
+`BrokerConfig` exposes `max_clients`, `max_pending_connections`, `outbound_queue`,
+`max_outbound_entries`, `outbound_queue_max_bytes`,
+`offline_queue_max_entries/bytes`, `overflow_policy`, `connect_timeout`,
+`receive_maximum`, `topic_alias_max`, `max_subscriptions`, `expiry_sweep_interval`,
+`retained_max_entries/bytes` (retained-topic budget; 0 disables that dimension),
+`will_outbox_max_entries/bytes`, worker and publish-rate-limit fields, plus
+authentication, TLS, and storage settings. See
+[configuration files](../reference/configuration.md) for the complete field list and defaults.
+
+Up to 128 transport/MQTT handshakes share a ten-second accept-to-admission budget.
+Active capacity is acquired after authentication; an authorized takeover can
+replace its previous connection at capacity. Listener shutdown stops admission
+and waits for owned connection tasks. Per-connection budgets multiply by
+`max_clients`; offline sessions have separate budgets and expiry. These limits
+do not constitute a global process RSS ceiling.
+
+## Client engine
+
+The private engine modules separate the public handle, staged commands,
+CONNECT negotiation, online connection loop, action execution, and reconnect
+backoff. `mqtt_client::Client` remains the public entry point. Session owns
+protocol state; the engine owns I/O and scheduling.
+
+`Client::connect(config)` starts a driver in the caller's Tokio runtime and returns
+a handle plus event receiver. It does not guarantee a completed handshake;
+wait for `ClientEvent::Connected`. Reconnection uses exponential backoff, jitter,
+and a configurable cap. Offline buffers are bounded. Events include `Message`,
+`Connected`, `Disconnected`, and `Published`; inflight replay sets DUP=1.
+Online ClientConfig budgets default to 10,000 held QoS publications / 64MiB;
+overflow returns an error before acceptance. Offline replay waits for Session
+capacity before ownership moves. Command staging holds at most 256 entries, with
+an independent `outbound_queue_max_bytes` budget; byte overflow returns
+`OutboundQueueFull` before enqueue, including during the initial handshake.
+`EventReceiver` replaces the raw Tokio receiver and offers `recv`, `try_recv`,
+`close`, `len`, `is_empty`, and `is_closed`. Its queue holds at most 256 entries /
+64MiB, charging messages and publication-completion events until receipt or drop.
+When the queue fills, the driver waits for space before completing delivery.
+This can delay the inbound QoS 1 PUBACK and the next socket read. Drain events
+concurrently with commands that depend on incoming packets.
+An event larger than the whole budget stops the driver.
+Application-owned events after receipt are outside this queue budget.
+Closing or dropping the receiver opts out of future events while leaving the client usable.
+Outbound PUBLISH, SUBSCRIBE, and UNSUBSCRIBE share a Session's nonzero Packet ID
+namespace; incoming exchanges are independent. Only the matching SUBACK or
+UNSUBACK releases a control identifier. Cancelling or timing out an application
+waiter does not release its outstanding request. Identifier exhaustion rejects
+new control requests and queues accepted publications; a control ACK resumes the
+queue. Reconnection clears controls while retaining publication recovery state.
+Subscribe and unsubscribe wait up to ten seconds for their matching successful
+SUBACK and UNSUBACK, respectively. Rejection, a malformed reason count, timeout,
+or connection loss returns an error. MQTT 5 No Subscription Existed is a successful
+unsubscribe result; MQTT 3 UNSUBACK has no reason entries. Established-connection
+sends update outbound activity only after success. Unsubscribe write or flush
+failures return the transport error and end the connection for reconnection.
+Explicit shutdown bypasses the command queue,
+writes DISCONNECT for every supported protocol version, and awaits driver exit.
+Python owns its Tokio runtime on a dedicated background thread; see
+[Python waiting and callback limits](../reference/api-python.md#connection-and-waiting-semantics).
+
+Both Python facades own a `ConnectionOptions` value that applies protocol,
+credentials, Will, MQTT 5 capabilities, reconnect delays, and TLS settings through
+one mapping to `ClientConfig`. The blocking facade separately owns its URI,
+client ID, and keep alive. Its read-only capability properties retain `None`
+until a value is supplied; engine defaults are applied only when connecting.
+
+MQTT 5 Server Keep Alive in CONNACK overrides the requested heartbeat interval,
+including zero to disable it. Topic Alias limits are directional: CONNECT bounds
+broker-to-client aliases and CONNACK bounds client-to-broker aliases; omission
+means zero. `SessionConfig.topic_alias_max` limits outbound aliases to the peer's
+advertised receive maximum; `inbound_topic_alias_max` is the local receive limit.
+Inbound aliases are resolved
+and removed before application delivery or storage, and both maps reset on reconnect.
+
+`mqtt_proto::ServerCapabilities` is the single model for CONNACK Maximum QoS,
+Retain Available, Wildcard Subscription Available, Subscription Identifier Available,
+and Shared Subscription Available. Each connection replaces the Session snapshot;
+omitted properties restore QoS 2 and feature availability. New unsupported commands
+return `ClientError::UnsupportedByServer` before a packet or control identifier is
+allocated, leaving the connection usable. Maximum QoS limits PUBLISH only;
+UNSUBSCRIBE remains available. MQTT 5 subscription identifiers are validated and
+encoded in SUBSCRIBE properties.
+
+If reconnect lowers publish capabilities, previously accepted QoS 1/2 messages
+retain their original semantics, order, byte charges and unresolved packet IDs.
+Incompatible PUBLISH replay waits for a later compatible connection, including
+messages still in the bounded offline or Session queues. A blocked head prevents
+later queued messages from overtaking it and may keep capacity occupied indefinitely;
+it does not trigger reconnect or a successful completion event. QoS 2 exchanges
+already awaiting PUBCOMP may still send PUBREL and finish.
+
+URI userinfo is percent-decoded as UTF-8 (`+` stays literal); invalid UTF-8 is
+rejected. If either explicit `ClientConfig.username` or `password` is set, that
+explicit pair replaces URI credentials as a whole. WS/WSS requests preserve the
+encoded path and query, including parameter order, and omit userinfo from the HTTP URL.
+
+Transport internals separate client connection, listener binding, TLS material,
+WebSocket negotiation, and byte-stream adaptation. Their public types and
+functions remain exported from `mqtt_transport`. WebSocket servers select `mqtt`
+from offered subprotocol lists, including repeated headers, and return HTTP 400
+when absent. Clients require the server to select `mqtt`. Reads skip empty binary
+frames, reject text messages, and immediately complete an empty read buffer;
+writes accept bytes only after the underlying sink is ready.
+
+## Observability
+
+Tracing creates per-connection spans (`client_id`, `remote_addr`); payloads and
+credentials are not logged by default. Broker metrics use the `mqtt_` prefix:
+
+- `mqtt_publish_recv_total{qos}` counts application messages after publish ACL
+  acceptance, including Wills. QoS 2 reaches this boundary at PUBREL; duplicate
+  protocol packets do not count twice. Acceptance does not promise every subscriber received it.
+- `mqtt_publish_enqueued_total` and `mqtt_offline_enqueued_total` count successful
+  data-channel and message-store queue admissions, respectively. The latter also
+  counts persistent subscribers' online QoS 1/2 deliveries; wake markers do not count.
+- `mqtt_publish_sent_total{qos}` counts PUBLISH packets only after a successful
+  transport write/flush, including retained, offline, system-topic and reconnect
+  deliveries. This is not proof of peer receipt. `mqtt_publish_acknowledged_total`
+  counts completed successful QoS 1/2 exchanges once; `mqtt_publish_rejected_total`
+  counts peer rejection. QoS 0 has no acknowledgment counter.
+- `mqtt_packet_too_large_dropped_total` counts local size discards per recipient,
+  after successful cleanup for durable entries. They do not count as successful
+  sends, acknowledgments or peer rejections.
+- `mqtt_bytes_total{direction}` uses `received`/`sent` and counts payload bytes at
+  the acceptance/write boundaries; it excludes MQTT headers and transport framing.
+  The `$SYS` received/sent message and byte counters use these same boundaries.
+- `mqtt_dropped_outbound_total` counts data-channel admission refusals;
+  `mqtt_offline_dropped_total` counts rejected stored-queue arrivals, including
+  persistent online deliveries. Store calls that
+  return errors increment `mqtt_store_errors_total{store,operation}` once per
+  interface call. Neither refusal nor storage failure implies a successful write or ACK.
+- `mqtt_queue_depth` / `mqtt_queue_bytes` measure held online-channel entries/data;
+  `mqtt_session_queue_depth` / `mqtt_session_buffered_bytes` measure active Session
+  waiting entries/held outbound data. `mqtt_inflight` includes active inbound and
+  outbound QoS exchanges. These gauges release charges on dequeue/drop/connection exit.
+- `mqtt_active_connections` reflects the connection registry;
+  `mqtt_persistent_sessions` is the most recent successful store-enumeration snapshot,
+  refreshed at startup and expiry sweeps, including expired records until deletion.
+  `mqtt_route_match_duration_seconds` records histogram observations.
+  `mqtt_slow_consumer_disconnects` counts the first overflow disconnect request per connection.
+  At debug level (`mqtt broker -v`), that request logs `client_id`, `unix_ms`, `reason_code`
+  (151, Quota Exceeded) and `refusal` (`full`, `byte_limit` or `offline_queue`).
+  `depth` and `capacity` sample the online channel when logging. Concurrent draining can change the depth.
+  `mqtt_outbound_refusals_total` distinguishes `full`, `byte_limit` and `closed` by `reason`.
+  `mqtt_protocol_errors_total` counts malformed frames and state-machine protocol closures.
+
+Metrics assume one broker per recorder. Store snapshots can lag one sweep interval;
+live gauges exclude disconnected durable exchanges. Offline eviction/expiry have
+separate storage behavior and are not inferred from the online refusal counter.
+
+## Extension points
+
+- Clustering/cross-node routing/rules: `Router`'s `Recipient` abstraction and storage traits.
+- QUIC: reserved transport extension point; not implemented.
+- WS/WSS listeners: `Listener` and MQTT subprotocol validation exist; authentication follows broker configuration.
+- Authentication files: `Authenticator`/`Acl`; default builder allows all, CLI can load users,
+  and the safety guard requires explicit auth plus TLS or loopback. The default listener set is
+  loopback (`mqtt://127.0.0.1:1883`), and the library entry points `accept_loop` /
+  `accept_loop_tls` refuse a non-production-safe configuration with
+  `BrokerError::UnsafeListener` unless `BrokerConfig::allow_insecure_listener` is set for
+  local development.

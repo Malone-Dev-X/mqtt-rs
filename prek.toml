@@ -1,0 +1,37 @@
+# prek (pre-commit) 配置 — 项目内 local hooks
+#
+# 配置格式：prek.toml（prek 0.5.x 推荐的新格式）
+# 用法：
+#   prek install          # 安装 Git shim（pre-commit 阶段）
+#   prek run --all-files  # 手动跑全部 hooks
+#   prek run <id>         # 只跑指定 hook
+
+# 顶层配置：全局过滤 + fail_fast 等
+# exclude = "^target/"  # 全局排除（本仓经 .rumdl.toml 已排除 site/target 等）
+
+[[repos]]
+repo = "local"
+
+# Rust 格式检查
+hooks = [
+  { id = "cargo-fmt", name = "cargo fmt --check", language = "system", entry = "cargo fmt --all -- --check", types = ["rust"], pass_filenames = false, priority = 0 },
+
+  # Rust clippy（与 CI 一致：-D warnings + --all-features）
+  { id = "cargo-clippy", name = "cargo clippy --all-targets --all-features", language = "system", entry = "cargo clippy --workspace --all-targets --all-features -- -D warnings", types = ["rust"], pass_filenames = false, priority = 10 },
+]
+
+[[repos]]
+repo = "local"
+
+# Markdown lint（rumdl，mkdocs flavor，.rumdl.toml 配置在此生效）
+hooks = [
+  { id = "rumdl-check", name = "rumdl check", language = "system", entry = "rumdl check", types = ["markdown"], priority = 20 },
+]
+
+[[repos]]
+repo = "local"
+
+# Zensical 文档站构建（strict 模式，与 CI 一致）
+hooks = [
+  { id = "zensical-build", name = "uv run scripts/docs/build.py --strict", language = "system", entry = "uv run scripts/docs/build.py --strict", always_run = true, pass_filenames = false, priority = 30 },
+]

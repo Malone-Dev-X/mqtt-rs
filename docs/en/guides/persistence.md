@@ -1,0 +1,138 @@
+# Persistence with redb
+
+Keep **committed** sessions, offline messages, outbound exchanges, inbound persisted state,
+and retained messages across broker restarts. The default backend is memory and
+does not survive a crash. The optional `redb-store` feature supplies embedded KV storage (ADR-0012).
+
+## 1. Enable storage
+
+```bash
+cargo build -p rs-mqtt-cli --features redb-store
+```
+
+> [!NOTE]
+> The CLI's `redb-store` feature enables the broker backend.
+> Selecting `Redb` without this feature fails startup before any listener binds.
+
+Programmatic Rust configuration:
+
+```rust
+use mqtt_broker::{BrokerConfig, StoreBackend, shared_with_backend};
+
+let cfg = BrokerConfig {
+    store_backend: StoreBackend::Redb("data.mqtt.redb".into()),
+    ..BrokerConfig::default()
+};
+let shared = shared_with_backend(cfg)?;
+```
+
+CLI configuration (`--config broker.toml`, serde externally tagged representation):
+
+```toml
+# broker.toml
+store_backend = { redb = "data.mqtt.redb" }
+```
+
+See [configuration files](../reference/configuration.md) for all broker TOML fields, defaults,
+and CLI override behavior.
+
+## 2. Semantics
+
+- Session metadata stores the principal and complete subscription options, including
+  QoS, No Local, RAP, Retain Handling and Subscription Identifier. Filter strings keep
+  empty levels and shared prefixes. Subscription changes commit before SUBACK/UNSUBACK;
+  startup restores authorized routes so new offline arrivals are durable before publisher ACK.
+- Offline messages belong to `MessageStore`. Each queued message is promoted to an
+  outbound exchange in one backend transaction, before writing its PUBLISH. Replay
+  follows the peer's receive window and leaves waiting messages in storage. Online
+  QoS 1/2 deliveries to persistent subscribers use this same queue before publisher
+  acknowledgment, so disconnect/takeover cannot discard waiting messages. Its
+  `offline_queue_max_entries/bytes` limits and overflow policy apply while online too.
+- Inbound QoS 1 persists before PUBACK. Inbound QoS 2 persists before PUBREC,
+  delivers once on PUBREL, and commits inbound record clearing before PUBCOMP.
+  A QoS 1 PUBLISH reusing a pending inbound QoS 2 identifier leaves that exchange intact.
+  MQTT 5 replies with PUBACK `0x91` (Packet Identifier in use). MQTT 3.1.1 closes the connection.
+  Inbound QoS 1 clears after PUBACK is written. Inbound/outbound IDs are independent.
+- Outbound records store the original PUBLISH, handshake phase, and send order.
+  Successful PUBREC persists the awaiting-PUBCOMP phase before sending PUBREL.
+  Recovery reuses the packet ID and resends PUBREL in that phase, otherwise PUBLISH
+  with DUP=1. Stored messages keep full topics without connection-scoped aliases.
+- Replay respects the new send window, preserves order across packet-ID wraparound,
+  and retains records beyond the connection channel/window capacity. PUBREL does
+  not consume PUBLISH quota. Clean starts and expiry clear both exchange directions.
+- MQTT 5 Clean Start resets the previous session; Session Expiry Interval controls
+  retention of the new session on disconnect. MQTT 3 uses Clean Session.
+- Delayed Wills commit retained data, persistent recipient queues, outbox notifications and schedule
+  deletion together. Session generations prevent stale routes from targeting a replacement session.
+  Session deletion atomically clears metadata, exchanges, offline queues and durable wakeups.
+  `will_outbox_max_entries` and `will_outbox_max_bytes` bound the independent notification budget.
+  Durable wakeups merge per session; live notifications bind to the original connection and broker boot.
+  Claiming a live notification commits its deletion before a single channel attempt, so a subsequent
+  crash can lose that live delivery. This does not provide end-to-end exactly-once delivery.
+- Background `sweep_once` removes expired offline/retained messages and increments
+  `mqtt_{offline,retained}_expired_purged_total`.
+  Session deletion takes the client-ID admission lock, skips active/finalizing
+  instances and rechecks current expiry. Retained deletion rechecks expiry in its
+  write transaction, preserving replacements committed after the initial scan.
+  Session, offline and retained deadlines use wall-clock milliseconds on disk and
+  monotonic time at runtime; downtime counts toward expiry. Host clock changes
+  affect deadlines reconstructed after restart.
+- Store operations return `StoreResult`: absent records, backend failures and invalid
+  records remain distinct. A failed read or commit stops the dependent acknowledgment
+  or send. Retained subscription delivery uses the complete action executor,
+  preserving properties, QoS and RETAIN=1.
+- Retained message budget: `retained_max_entries` and `retained_max_bytes` bound the total
+  retained topics and charged bytes (0 = unlimited; default 10 000 entries / 64 MiB).
+  Charged bytes = UTF-8 topic + payload + encoded properties.
+  On quota rejection, a PUBLISH with RETAIN=1 is refused: QoS 1 replies PUBACK `0x97`,
+  QoS 2 replies PUBREC `0x97`; existing retained values are left unmodified.
+
+## 3. Verification and limits
+
+- `redb_stores_survive_restart` writes, drops, reopens, and checks all four categories.
+- `tests/persistence.rs` also completes real QoS 1/2 exchanges after reopening redb,
+  including the PUBREL phase, inbound QoS 2, original IDs/order, and send-window 1.
+- Tests abort the connection task after the peer receives PUBREC or PUBREL and reopen redb.
+  They verify a single inbound delivery and replay of outbound PUBREL with the original packet ID.
+  A second reopen after the handshake confirms that the pending record was cleared.
+- Legacy PUBLISH-only records remain readable. Their missing handshake phase and
+  order cannot be recovered: they await PUBACK/PUBREC and use packet-ID order.
+- Client reconnection retains pending messages in memory only. Session Present
+  resumes exchanges; a new broker session restarts application messages and can
+  duplicate an earlier delivery. Broker redb does not add client disk storage.
+- Sessions without a stored principal are not restored: older records cannot establish
+  ownership. Legacy `queued_outbound` metadata is not a durable offline queue; current
+  offline entries are stored exclusively through `MessageStore`. A nonempty legacy
+  queue fails startup/recovery without deleting its data and requires explicit migration.
+- Regressions cover one-slot replay, complete subscription snapshots, expiry after
+  reopen, durable offline arrivals, retained exchanges, backend read/sync failures,
+  corrupt records and atomic queue promotion. A real CLI process is forcibly ended
+  and restarted to verify retained persistence.
+- Deterministic regressions cover online delivery recovery, paused predecessor
+  cleanup, stale expiry scans, failed inbound clearing before PUBCOMP, packet-ID
+  reuse after restoration, and retained replacement between scan and deletion.
+- `cargo test --locked -p rs-mqtt-broker --features redb-store --lib store_redb::tests`
+  injects `StorageFull` on backend writes to the session, offline, outbound, inbound and retained tables.
+  After reopening, the previous committed value is readable and new writes succeed.
+- `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` kills the broker with
+  connections open after SUBACK, offline publish acknowledgments, partial QoS 1 acknowledgment, PUBREC,
+  PUBREL and completed QoS 2 processing. Restarts check ordering, DUP, packet IDs and handshake phase.
+- Retained quota tests: `store::retained::tests` covers in-memory inclusive charging,
+  rejection preserving the old value, replacement within budget, and expiry charge reuse;
+  `store_redb::retained::tests` mirrors rejection under a write transaction, `can_set`
+  read-transaction parity, and reopen keeping pre-existing over-budget data without
+  deletion. `actor::tests::retained_quota` verifies QoS 1 PUBACK `0x97`, QoS 2 PUBREC
+  `0x97` with clean-start and persistent sessions, PUBREL-batch rejection keeping the
+  exchange pending without a success PUBCOMP, and packet-ID reuse after a `0x97` rejection.
+- Will publications and recovered Wills tolerate a retained-quota refusal: the retained
+  write is skipped (counted in `mqtt_retained_quota_rejected_total`, logged) and the
+  subscribers still receive the Will; a quota refusal never fails a CONNECT handshake
+  nor aborts boot-time Will recovery of sibling records.
+- These checks do not prove atomic fanout across recipients, all crash instruction
+  points, physical filesystem exhaustion, or SLO-scale durable throughput. Storage calls are
+  synchronous in the actor; their latency still needs measurement.
+
+## Related
+
+- [Architecture](../explanation/architecture.md): `SessionStore`, `MessageStore`, and `RetainedStore`.
+- [Conformance](../explanation/conformance.md): persistence and crash replay regression tests.

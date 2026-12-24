@@ -1,0 +1,30 @@
+[package]
+name = "rs-mqtt-transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation.workspace = true
+readme.workspace = true
+authors.workspace = true
+description = "MQTT transport abstraction: TCP/TLS/WS connect & listen + URI parsing"
+
+[lib]
+name = "mqtt_transport"
+
+[dependencies]
+bytes = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }
+tokio = { workspace = true }
+tokio-rustls = { workspace = true }
+rustls = { workspace = true }
+webpki-roots = "1"
+tokio-tungstenite = { workspace = true, features = ["connect", "rustls-tls-webpki-roots"] }
+http = { workspace = true }
+url = { workspace = true }
+percent-encoding = "2.3"
+futures = { workspace = true }
+
+[lints]
+workspace = true

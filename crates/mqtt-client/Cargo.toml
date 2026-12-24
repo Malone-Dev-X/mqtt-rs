@@ -1,0 +1,29 @@
+[package]
+name = "rs-mqtt-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation.workspace = true
+readme.workspace = true
+authors.workspace = true
+description = "MQTT client engine: reconnect, offline cache, event stream"
+
+[lib]
+name = "mqtt_client"
+
+[dependencies]
+mqtt-proto = { workspace = true, features = ["std"] }
+mqtt-codec = { workspace = true }
+mqtt-session = { workspace = true }
+mqtt-transport = { workspace = true }
+bytes = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+futures = { workspace = true }
+
+[lints]
+workspace = true

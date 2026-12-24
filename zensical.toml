@@ -1,0 +1,52 @@
+# Common visual configuration. Build both languages with:
+# uv run scripts/docs/build.py --strict
+# Navigation and translated labels come from docs/i18n/pages.toml.
+[project]
+site_name = "mqtt-rs"
+site_url = "https://malone-dev-x.github.io/mqtt-rs/"
+site_description = "A single-node MQTT engine in Rust: broker, client, CLI, and Python bindings."
+docs_dir = "docs/en"
+site_dir = "site/en"
+
+# Keep the existing math and visual conventions.
+extra_javascript = [
+  "javascripts/katex.js",
+  "https://unpkg.com/katex@0/dist/katex.min.js",
+  "https://unpkg.com/katex@0/dist/contrib/auto-render.min.js",
+]
+extra_css = ["https://unpkg.com/katex@0/dist/katex.min.css"]
+
+[project.theme]
+language = "en"
+
+[project.plugins.gh-admonitions]
+
+[project.plugins.meta-descriptions]
+
+[project.plugins.llmstxt]
+
+[project.plugins.minify]
+
+[project.plugins.autorefs]
+
+[project.plugins.glightbox]
+
+[project.plugins.callouts]
+
+[project.plugins.rss]
+
+[project.markdown_extensions]
+attr_list = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.details = {}
+pymdownx.tabbed = { alternate_style = true }
+pymdownx.arithmatex.generic = true
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+
+[project.plugins.llmstxt.sections]
+"Getting Started" = ["tutorial/*.md"]
+"How-To Guides" = ["guides/*.md"]
+"Reference" = ["reference/*.md"]

@@ -1,0 +1,46 @@
+[project]
+name = "pyrs-mqtt"
+dynamic = ["version"]
+description = "Rust-powered MQTT 3.1, 3.1.1 and 5.0 clients for Python"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+keywords = ["mqtt", "mqtt5", "pubsub", "rust", "asyncio"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+    "Topic :: Communications",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/Malone-Dev-X/mqtt-rs"
+Repository = "https://github.com/Malone-Dev-X/mqtt-rs"
+Documentation = "https://malone-dev-x.github.io/mqtt-rs/"
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "pytest-asyncio>=1.2,<2", "paho-mqtt>=2,<3"]
+benchmark = ["pytest-codspeed==5.1.0", "pytest-asyncio>=1.2,<2"]
+
+[build-system]
+requires = ["maturin>=1.9.4,<2.0"]
+build-backend = "maturin"
+
+[tool.maturin]
+# Python extension import name.
+module-name = "pyrs_mqtt"
+include = [
+    { path = "__init__.pyi", from = "out-dir", to = "pyrs_mqtt/" },
+]
+exclude = [{ path = "pyrs_mqtt.pyi", format = "wheel" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-v"

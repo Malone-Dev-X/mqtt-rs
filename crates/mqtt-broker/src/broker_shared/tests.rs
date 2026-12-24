@@ -1,0 +1,203 @@
+use super::*;
+use crate::auth::{AclDecision, AuthResult, Identity};
+use crate::config::StoreBackend;
+use crate::error::BrokerError;
+use crate::store::{InMemorySessionStore, StoredSession};
+use mqtt_proto::packet::{Connect, SubRequest, SubscribeOptions};
+use mqtt_proto::{ProtocolVersion, QoS, TopicFilter};
+use mqtt_router::SharedStrategy;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+type Factory = fn(BrokerConfig) -> Result<Arc<BrokerShared>, BrokerError>;
+
+static NEXT_FILE: AtomicU64 = AtomicU64::new(0);
+
+struct ConfigFile(PathBuf);
+
+impl ConfigFile {
+    fn new(contents: &str) -> Result<Self, std::io::Error> {
+        let id = NEXT_FILE.fetch_add(1, Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("mqtt-rs-factory-{}-{id}.json", std::process::id()));
+        std::fs::write(&path, contents)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for ConfigFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn factories() -> [Factory; 2] {
+    [default_shared, shared_with_backend]
+}
+
+#[test]
+fn both_factories_apply_auth_and_acl_profiles() -> TestResult {
+    let entry =
+        crate::auth_hash::new_auth_entry("alice", "s1", crate::auth_hash::AUTH_HASH_ITERATIONS);
+    let auth = ConfigFile::new(&format!("{{\"users\":[{entry}]}}"))?;
+    let acl = ConfigFile::new(
+        r#"{"principals":[{"principal":"alice","publish":["safe/#"],"subscribe":["safe/+"]}]}"#,
+    )?;
+    for factory in factories() {
+        let shared = factory(BrokerConfig {
+            auth_file: Some(auth.0.to_string_lossy().into_owned()),
+            acl_file: Some(acl.0.to_string_lossy().into_owned()),
+            ..BrokerConfig::default()
+        })?;
+        let mut connect = Connect::new(ProtocolVersion::V311, "factory");
+        assert_eq!(shared.auth.authenticate(&connect), AuthResult::Reject);
+        connect.username = Some("alice".into());
+        connect.password = Some("s1".into());
+        assert_eq!(shared.auth.authenticate(&connect), AuthResult::Allow);
+        let identity = Identity {
+            principal: "alice".into(),
+            client_id: "factory".into(),
+        };
+        assert_eq!(
+            shared.acl.allow_publish(&identity, "safe/a"),
+            AclDecision::Allow
+        );
+        assert_eq!(
+            shared.acl.allow_publish(&identity, "private/a"),
+            AclDecision::Deny
+        );
+        assert_eq!(
+            shared.acl.allow_subscribe(&identity, "safe/+"),
+            AclDecision::Allow
+        );
+        assert_eq!(
+            shared.acl.allow_subscribe(&identity, "safe/#"),
+            AclDecision::Deny
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn both_factories_reject_unreadable_or_malformed_profiles() -> TestResult {
+    let invalid = ConfigFile::new("{invalid")?;
+    let paths = [invalid.0.clone(), invalid.0.join("missing.json")];
+    for factory in factories() {
+        for path in &paths {
+            for auth in [true, false] {
+                let mut config = BrokerConfig::default();
+                let field = if auth {
+                    &mut config.auth_file
+                } else {
+                    &mut config.acl_file
+                };
+                *field = Some(path.to_string_lossy().into_owned());
+                let error = factory(config).err().ok_or("invalid profile accepted")?;
+                let BrokerError::Protocol(detail) = &error else {
+                    return Err("profile failure changed category".into());
+                };
+                let source = std::error::Error::source(detail).ok_or("profile source lost")?;
+                if path == &invalid.0 {
+                    assert!(source.downcast_ref::<serde_json::Error>().is_some());
+                } else {
+                    assert!(source.downcast_ref::<std::io::Error>().is_some());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn default_factory_ignores_backend_but_backend_factory_reports_open_failure() -> TestResult {
+    let file = ConfigFile::new("not a directory")?;
+    let config = BrokerConfig {
+        store_backend: StoreBackend::Redb(file.0.join("broker.redb")),
+        ..BrokerConfig::default()
+    };
+    let shared = default_shared(config.clone())?;
+    shared
+        .sessions
+        .save_session(&StoredSession::new("memory", false))?;
+    assert!(shared.sessions.load_session("memory")?.is_some());
+    let error = shared_with_backend(config)
+        .err()
+        .ok_or("invalid backend accepted")?;
+    assert!(matches!(error, BrokerError::Store(_)));
+    #[cfg(feature = "redb-store")]
+    assert!(
+        std::error::Error::source(&error)
+            .and_then(std::error::Error::source)
+            .is_some()
+    );
+    Ok(())
+}
+
+#[test]
+#[cfg(feature = "redb-store")]
+fn replacing_any_store_handle_disables_the_joint_transaction() -> TestResult {
+    let path = std::env::temp_dir().join(format!(
+        "mqtt-rs-handle-replace-{}.redb",
+        std::process::id()
+    ));
+    let config = BrokerConfig {
+        store_backend: StoreBackend::Redb(path.clone()),
+        ..BrokerConfig::default()
+    };
+    let mut shared = shared_with_backend(config.clone())?;
+    assert!(shared.recovery_db().is_some());
+    Arc::get_mut(&mut shared)
+        .ok_or("shared not uniquely held")?
+        .sessions = Arc::new(crate::store::InMemorySessionStore::default());
+    assert!(shared.recovery_db().is_none());
+    drop(shared);
+    let mut shared = shared_with_backend(config.clone())?;
+    Arc::get_mut(&mut shared)
+        .ok_or("shared not uniquely held")?
+        .messages = Arc::new(crate::store::InMemoryMessageStore::default());
+    assert!(shared.recovery_db().is_none());
+    drop(shared);
+    let mut shared = shared_with_backend(config)?;
+    Arc::get_mut(&mut shared)
+        .ok_or("shared not uniquely held")?
+        .retained = Arc::new(crate::store::InMemoryRetainedStore::default());
+    assert!(shared.recovery_db().is_none());
+    std::fs::remove_file(path)?;
+    Ok(())
+}
+
+struct CountingAcl(AtomicU64);
+
+impl Acl for CountingAcl {
+    fn allow_publish(&self, _: &Identity, _: &str) -> AclDecision {
+        AclDecision::Allow
+    }
+
+    fn allow_subscribe(&self, _: &Identity, _: &str) -> AclDecision {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        AclDecision::Allow
+    }
+}
+
+#[test]
+fn builder_restores_each_subscription_once() -> TestResult {
+    let sessions = Arc::new(InMemorySessionStore::default());
+    sessions.save_session(
+        &StoredSession::new("saved", false)
+            .principal("alice")
+            .subscriptions(vec![SubRequest {
+                filter: TopicFilter::new("safe/+")?,
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }]),
+    )?;
+    let acl = Arc::new(CountingAcl(AtomicU64::new(0)));
+    let shared = BrokerShared::builder(BrokerConfig::default())
+        .router(Arc::new(Router::new(SharedStrategy::RoundRobin)))
+        .sessions(sessions)
+        .acl(acl.clone())
+        .build()?;
+    assert_eq!(acl.0.load(Ordering::Relaxed), 1);
+    assert_eq!(shared.router.client_filters("saved"), ["safe/+"]);
+    Ok(())
+}
