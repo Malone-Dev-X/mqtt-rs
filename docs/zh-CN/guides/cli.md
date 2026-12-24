@@ -1,9 +1,18 @@
-# CLI 参考（Reference）
+---
+title: "命令行工具"
+lang: zh-CN
+description: "使用 mqtt CLI 的 broker、pub、sub、bench、config、auth-hash、completions 与语言选择。"
+tags:
+  - docs
+status: new
+---
+
+## 命令行工具
 
 `mqtt` 顶层与全部子命令。实跑 `--help` 为准；本页为速查。
 可用 `mqtt --lang zh-CN <command> --help` 查阅完整中文帮助；下方为说明性速查，不是捕获的帮助输出。
 
-## 顶层
+### 顶层
 
 ```text
 Usage: mqtt [OPTIONS] <COMMAND>
@@ -22,7 +31,7 @@ Commands: broker  pub  sub  bench  config  auth-hash  completions
 退出码：`0` 成功 / `1` 一般错误 / `2` 参数错误 / `3` 连接失败 / `4` 协议错误。
 broker TOML 字段与 CLI 连接档案见[配置文件](configuration.md)。
 
-## 诊断显示
+### 诊断显示
 
 项目拥有的已知错误按 Rust 类型变体选择消息，并在 CLI 边界本地化；编解码、会话、传输、TLS、
 broker 与协议详情不通过解析英文 `Display` 文本来决定翻译。操作系统和依赖错误仍保留在内部
@@ -32,7 +41,7 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 原始原因链仍可在进程内检查；认证、ACL、增强认证、载荷与挑战数据仍按设计保持通用或私密。
 这些显示规则不改变 MQTT 原因码、退出码、stdout 业务数据或 stderr 路由。
 
-## `broker`
+### `broker`
 
 启动 broker。`--listen` 可重复（多端口/多协议）；`mqtt://`/`mqtts://`/`ws://`/`wss://`。
 
@@ -58,7 +67,7 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 认证仅验证凭据，不授予主题访问权限。认证档案须为 `mqtt auth-hash` 生成的加盐迭代 SHA-256
 条目；加载时含明文 `password` 的旧条目会被拒绝。
 
-## `pub`
+### `pub`
 
 发布。载荷三源：位置参数 `TOPIC [PAYLOAD]`、`--stdin`、`--file`；`--format raw|json|hex|base64`；
 `--prop k=v` 设置可重复的 v5 用户属性，`--retain` 保留消息，`--qos 0|1|2` 选择服务质量。
@@ -74,7 +83,7 @@ mqtt pub <TOPIC> [PAYLOAD] [--qos N] [--retain] [--stdin|--file F]
            [--ack-timeout S] [--protocol-version 3.1|3.1.1|5.0]
 ```
 
-## `sub`
+### `sub`
 
 重连后在原期限内恢复全部过滤器。事件流关闭以 3 退出，订阅被拒绝以 4 退出。
 
@@ -85,16 +94,16 @@ mqtt pub <TOPIC> [PAYLOAD] [--qos N] [--retain] [--stdin|--file F]
 mqtt sub [FILTERS]... [--qos N] [--count N] [--timeout S] [--shared GROUP] [--format FMT]
 ```
 
-## `bench`
+### `bench`
 
-压测。详见 [How-To：压测](../guides/bench.md)。
+压测详见[基准测试](../performance/benchmarks.md)。
 
 ```text
 mqtt bench [--connections N] [--subscribers N] [--fanout N] [--rate N] [--duration S]
             [--qos N] [--payload-size N] [--processes N] [--generate]
 ```
 
-## `config`
+### `config`
 
 配置档案（类 SSH config，TOML）：`add|list|remove|use`。
 
@@ -107,21 +116,21 @@ mqtt config list | remove <profile> | use <profile>
 `--ca`、`--cert`、`--key` 与 `--username` 字段并写入档案。档案键及 TOML 输出不翻译。
 路径与字段见[配置文件](configuration.md)。
 
-## `auth-hash`
+### `auth-hash`
 
 `mqtt auth-hash <USER> <PASSWORD> [--iterations N]` 在 stdout 输出一条加盐迭代
 SHA-256 凭据 JSON，可直接放入认证档案的 `users` 数组。`--iterations` 默认 `100000`。
 密码仅用于推导存储哈希；避免将生产密钥留在 shell 历史或进程日志中。
 
-## `completions`
+### `completions`
 
 Shell 补全（写 stdout，零日志污染）：`mqtt completions bash|zsh|fish|powershell`。
 描述采用所选语言，命令／选项标识与 shell 语法不变。
 
 压测机器报告的标签与数值在两种语言下保持一致。语言选择不改变退出码与输出流契约。
 
-## 相关
+### 相关
 
-- [快速开始（Tutorial）](../tutorial/getting-started.md)。
-- [How-To：认证与 TLS](../guides/auth-tls.md)。
-- [本地化](localization.md)。
+- [快速开始](../quick-start.md)。
+- [认证与 TLS](auth-tls.md)。
+- [本地化](../api/localization.md)。

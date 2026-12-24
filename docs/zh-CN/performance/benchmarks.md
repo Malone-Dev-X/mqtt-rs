@@ -1,9 +1,18 @@
-# 压测与性能门禁（How-To）
+---
+title: "基准测试"
+lang: zh-CN
+description: "使用 mqtt bench、多进程压测、CodSpeed／Divan 微基准与 pytest-codspeed 测量吞吐与延迟。"
+tags:
+  - docs
+status: new
+---
+
+## 基准测试
 
 目标：度量吞吐/延迟，验证路由与编解码热路径未回退。报告数字须注明实测环境，
 参考硬件 SLO 明确标注「未验证」，不伪造。
 
-## 1. 简单压测（`bench`）
+### 1. 简单压测（`bench`）
 
 ```bash
 cargo build -p rs-mqtt-cli
@@ -49,7 +58,7 @@ throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
       `--payload-size`、`--fanout`（每条投递的订阅者数；期望 = published × fanout）、
       `--subscribers`（订阅连接数，缺省 = connections）。
 
-## 2.–3. 压测模式（随机流 / 多进程，Content Tabs 分组）
+### 2.–3. 压测模式（随机流 / 多进程，Content Tabs 分组）
 
 > 两种实用模式，按目的切换：随机流突破确定性缓存/去重干扰；多进程真实跨进程并发。
 
@@ -73,12 +82,12 @@ throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
     # 合并报告含 `bench merged (multi-process)`、`processes: 2`、`published_total:`
     ```
 
-## 4. CodSpeed 基准（`codspeed`）
+### 4. CodSpeed 基准（`codspeed`）
 
 确定性 CPU 微基准由 CodSpeed 以 simulation 模式度量，结果稳定且可按函数归因。
 网络 I/O、系统调用、磁盘写入和 wall-clock 浸泡行为继续由下面的手工诊断承担。
 
-### Rust（Divan 兼容层）
+#### Rust（Divan 兼容层）
 
 Rust 基准在各 crate 的 `benches/` 下使用 `codspeed-divan-compat` 提供的 `divan`：
 
@@ -99,7 +108,7 @@ cargo codspeed build
 cargo codspeed run
 ```
 
-### Python（`pytest-codspeed`）
+#### Python（`pytest-codspeed`）
 
 可选 `benchmark` extra 添加 `pytest-codspeed`，不改变功能测试的 `test` extra 或默认
 `testpaths`。`crates/mqtt-py/benchmarks/` 套件只测绑定层 CPU 路径
@@ -110,10 +119,10 @@ uv pip install --python <venv-python> -r crates/mqtt-py/pyproject.toml --extra b
 <codspeed-env-python> -m pytest crates/mqtt-py/benchmarks --codspeed
 ```
 
-运行基准前先构建并安装 wheel；wheel 构建见[发布指南](releasing.md)，Python 用法见
+运行基准前先构建并安装 wheel；wheel 构建见[发布指南](../guides/releasing.md)，Python 用法见
 `crates/mqtt-py/README.md`。
 
-### CI 与手工诊断
+#### CI 与手工诊断
 
 `.github/workflows/codspeed.yml` 通过 `CodSpeedHQ/action@v5` 运行 Rust/Python
 simulation 任务；`ci.yml` 不再运行旧 `perf_gate` 示例。本地没有配置 Git 远端时，
@@ -128,7 +137,7 @@ CodSpeed CLI 运行会写入 local-runs 项目，而不是仓库面板。
 - `crates/mqtt-broker/examples/retained_perf.rs`：redb 磁盘观测。
 - `crates/mqtt-session/examples/outbound_perf.rs`：完整 108 组 walltime 矩阵。
 
-### retained 存储观测
+#### retained 存储观测
 
 使用现有 redb feature 构建不增加依赖的专项负载：
 
@@ -160,7 +169,7 @@ cargo test --release --locked -p rs-mqtt-broker --features redb-store retained_q
 这些手工负载补充而不替代 CodSpeed Rust retained 基准和正确性测试。
 不需要认证或提升权限。
 
-### Session 出站观测
+#### Session 出站观测
 
 ```bash
 cargo build --release --locked -p rs-mqtt-session --example outbound_perf
@@ -178,7 +187,7 @@ walltime，不是 P99。保持测量源码、编译设置、迭代数和 CPU 亲
 至少五次交替运行基线/候选并报告原始值、中位数及范围。短负载应延长后再解释
 差异；未修改的公共预检组作为回退对照。
 
-## 5. SLO 达成（诚实标注）
+### 5. SLO 达成（诚实标注）
 
 | SLO 指标 | 目标（8C/16G, 1KiB） | 本环境 | 状态 |
 |---|---|---|---|
@@ -186,10 +195,10 @@ walltime，不是 P99。保持测量源码、编译设置、迭代数和 CPU 亲
 | QoS0 吞吐 ≥ 100,000 msg/s | 100k | ~10.5k msg/s（release 单机） | 未达 SLO（本机边界） |
 | 24h 浸泡 RSS<5% / fd=0 | — | 未运行 | 未验证 |
 
-> [!TIP]
-> 完整数字与复现见 [性能基准（Explanation）](../explanation/bench-report.md)。
+!!! tip "完整数据与复现"
+    完整数字、环境与复现命令见[性能报告](report.md)。
 
-## 相关
+### 相关
 
-- [性能基准（Explanation）](../explanation/bench-report.md)：环境、复现命令、SLO 表。
-- [协议合规（Explanation）](../explanation/conformance.md)：多进程压测门禁与尚未验证的 SLO。
+- [性能报告](report.md)：环境、复现命令、SLO 表。
+- [协议合规](../explanation/conformance.md)：多进程压测门禁与尚未验证的 SLO。

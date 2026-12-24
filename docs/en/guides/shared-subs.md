@@ -1,10 +1,18 @@
-# Shared subscriptions
+---
+title: "Shared Subscriptions"
+description: "Balance workload with MQTT shared subscriptions using $share/{group}/{filter} and round-robin member selection."
+tags:
+  - docs
+status: new
+---
+
+## Shared Subscriptions
 
 `$share/{group}/{filter}` turns subscribers into a load-balancing group: **one member**
 receives each message. Use it for work queues and horizontal scaling instead of
 broadcasting every job. Both the broker subscription path and router selection are implemented.
 
-## CLI usage
+### CLI usage
 
 ```bash
 # Three workers in group workers, each in its own terminal
@@ -22,12 +30,12 @@ broadcasting every job. Both the broker subscription path and router selection a
   plus full fanout for ordinary filters.
 - Python can send the wire filter unchanged: `subscribe('$share/workers/jobs', {'qos': 1})`.
 
-## Semantics
+### Semantics
 
 - Group selection is not an end-to-end exactly-once guarantee; shared state can be lost on broker restart (ADR-0003).
 - Persistent sessions restore shared subscriptions; `restore_subscriptions` retains `shared_group`.
 
-## Related
+### Related
 
 - [Conformance](../explanation/conformance.md): `share_group_round_robin_picks_one` and the broker path.
-- [API and examples](../reference/api.md): `examples/python/pub_sub_shared.py`.
+- [API and examples](../api/rust.md): `examples/python/pub_sub_shared.py`.

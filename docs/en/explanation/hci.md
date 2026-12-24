@@ -1,11 +1,19 @@
-# HCI evaluation: CLI and Python bindings
+---
+title: "HCI Evaluation"
+description: "CLI and Python bindings ergonomics: errors, exit codes, pipeline discipline, configuration profiles, and terminal presentation."
+tags:
+  - docs
+status: new
+---
+
+## HCI Evaluation
 
 Historical evaluation date: **2026-11-22**. Subjects: clap 4 `mqtt` CLI and
 `pyrs_mqtt`. Method: running help/errors/exit-status/stream cases, source audit,
 and defect-fix checks. Interface descriptions track current source; historical
 results do not imply a fresh run. See [release evidence](../history/releases.md).
 
-## 1. Command ergonomics
+### 1. Command ergonomics
 
 - `mqtt [OPTIONS] <COMMAND>` offers broker/pub/sub/bench/config/auth-hash/completions/help.
   Help is selected with global `--lang auto|en|zh-CN`; command/flag tokens stay unchanged.
@@ -20,7 +28,7 @@ results do not imply a fresh run. See [release evidence](../history/releases.md)
 - `bench --generate`: dependency-free Xorshift random topics/payloads; invariant
   `payload:` report includes `(random)`.
 
-## 2. Errors
+### 2. Errors
 
 Parser help, usage errors, project-owned runtime explanations, and recovery hints
 follow the resolved language. Examples in the old record mixed clap's English
@@ -30,7 +38,7 @@ localized output contract. Third-party/system causes retain their original
 wording with credentials redacted at presentation; arbitrary user callback
 exceptions retain their existing behavior.
 
-## 3. Exit codes
+### 3. Exit codes
 
 Historical local verification (pre-public baseline):
 
@@ -44,7 +52,7 @@ Historical local verification (pre-public baseline):
 
 `CliError` and the CLI `exit` module map these codes consistently across languages.
 
-## 4. Pipeline discipline
+### 4. Pipeline discipline
 
 - Business data goes to stdout; logs/status/diagnostics go to stderr. `--quiet`
   suppresses routine metadata.
@@ -52,14 +60,14 @@ Historical local verification (pre-public baseline):
 - The historical audit confirmed clean stdout and stderr logging. Configuration,
   benchmark labels, numbers, MQTT values, and JSON keys are language invariant.
 
-## 5. TOML configuration profiles
+### 5. TOML configuration profiles
 
 `mqtt config add|list|remove|use <profile>` manages a per-user TOML profile file;
 `--profile` selects one in the style of SSH config. Current CLI client commands apply only
 the profile `uri`; optional TLS and username fields are stored metadata. See
-[configuration files](../reference/configuration.md).
+[configuration files](../guides/configuration.md).
 
-## 6. Python API expectations
+### 6. Python API expectations
 
 `Client` supplies synchronous methods and Paho-style loop/callback registration;
 `AsyncClient` integrates a blocking event stream with asyncio. Both expose
@@ -70,14 +78,14 @@ for engine initialization; `on_connect` confirms the network handshake. Subscrib
 waits for a matching successful SUBACK. Keyword-only `language="en"` snapshots
 client diagnostics; read-only `language` exposes the resolved choice.
 
-## 7. Defects found and fixed (historical)
+### 7. Defects found and fixed (historical)
 
 | Defect | Symptom | Fix | Baseline |
 | --- | --- | --- | --- |
 | One-shot pub/sub hangs with an unreachable broker | Infinite reconnect backoff; exit 3 unreachable; killed after 60s (143) | `conn.rs::wait_connected(events, secs)` waits for `ClientEvent::Connected` with Tokio timeout; `--connect-timeout` defaults to 10s | pre-public baseline |
 | `--qos 9` silently becomes QoS 1 | `QoS::from_bits` masking with `& 0b11` turns 9 into 1 | `parse_qos` rejects >2 with usage exit 2; two unit tests | pre-public baseline |
 
-## 7b. Terminal presentation
+### 7b. Terminal presentation
 
 `--color auto|always|never` defaults to auto. Streams detect TTY independently;
 `NO_COLOR` and `TERM=dumb` override forced color.
@@ -96,7 +104,7 @@ client diagnostics; read-only `language` exposes the resolved choice.
 exposes `--color`. The early handwritten ANSI implementation historically added
 zero dependencies and four style tests; that is not the current dependency inventory.
 
-## 8. Remaining observations
+### 8. Remaining observations
 
 - `sub` listens indefinitely without `--count`/`--timeout`.
 - Set `session_expiry_interval`, `receive_maximum`, `max_packet_size`, and

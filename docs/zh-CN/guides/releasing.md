@@ -1,11 +1,20 @@
-# 发布准备与验证
+---
+title: "发布准备"
+lang: zh-CN
+description: "准备 mqtt-rs 发布的版本、打包、隔离安装、校验和、签名与上传前检查。"
+tags:
+  - docs
+status: new
+---
+
+## 发布准备
 
 `0.1.0` 是本地首个发布候选。本指南覆盖 Python wheel、sdist 和 CLI 产物的构建与验证；
 Rust crates 暂不发布。创建公开 tag 或向 PyPI、crates.io 上传前，须确认远程仓库与账号权限。
 
 验证范围与结果见 [0.1.0 本地验证记录](../history/releases.md)。
 
-## 版本与许可证
+### 版本与许可证
 
 - Rust 版本单一来源为根 `Cargo.toml` 的 `workspace.package.version`。
 - Python `project.dynamic = ["version"]` 从 Cargo 派生版本，不单独填写版本号。
@@ -17,7 +26,7 @@ Rust crates 暂不发布。创建公开 tag 或向 PyPI、crates.io 上传前，
 Rust crates 与 Python 包元数据使用该仓库地址以及文档站点
 [malone-dev-x.github.io/mqtt-rs](https://malone-dev-x.github.io/mqtt-rs/)。
 
-## 可重复的本地打包
+### 可重复的本地打包
 
 打包器只在本地构建与验证，不上传 PyPI / crates.io、不创建 tag 或 GitHub Release。
 目标目录须不存在或为空；最终交付前会验证清单、SHA-256、crate / sdist / wheel 元数据，
@@ -51,7 +60,7 @@ python scripts/package_release.py verify --output target/release-dist `
     --expected-target x86_64-pc-windows-msvc
 ```
 
-## Rust 与 CLI
+### Rust 与 CLI
 
 在 workspace 根目录运行：
 
@@ -86,7 +95,7 @@ CLI 二进制为 `target/release/mqtt.exe`（Windows）或 `target/release/mqtt`
 Unix 归档中的 `mqtt` 权限为 `0755`，文档为 `0644`；校验器拒绝不可执行的 Unix 二进制
 和 CLI 归档中的链接、目录或其他非普通文件。
 
-## Python wheel 与 sdist
+### Python wheel 与 sdist
 
 普通 CPython wheel 的稳定 ABI 地板为 Python 3.9；自由线程稳定 ABI wheel 单独使用
 Python 3.15t 构建。不要把两种 ABI 的单个平台构建结果称作完整跨平台发布矩阵。
@@ -125,12 +134,12 @@ uv run --no-project --python .venv-release39 python -m pytest crates/mqtt-py/tes
 测试默认不访问公网；需要公网互操作验证时，显式设置 `MQTT_PUBLIC_TESTS=1`，
 并用 `MQTT_PUBLIC_BROKERS` 选择测试 URI。公网 TCP 结果不能替代 TLS / WebSocket 验证。
 
-## 产物校验与上传前检查
+### 产物校验与上传前检查
 
 发布准备目录默认为 `target/release-dist/`，不会自动提交构建产物。`verify` 会重新检查
 产物清单与校验和；`SHA256SUMS` 覆盖所有发布产物及 `release-manifest.json`，但不包含自身。
 
-### 发布签名（ed25519）
+#### 发布签名（ed25519）
 
 `package_release.py sign` 用 ed25519 密钥对 `SHA256SUMS` 与 `release-manifest.json` 签名，
 并在每个文件旁写出自描述 `<file>.sig`（JSON 内嵌签名公钥）。被签的校验和文件间接覆盖其余

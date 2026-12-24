@@ -1,15 +1,19 @@
-"""Shared page inventory, navigation, and translation fingerprints."""
+"""Shared page inventory, navigation, metadata validation, and translation fingerprints."""
 
 import hashlib
 import tomllib
 from pathlib import Path
 
 SECTIONS = {
-    'guides': ('How-to guides', '操作指南'),
+    'getting-started': ('Getting Started', '入门指南'),
+    'guides': ('User Guide', '用户指南'),
+    'api': ('API Reference', 'API 参考'),
+    'performance': ('Performance', '性能'),
     'explanation': ('Explanation', '设计说明'),
-    'reference': ('Reference', '参考文档'),
-    'history': ('Historical records', '历史记录'),
+    'history': ('Historical Records', '历史记录'),
 }
+
+GROUPS = {'core': ('Core', '核心'), 'operations': ('Operations', '操作')}
 
 
 def digest(path):
@@ -22,6 +26,45 @@ def load(root):
         return tomllib.load(stream)['pages']
 
 
+def metadata_errors(path, language):
+    """Check the front matter contract shared by both documentation locales."""
+    lines = path.read_text(encoding='utf-8').splitlines()
+    if not lines or lines[0].strip() != '---':
+        return [f'{path}: missing YAML front matter']
+    try:
+        end = next(index for index, line in enumerate(lines[1:], 1) if line.strip() == '---')
+    except StopIteration:
+        return [f'{path}: unclosed YAML front matter']
+    keys, tags = {}, []
+    current = None
+    for line in lines[1:end]:
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        if line[:1] in (' ', '\t'):
+            if current == 'tags' and line.strip().startswith('- '):
+                tags.append(line.strip()[2:].strip())
+            continue
+        key, separator, value = line.partition(':')
+        if not separator:
+            return [f'{path}: malformed front matter line: {line.strip()}']
+        current = key.strip()
+        if current in keys:
+            return [f'{path}: duplicate front matter key {current!r}']
+        keys[current] = value.strip()
+    errors = []
+    for field in ('title', 'description'):
+        if not keys.get(field):
+            errors.append(f'{path}: front matter requires non-empty {field!r}')
+    if not tags or not any(tags):
+        errors.append(f'{path}: front matter requires at least one tag')
+    if language == 'zh-CN':
+        if keys.get('lang') != 'zh-CN':
+            errors.append(f'{path}: translated page must declare lang: zh-CN')
+    elif 'lang' in keys:
+        errors.append(f'{path}: English canonical page must not declare lang')
+    return errors
+
+
 def validate_pages(root, pages):
     errors, ids, paths = [], set(), set()
     for page in pages:
@@ -32,8 +75,11 @@ def validate_pages(root, pages):
             path = root / page[language]
             if not path.is_file():
                 errors.append(f'missing counterpart: {path}')
-            elif digest(path) != page[key]:
-                errors.append(f'stale {key}: {path}')
+            else:
+                if page[language].startswith(f'docs/{language}/'):
+                    errors.extend(metadata_errors(path, language))
+                if digest(path) != page[key]:
+                    errors.append(f'stale {key}: {path}')
             if page[language] in paths:
                 errors.append(f'duplicate source: {path}')
             paths.add(page[language])
@@ -48,18 +94,27 @@ def validate_pages(root, pages):
 
 
 def navigation(pages, language):
-    nav, sections = [], {}
+    title_key = 'title_en' if language == 'en' else 'title_zh'
+    offset = 0 if language == 'en' else 1
+    nav, sections, groups = [], {}, {}
     for page in pages:
         if not page[language].startswith(f'docs/{language}/'):
             continue
-        item = {page['title_en' if language == 'en' else 'title_zh']: page[language].removeprefix(f'docs/{language}/')}
-        section = page['section']
+        item = {page[title_key]: page[language].removeprefix(f'docs/{language}/')}
+        section = page.get('section', 'root')
         if section == 'root':
             nav.append(item)
+            continue
+        if section not in sections:
+            sections[section] = []
+            nav.append({SECTIONS[section][offset]: sections[section]})
+            groups[section] = {}
+        group = page.get('group')
+        if group:
+            if group not in groups[section]:
+                groups[section][group] = []
+                sections[section].append({GROUPS[group][offset]: groups[section][group]})
+            groups[section][group].append(item)
         else:
-            if section not in sections:
-                sections[section] = []
-                title = SECTIONS[section][0 if language == 'en' else 1]
-                nav.append({title: sections[section]})
             sections[section].append(item)
     return nav

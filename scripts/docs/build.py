@@ -51,6 +51,16 @@ def finish(output, pages, base):
         path.parent.mkdir(parents=True, exist_ok=True)
         relative = posixpath.relpath('zh-CN/' + target['route'], old or '.') + '/'
         path.write_text(site_html.redirect(relative, target['anchors']), encoding='utf-8')
+    for language in ('en', 'zh-CN'):
+        for old, target in redirects.items():
+            old_route = old.strip('/') + '/' if old else ''
+            if not old_route or old_route == target['route']:
+                continue
+            directory = output / language / old_route.strip('/')
+            directory.mkdir(parents=True, exist_ok=True)
+            relative = posixpath.relpath(language + '/' + target['route'], f'{language}/{old_route.strip("/")}') + '/'
+            anchors = target.get('anchors') if language == 'zh-CN' else None
+            (directory / 'index.html').write_text(site_html.redirect(relative, anchors), encoding='utf-8')
     (output / 'index.html').write_text(
         site_html.redirect('en/', redirects.get('', {}).get('anchors'), fragment_target='zh-CN/'), encoding='utf-8'
     )

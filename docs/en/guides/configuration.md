@@ -1,11 +1,19 @@
-# Configuration files
+---
+title: "Configuration Files"
+description: "Reference broker TOML fields, defaults, CLI overrides, and CLI connection profiles."
+tags:
+  - docs
+status: new
+---
+
+## Configuration Files
 
 `mqtt` reads two independent TOML configuration surfaces:
 
 - A broker configuration file passed explicitly with `mqtt broker --config <FILE>`.
 - A per-user client connection-profile file managed by `mqtt config`.
 
-## Broker configuration
+### Broker configuration
 
 Pass `--config broker.toml` to `mqtt broker`. Missing fields use `BrokerConfig::default()`.
 CLI options that are present override matching TOML values: `--listen`, `--max-clients`,
@@ -77,11 +85,11 @@ require_auth = true
 | `allow_insecure_listener` | `false` | Library listener-guard opt-out; the CLI sets it after its own `--production`/warning check. |
 
 Invalid resource limits, a missing TLS certificate/key pair, or an unsafe `--production`
-configuration fail before any listener binds. See [authentication and TLS](../guides/auth-tls.md)
+configuration fail before any listener binds. See [authentication and TLS](auth-tls.md)
 and [security posture](../explanation/security-posture.md) for credential formats and the
 production guard.
 
-## CLI connection profiles
+### CLI connection profiles
 
 `mqtt config` manages client connection profiles in a per-user TOML file. Path resolution
 uses the first available option:
@@ -127,14 +135,14 @@ For `pub`, `sub`, and `bench`, URI precedence is: explicit `-u/--uri`, then `-p/
 then `default`, then `mqtt://127.0.0.1:1883`. `broker`, `config`, `auth-hash`, and
 `completions` do not resolve profile URIs.
 
-> [!NOTE]
-> Current CLI client commands apply only the profile `uri`. The optional `ca`, `cert`,
-> `key`, and `username` fields are stored for profile metadata but are not automatically
-> applied as TLS or authentication settings. Use the Python or Rust client APIs for custom
-> client TLS material; CLI connection credentials are supplied through URI userinfo.
+!!! note "Profile metadata and applied settings"
+    Current CLI client commands apply only the profile `uri`. The optional `ca`, `cert`,
+    `key`, and `username` fields are stored for profile metadata but are not automatically
+    applied as TLS or authentication settings. Use the Python or Rust client APIs for custom
+    client TLS material; CLI connection credentials are supplied through URI userinfo.
 
-## Related
+### Related
 
 - [CLI reference](cli.md).
-- [Persistence guide](../guides/persistence.md): broker `store_backend`.
-- [Authentication and TLS](../guides/auth-tls.md).
+- [Persistence guide](persistence.md): broker `store_backend`.
+- [Authentication and TLS](auth-tls.md).

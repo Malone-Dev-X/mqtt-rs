@@ -1,11 +1,20 @@
-# 配置文件
+---
+title: "配置文件"
+lang: zh-CN
+description: "查阅 broker TOML 字段、默认值、CLI 覆盖规则与 CLI 连接档案。"
+tags:
+  - docs
+status: new
+---
+
+## 配置文件
 
 `mqtt` 读取两套彼此独立的 TOML 配置：
 
 - 通过 `mqtt broker --config <FILE>` 显式指定的 broker 配置文件。
 - 由 `mqtt config` 管理的每用户客户端连接档案文件。
 
-## Broker 配置
+### Broker 配置
 
 向 `mqtt broker` 传入 `--config broker.toml`。缺失字段采用 `BrokerConfig::default()`。
 命令行显式给出的 `--listen`、`--max-clients`、`--auth-file`、`--acl-file`、`--tls-cert`、
@@ -76,9 +85,9 @@ require_auth = true
 | `allow_insecure_listener` | `false` | 库层监听守卫的显式豁免；CLI 在自身 `--production`／警告检查后设置它。 |
 
 无效的资源上限、缺失服务端证书／私钥配对或不安全的 `--production` 配置都会在绑定任何监听器前失败。
-凭据格式与生产守卫见[认证与 TLS](../guides/auth-tls.md)和[安全态势](../explanation/security-posture.md)。
+凭据格式与生产守卫见[认证与 TLS](auth-tls.md)和[安全态势](../explanation/security-posture.md)。
 
-## CLI 连接档案
+### CLI 连接档案
 
 `mqtt config` 在每用户 TOML 文件中管理客户端连接档案。路径按以下顺序取第一个可用项：
 
@@ -121,13 +130,13 @@ ca = "./ca.pem"
 对 `pub`、`sub`、`bench`，URI 优先级为：显式 `-u/--uri` → `-p/--profile` → `default` →
 `mqtt://127.0.0.1:1883`。`broker`、`config`、`auth-hash` 与 `completions` 不解析档案 URI。
 
-> [!NOTE]
-> 当前 CLI 客户端命令只应用档案中的 `uri`。可选字段 `ca`、`cert`、`key` 与 `username`
-> 仅作为档案元数据保存，不会自动应用为 TLS 或认证设置。自定义客户端 TLS 材料请使用
-> Python 或 Rust 客户端 API；CLI 连接凭据通过 URI userinfo 传入。
+!!! note "档案元数据与应用行为"
+    当前 CLI 客户端命令只应用档案中的 `uri`。可选字段 `ca`、`cert`、`key` 与 `username`
+    仅作为档案元数据保存，不会自动应用为 TLS 或认证设置。自定义客户端 TLS 材料请使用
+    Python 或 Rust 客户端 API；CLI 连接凭据通过 URI userinfo 传入。
 
-## 相关
+### 相关
 
 - [CLI 参考](cli.md)。
-- [持久化指南](../guides/persistence.md)：broker `store_backend`。
-- [认证与 TLS](../guides/auth-tls.md)。
+- [持久化指南](persistence.md)：broker `store_backend`。
+- [认证与 TLS](auth-tls.md)。

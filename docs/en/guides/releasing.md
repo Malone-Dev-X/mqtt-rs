@@ -1,4 +1,12 @@
-# Release preparation and validation
+---
+title: "Release Preparation"
+description: "Prepare versions, packaging, isolated installs, checksums, signatures, and pre-upload checks for mqtt-rs releases."
+tags:
+  - docs
+status: new
+---
+
+## Release Preparation
 
 `0.1.0` is the first local release candidate. This guide covers Python wheels,
 sdists, and CLI artifacts; Rust crates are not being published yet. Confirm the
@@ -6,7 +14,7 @@ remote repository and account permissions before creating a public tag or upload
 to PyPI/crates.io. See the [historical validation wrapper](../history/releases.md)
 for the unchanged 0.1.0 evidence.
 
-## Versions and license
+### Versions and license
 
 - The root `Cargo.toml` `workspace.package.version` is the Rust version source.
 - Python `project.dynamic = ["version"]` derives its version from Cargo.
@@ -19,7 +27,7 @@ The public repository is
 the Python package use that repository URL and the documentation site at
 [malone-dev-x.github.io/mqtt-rs](https://malone-dev-x.github.io/mqtt-rs/).
 
-## Repeatable local packaging
+### Repeatable local packaging
 
 The packager builds and validates locally only: it does not upload to PyPI or
 crates.io, create tags, or create GitHub Releases. The output directory must be
@@ -60,7 +68,7 @@ python scripts/package_release.py verify --output target/release-dist `
     --expected-target x86_64-pc-windows-msvc
 ```
 
-## Rust and CLI
+### Rust and CLI
 
 Run at the workspace root:
 
@@ -96,7 +104,7 @@ Unix archives store `mqtt` with mode `0755` and documentation with mode `0644`.
 Validation rejects nonexecutable Unix binaries and links, directories, or other
 nonregular CLI archive entries.
 
-## Python wheels and sdist
+### Python wheels and sdist
 
 Ordinary stable-ABI wheels start at Python 3.9; free-threaded stable-ABI wheels are
 built separately with Python 3.15t. One platform's two ABI builds do not establish
@@ -141,13 +149,13 @@ depend on external workspace source. Public network tests default off; opt in wi
 `MQTT_PUBLIC_TESTS=1` and select URIs with `MQTT_PUBLIC_BROKERS`. Public TCP results
 do not verify TLS or WebSocket interoperability.
 
-## Checksums and pre-upload checks
+### Checksums and pre-upload checks
 
 `target/release-dist/` holds local preparation artifacts. The `verify` command
 rechecks the manifest and checksums; `SHA256SUMS` covers every release artifact
 and `release-manifest.json`, but not itself.
 
-### Release signing (ed25519)
+#### Release signing (ed25519)
 
 `package_release.py sign` signs `SHA256SUMS` and `release-manifest.json` with an
 ed25519 key and writes a self-describing `<file>.sig` beside each (the JSON embeds the

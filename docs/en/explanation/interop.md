@@ -1,10 +1,18 @@
-# Broker/client interoperability and regression baseline
+---
+title: "Interoperability"
+description: "Broker and client interoperability matrix, regression baseline, external tool checks, and public broker results."
+tags:
+  - docs
+status: new
+---
+
+## Interoperability
 
 > Regression coverage includes QoS boundaries, malicious packets, partial/coalesced
 > frames, and abnormal disconnects. Local loopback tests, historical external-tool
 > results, and unverified combinations are distinguished below.
 
-## 0.1.0 capability matrix
+### 0.1.0 capability matrix
 
 Results cover the scenarios below on local mqtt-rs and Mosquitto brokers. A dash means the protocol version has no such field.
 
@@ -27,7 +35,7 @@ The Rust client also passed initial MQTT 5 enhanced authentication with Mosquitt
 A continuous 24-hour soak, reference hardware SLOs, remote CI and final
 cross-platform artifacts still require separate validation.
 
-## 1. Repository regression baseline
+### 1. Repository regression baseline
 
 Cross-connection/edge tests run with `cargo test --workspace`. The configured
 `.github/workflows/ci.yml` `interop-regression` job names/reruns this baseline.
@@ -50,7 +58,7 @@ Cross-connection/edge tests run with `cargo test --workspace`. The configured
 
 The tests and CI job are configured; actual remote runner execution must be checked separately.
 
-## 2. External tools (local WSL checks)
+### 2. External tools (local WSL checks)
 
 External brokers/clients need separate setup. These records do not establish remote CI execution.
 
@@ -74,7 +82,7 @@ Run `python3 examples/interop_matrix.py target/debug/mqtt` with `mosquitto`, `mo
   with CA verification for TLS and WSS. TCP checks covered MQTT 3.1.1 persistent session replay,
   a Will after an abrupt close and MQTT 5 Receive Maximum 1 with manual PUBACK.
 
-### Live bidirectional checks
+#### Live bidirectional checks
 
 Run from the repository root with the same dependencies and a Mosquitto build with WebSocket support.
 
@@ -92,7 +100,7 @@ On each broker, five additional TCP checks covered Will delivery and offline QoS
 versions, retained deletion and MQTT 5 Receive Maximum 1. The Paho observer waits for the Will before
 publishing offline. MQTT 5 uses a 60-second session expiry. MQTT 3.1 proves recovery by replay without resubscribing.
 
-### Independent TCP checks
+#### Independent TCP checks
 
 | Local broker | Bidirectional QoS 0/1/2, all three versions | 3.1.1 persistent Will and offline replay | MQTT 5 window of 1, delivery within 5 s of PUBACK | Rust automatic reconnect versions verified |
 | --- | --- | --- | --- | --- |
@@ -136,7 +144,7 @@ PUBACK frees the slot. Will publication runs after the connection loop ends and 
 session caching; the PUBACK handler drains the send queue itself, with the one-second tick only as a fallback.
 Both tests were mutation-checked: suppressing the Will for persistent sessions or removing the drain makes them fail.
 
-### MQTT 5 initial enhanced authentication
+#### MQTT 5 initial enhanced authentication
 
 The Rust client passed the Mosquitto 2.0.18 `mirror` exchange on loopback. `interop_auth` checks the
 reversed binary challenge, sends the upstream fixture response, checks the empty final data and requires
@@ -158,7 +166,7 @@ mosquitto -v -c "$fixture/broker.conf"
 Run `cargo run --locked -p rs-mqtt-client --example interop_auth -- 35953` in a second terminal,
 then stop the temporary broker. Use the fixture only on loopback.
 
-### Public broker matrix
+#### Public broker matrix
 
 Public brokers are covered by `crates/mqtt-py/tests/test_public_broker.py` (TCP) and
 `test_public_transport.py` (TLS, WS, WSS):
@@ -185,7 +193,7 @@ A custom `ca_pem` replaces that store, and an empty `ca_pem` is still a configur
 certificate validation is never disabled. `client_without_ca_trusts_bundled_public_roots` pins the
 default store.
 
-## 3. Regression discipline
+### 3. Regression discipline
 
 - Add a closed-loop integration test and update this table in the same PR as new cross-connection semantics.
 - OASIS specifies protocol behavior. Check source/record an ADR when docs or reference implementations disagree;

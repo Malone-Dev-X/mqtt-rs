@@ -3,10 +3,12 @@
 import importlib
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def module(name):
@@ -48,6 +50,75 @@ class BuildContracts(unittest.TestCase):
         ]
         self.assertEqual(manifest.navigation(pages, 'en'), [{'Home': 'index.md'}])
         self.assertEqual(manifest.navigation(pages, 'zh-CN'), [{'首页': 'index.md'}])
+
+    def test_navigation_groups_sections_and_root_items(self):
+        manifest = self.implementation('manifest')
+        pages = [
+            {
+                'id': 'home',
+                'en': 'docs/en/index.md',
+                'zh-CN': 'docs/zh-CN/index.md',
+                'title_en': 'Home',
+                'title_zh': '首页',
+                'section': 'root',
+            },
+            {
+                'id': 'guide',
+                'en': 'docs/en/guides/a.md',
+                'zh-CN': 'docs/zh-CN/guides/a.md',
+                'title_en': 'Guide',
+                'title_zh': '指南',
+                'section': 'guides',
+                'group': 'core',
+            },
+            {
+                'id': 'license',
+                'en': 'docs/en/license.md',
+                'zh-CN': 'docs/zh-CN/license.md',
+                'title_en': 'License',
+                'title_zh': '许可证',
+                'section': 'root',
+            },
+        ]
+        self.assertEqual(
+            manifest.navigation(pages, 'en'),
+            [{'Home': 'index.md'}, {'User Guide': [{'Core': [{'Guide': 'guides/a.md'}]}]}, {'License': 'license.md'}],
+        )
+        self.assertEqual(
+            manifest.navigation(pages, 'zh-CN'),
+            [{'首页': 'index.md'}, {'用户指南': [{'核心': [{'指南': 'guides/a.md'}]}]}, {'许可证': 'license.md'}],
+        )
+
+    def test_frontmatter_requires_metadata_and_locale_tag(self):
+        manifest = self.implementation('manifest')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            valid = root / 'valid.md'
+            valid.write_text(
+                '---\ntitle: Page\nlang: zh-CN\ndescription: Summary.\ntags:\n  - docs\nstatus: new\n---\n\n## Page\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(manifest.metadata_errors(valid, 'zh-CN'), [])
+            missing = root / 'missing.md'
+            missing.write_text('## Page\n', encoding='utf-8')
+            self.assertTrue(manifest.metadata_errors(missing, 'en'))
+            wrong_lang = root / 'wrong.md'
+            wrong_lang.write_text('---\ntitle: Page\ndescription: Summary.\ntags:\n  - docs\n---\n', encoding='utf-8')
+            self.assertTrue(manifest.metadata_errors(wrong_lang, 'zh-CN'))
+            english_with_lang = root / 'english.md'
+            english_with_lang.write_text(
+                '---\ntitle: Page\nlang: zh-CN\ndescription: Summary.\ntags:\n  - docs\n---\n', encoding='utf-8'
+            )
+            self.assertTrue(manifest.metadata_errors(english_with_lang, 'en'))
+
+    def test_zensical_nav_and_local_style_match_manifest(self):
+        manifest = self.implementation('manifest')
+        pages = manifest.load(ROOT)
+        config = tomllib.loads((ROOT / 'zensical.toml').read_text(encoding='utf-8'))
+        self.assertEqual(config['project']['nav'], manifest.navigation(pages, 'en'))
+        for stylesheet in config['project']['extra_css']:
+            if not stylesheet.startswith(('http://', 'https://')):
+                self.assertTrue((ROOT / 'docs' / stylesheet).is_file(), stylesheet)
 
     def test_page_fingerprint_survives_git_line_ending_conversion(self):
         manifest = self.implementation('manifest')

@@ -1,10 +1,18 @@
-# Security posture: historical issues and this engine
+---
+title: "Security Posture"
+description: "Historical comparisons with similar products, checked parsing boundaries, operational defaults, and supply-chain defenses."
+tags:
+  - docs
+status: new
+---
+
+## Security Posture
 
 > This page retains the November 2026 comparison of similar-product issues and
 > explains checked defenses/configuration boundaries. GHSA identifiers are the
 > historical abbreviated identifiers, not a complete advisory index. See ADR-0015.
 
-## Overview
+### Overview
 
 The protocol core uses Rust ownership, forbids local unsafe code, checks `Bytes`
 boundaries, returns explicit errors, and bounds queues. These measures and tests
@@ -12,9 +20,9 @@ establish defenses only for the inspected paths; they do not guarantee freedom
 from vulnerabilities/leaks or cover dependency implementations. The broker defaults
 to no authentication. Configure production authentication, authorization, and TLS explicitly.
 
-## Product comparisons
+### Product comparisons
 
-### mosquitto (7 advisories)
+#### mosquitto (7 advisories)
 
 | Historical issue | ID | Severity | This engine's position |
 | --- | --- | --- | --- |
@@ -25,14 +33,14 @@ to no authentication. Configure production authentication, authorization, and TL
 | Will Delay ineffective | GHSA-5vjv | Low | **Implemented:** `WillDelayInterval`; historical location `actor.rs:368/929`, v5; `will_delay_v3_always_zero` |
 | Malicious mosquitto_ctrl $CONTROL crashes (×2) | GHSA-cp35/c9wr | Medium | **Not applicable:** no private $CONTROL extension; codec tests/fuzz cover packet validation separately |
 
-### EMQX (2 advisories)
+#### EMQX (2 advisories)
 
 | Historical issue | ID | Severity | This engine's position |
 | --- | --- | --- | --- |
 | eMudhra root CA supply chain | GHSA-qxwr | Medium | No eMudhra dependency; operators/clients select rustls CAs |
 | Plugin privilege escalation through admin key to RCE | GHSA-cp9x | Medium | No plugin system or admin API; outside this single-node engine's scope |
 
-### NanoMQ (22 advisories; first 10 from page 1)
+#### NanoMQ (22 advisories; first 10 from page 1)
 
 | Historical issue | ID | Severity | This engine's position |
 | --- | --- | --- | --- |
@@ -47,7 +55,7 @@ to no authentication. Configure production authentication, authorization, and TL
 | **O(N²) v5 property parsing DoS** | GHSA-6mwg | Low | **Algorithm/regression checked:** evidence 1 below |
 | **Infinite UNSUBSCRIBE decode loop DoS** | GHSA-m7mp | Low | **Loop bound checked:** evidence 2 below |
 
-### Client security boundaries
+#### Client security boundaries
 
 Check trust, reconnection, callbacks, and offline buffering separately; broker
 tests alone cannot establish client security.
@@ -60,7 +68,7 @@ tests alone cannot establish client security.
 | Offline QoS 1/2 bounds | Bounded VecDeque, entry/byte caps (10000 / 64MiB defaults), overflow policy |
 | Cross-task session access | Driver owns `Session`; channels carry commands/events; Python callback slots are synchronized |
 
-## Checked parsing boundaries
+### Checked parsing boundaries
 
 1. **O(N²) v5 properties (GHSA-6mwg):** `Properties` uses a `Vec` (historical
    `properties.rs:216`). `insert` (:231) scans with `.any()` only for non-repeatable
@@ -75,7 +83,7 @@ tests alone cannot establish client security.
    byte plus its `take_*` value. `p` is bounded by `take(len)` (:259), so progress
    is finite. `take_varint` (:358) is bounded to four bytes.
 
-## Operational defaults and production tightening
+### Operational defaults and production tightening
 
 - `BrokerConfig.require_auth=false` defaults to allow-all for development.
 - The default listener set is loopback (`mqtt://127.0.0.1:1883`), so a bare library
@@ -115,7 +123,7 @@ files and listener settings, not arbitrary custom Rust trait implementations.
   `auth_file_rejects_unauthenticated_connect` in broker integration tests;
   `crates/mqtt-py/tests/test_tls.py` (4 cases, including missing-client-cert zero delivery).
 
-## Supply chain and release signing
+### Supply chain and release signing
 
 - Release artifacts are covered by `SHA256SUMS` (every artifact + `release-manifest.json`, not
   itself) checked by `package_release.py verify`.

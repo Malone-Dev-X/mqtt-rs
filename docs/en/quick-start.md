@@ -1,15 +1,23 @@
-# Getting started :lucide-rocket:
+---
+title: "Quick Start"
+description: "Get started with mqtt-rs in minutes: build the CLI, start a broker, publish and subscribe, use retained and shared subscriptions, and try Python."
+tags:
+  - docs
+status: new
+---
 
-This tutorial takes your first message through `mqtt`: build the binary, start a
-broker, publish and subscribe, use retained/shared subscriptions, and try Python.
-The commands come from the repository's existing examples. Output below is retained
-historical sample output, not evidence that the protocol tests were rerun.
+## Quick Start
 
-> [!TIP]
-> Continue with [authentication and TLS](../guides/auth-tls.md), the
-> [CLI reference](../reference/cli.md), or [protocol conformance](../explanation/conformance.md).
+This guide takes your first message through `mqtt`: build the binary, start a
+broker, publish and subscribe, use retained and shared subscriptions, and try
+Python. Commands come from the repository examples; sample output is retained
+historical output, not evidence that the protocol tests were rerun.
 
-## 0. Prerequisites and build :lucide-hammer:
+!!! tip "Continue after the tour"
+    Continue with [authentication and TLS](guides/auth-tls.md), the
+    [CLI guide](guides/cli.md), or [protocol conformance](explanation/conformance.md).
+
+### 0. Prerequisites and build :lucide-hammer:
 
 Install the Rust toolchain pinned by `rust-toolchain.toml`, then build:
 
@@ -22,18 +30,19 @@ The executable is `target/debug/mqtt` or `target/release/mqtt` (`.exe` on Window
 The following commands use the debug build. Select human-facing English with
 `mqtt --lang en ...`, or Simplified Chinese with `mqtt --lang zh-CN ...`.
 
-## 1. Start a broker :lucide-play-circle:
+### 1. Start a broker :lucide-play-circle:
 
 ```bash title="Start a broker"
 ./target/debug/mqtt broker --listen mqtt://127.0.0.1:1883
 ```
 
-- This loopback plaintext listener is for local development; repeat `--listen` only with
-  addresses appropriate to the deployment.
-- Authentication validates credentials but does not grant topic access. Public listeners
-  require authentication, an ACL, TLS, and `--production`; see [authentication and TLS](../guides/auth-tls.md).
+- This loopback plaintext listener is for local development; repeat `--listen` only
+  with addresses appropriate to the deployment.
+- Authentication validates credentials but does not grant topic access. Public
+  listeners require authentication, an ACL, TLS, and `--production`; see
+  [authentication and TLS](guides/auth-tls.md).
 
-## 2. Publish and subscribe :lucide-send-horizontal:
+### 2. Publish and subscribe :lucide-send-horizontal:
 
 **Terminal A:** subscribe; add `--count 1` to exit after one message.
 
@@ -55,9 +64,10 @@ The following commands use the debug build. Select human-facing English with
   `[qos:1]`; the default subscription QoS 0 yields `[qos:0]`.
 - Choose one payload source: positional `pub TOPIC PAYLOAD`, `--stdin`, or `--file`.
 - `sub --format raw|json|hex|base64` selects output; `pub --format` selects input decoding.
-- Exit codes are `0` success, `1` general error, `2` usage error, `3` connection failure, `4` protocol error.
+- Exit codes are `0` success, `1` general error, `2` usage error, `3` connection failure,
+  `4` protocol error.
 
-## 3. Retained messages :lucide-save:
+### 3. Retained messages :lucide-save:
 
 A **new subscription** immediately receives the last retained value, even at QoS 0.
 An empty payload with `--retain` deletes that retained value.
@@ -72,9 +82,9 @@ An empty payload with `--retain` deletes that retained value.
 ```
 
 For MQTT 5, Retain Handling is 0 (always), 1 (only a new subscription), or 2 (never).
-See [retained and Will conformance](../explanation/conformance.md).
+See [retained and Will conformance](explanation/conformance.md).
 
-## 4. Shared subscriptions :lucide-share-2:
+### 4. Shared subscriptions :lucide-share-2:
 
 `$share/{group}/{filter}` selects **one member** per message within a group.
 The default round-robin strategy supports load-balanced work queues.
@@ -90,7 +100,7 @@ The default round-robin strategy supports load-balanced work queues.
 # Historical observation: worker1 received task-1; worker2 received task-2.
 ```
 
-## 5. Python bindings :lucide-terminal:
+### 5. Python bindings :lucide-terminal:
 
 Build and install a wheel using the intended interpreter:
 
@@ -138,15 +148,15 @@ diagnostics or `language="auto"` to opt into locale discovery. `client.language`
 reports the immutable resolved language. More examples, including
 `publish.single/multiple`, Will, TLS, v5, and 3.1, live in `examples/python/`.
 
-## 6. Next steps :lucide-arrow-right-circle:
+### 6. Next steps :lucide-arrow-right-circle:
 
-- [Authentication and TLS](../guides/auth-tls.md), [shared subscriptions](../guides/shared-subs.md),
-  [redb persistence](../guides/persistence.md), [`$SYS`](../guides/sys-topic.md), and [benchmarks](../guides/bench.md).
-- [CLI reference](../reference/cli.md): all command families and their options.
-- [Architecture](../explanation/architecture.md): purity, actors, and backpressure.
-- [Conformance](../explanation/conformance.md): features mapped to tests.
-- [Security posture](../explanation/security-posture.md): historical comparisons and deployment boundaries.
+- [Authentication and TLS](guides/auth-tls.md), [shared subscriptions](guides/shared-subs.md),
+  [redb persistence](guides/persistence.md), [`$SYS`](guides/sys-topic.md), and [benchmarks](performance/benchmarks.md).
+- [CLI guide](guides/cli.md): all command families and their options.
+- [Architecture](explanation/architecture.md): purity, actors, and backpressure.
+- [Conformance](explanation/conformance.md): features mapped to tests.
+- [Security posture](explanation/security-posture.md): historical comparisons and deployment boundaries.
 
-[Authentication and TLS](../guides/auth-tls.md){ .md-button .md-button--primary }
-[API reference](../reference/api.md){ .md-button }
-[Architecture](../explanation/architecture.md){ .md-button }
+[Authentication and TLS](guides/auth-tls.md){ .md-button .md-button--primary }
+[API reference](api/rust.md){ .md-button }
+[Architecture](explanation/architecture.md){ .md-button }

@@ -1,4 +1,12 @@
-# Historical release evidence
+---
+title: "Release Evidence"
+description: "Dated validation records, artifact limits, historical checks, and unverified release conditions."
+tags:
+  - docs
+status: new
+---
+
+## Release Evidence
 
 The <a href="../records/releases/0.1.0-validation.md.txt">original Chinese
 0.1.0 validation record</a> is retained byte-for-byte. It identifies the candidate's

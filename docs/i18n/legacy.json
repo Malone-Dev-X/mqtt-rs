@@ -3,15 +3,15 @@
     "route": "",
     "anchors": {
       "__skip": "__skip",
-      "explanation": "_2",
-      "how-to-guides": "_1",
+      "explanation": "explanation",
+      "how-to-guides": "how-to-guides",
       "mqtt-rust": "mqtt-rs",
-      "reference": "_3",
+      "reference": "reference",
       "tutorial": "tutorial"
     }
   },
   "tutorial/getting-started": {
-    "route": "tutorial/getting-started/",
+    "route": "quick-start/",
     "anchors": {
       "0": "0",
       "1-broker": "1-broker",
@@ -21,7 +21,7 @@
       "5-python-pyrs_mqtt": "5-python-pyrs_mqtt",
       "6": "6",
       "__skip": "__skip",
-      "getting-started": "getting-started"
+      "getting-started": "_1"
     }
   },
   "guides/auth-tls": {
@@ -35,11 +35,11 @@
       "__skip": "__skip",
       "__tabbed_1_1": "__tabbed_1_1",
       "__tabbed_1_2": "__tabbed_1_2",
-      "tls-mtlshow-to": "tls-mtlshow-to"
+      "tls-mtlshow-to": "tls"
     }
   },
   "guides/bench": {
-    "route": "guides/bench/",
+    "route": "performance/benchmarks/",
     "anchors": {
       "1-bench": "1-bench",
       "23-content-tabs": "23-content-tabs",
@@ -49,7 +49,7 @@
       "__skip": "__skip",
       "__tabbed_1_1": "__tabbed_1_1",
       "__tabbed_1_2": "__tabbed_1_2",
-      "how-to": "how-to"
+      "how-to": "_1"
     }
   },
   "guides/persistence": {
@@ -60,7 +60,7 @@
       "3": "3",
       "_1": "_1",
       "__skip": "__skip",
-      "redb-how-to": "redb-how-to"
+      "redb-how-to": "redb"
     }
   },
   "guides/releasing": {
@@ -81,7 +81,7 @@
       "_2": "_2",
       "__skip": "__skip",
       "cli": "cli",
-      "how-to": "how-to"
+      "how-to": "_1"
     }
   },
   "guides/sys-topic": {
@@ -92,7 +92,7 @@
       "_3": "_3",
       "_4": "_4",
       "__skip": "__skip",
-      "sys-how-to": "sys-how-to"
+      "sys-how-to": "sys"
     }
   },
   "explanation/architecture": {
@@ -111,14 +111,14 @@
     }
   },
   "explanation/bench-report": {
-    "route": "explanation/bench-report/",
+    "route": "performance/report/",
     "anchors": {
       "_1": "_1",
       "_2": "_2",
       "_3": "_3",
       "_4": "_4",
       "__skip": "__skip",
-      "bench-slo": "bench-slo",
+      "bench-slo": "_1",
       "debug2026-11-22": "debug2026-11-22",
       "release": "release",
       "slo": "slo"
@@ -157,7 +157,7 @@
       "7b": "7b",
       "8": "8",
       "__skip": "__skip",
-      "hci-cli-python": "hci-cli-python"
+      "hci-cli-python": "_1"
     }
   },
   "explanation/implementation-comparison": {
@@ -168,7 +168,7 @@
       "_3": "_3",
       "__skip": "__skip",
       "cli": "cli",
-      "mqtt": "mqtt",
+      "mqtt": "_1",
       "python-paho": "python-paho"
     }
   },
@@ -179,7 +179,7 @@
       "2-wsl": "2-wsl",
       "3": "3",
       "__skip": "__skip",
-      "brokerclient": "brokerclient"
+      "brokerclient": "_1"
     }
   },
   "explanation/security-posture": {
@@ -192,13 +192,13 @@
       "_5": "_5",
       "__skip": "__skip",
       "emqx2-advisories": "emqx2-advisories",
-      "issues": "issues",
+      "issues": "_1",
       "mosquitto7-advisories": "mosquitto7-advisories",
       "nanomq22-advisoriespage-1": "nanomq22-advisoriespage-1"
     }
   },
   "reference/api-python": {
-    "route": "reference/api-python/",
+    "route": "api/python/",
     "anchors": {
       "_1": "_1",
       "__skip": "__skip",
@@ -247,7 +247,7 @@
     }
   },
   "reference/api": {
-    "route": "reference/api/",
+    "route": "api/rust/",
     "anchors": {
       "_1": "_1",
       "_2": "_2",
@@ -258,14 +258,14 @@
     }
   },
   "reference/cli": {
-    "route": "reference/cli/",
+    "route": "guides/cli/",
     "anchors": {
       "_1": "_1",
       "_2": "_2",
       "__skip": "__skip",
       "bench": "bench",
       "broker": "broker",
-      "cli-reference": "cli-reference",
+      "cli-reference": "_1",
       "completions": "completions",
       "config": "config",
       "pub": "pub",
@@ -288,14 +288,14 @@
     }
   },
   "bench-report": {
-    "route": "explanation/bench-report/",
+    "route": "performance/report/",
     "anchors": {
       "_1": "_1",
       "_2": "_2",
       "_3": "_3",
       "_4": "_4",
       "__skip": "__skip",
-      "bench-slo": "bench-slo",
+      "bench-slo": "_1",
       "debug2026-11-22": "debug2026-11-22",
       "release": "release",
       "slo": "slo"
@@ -334,7 +334,7 @@
       "7b": "7b",
       "8": "8",
       "__skip": "__skip",
-      "hci-cli-python": "hci-cli-python"
+      "hci-cli-python": "_1"
     }
   },
   "interop": {
@@ -344,7 +344,7 @@
       "2-wsl": "2-wsl",
       "3": "3",
       "__skip": "__skip",
-      "brokerclient": "brokerclient"
+      "brokerclient": "_1"
     }
   },
   "security-posture": {
@@ -357,7 +357,7 @@
       "_5": "_5",
       "__skip": "__skip",
       "emqx2-advisories": "emqx2-advisories",
-      "issues": "issues",
+      "issues": "_1",
       "mosquitto7-advisories": "mosquitto7-advisories",
       "nanomq22-advisoriespage-1": "nanomq22-advisoriespage-1"
     }
@@ -408,5 +408,17 @@
       "__skip": "__skip",
       "adr": "_1"
     }
+  },
+  "reference/configuration": {
+    "route": "guides/configuration/",
+    "anchors": {}
+  },
+  "reference/localization": {
+    "route": "api/localization/",
+    "anchors": {}
+  },
+  "reference/glossary": {
+    "route": "api/glossary/",
+    "anchors": {}
   }
 }

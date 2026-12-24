@@ -1,17 +1,26 @@
-# 安全姿态对照（同类产品 issues × 本引擎）
+---
+title: "安全态势"
+lang: zh-CN
+description: "同类产品历史问题对照、已检查的解析边界、运维默认值与供应链防护。"
+tags:
+  - docs
+status: new
+---
+
+## 安全态势
 
 > 本页保留 2026-11 的同类问题对照，并说明本项目已检查的防护与配置边界。
 > 表中 GHSA 编号沿用历史记录的缩写，不是完整公告索引；决策背景见 ADR-0015。
 
-## 结论速览
+### 结论速览
 
 本项目在协议核心使用 Rust 所有权、禁止本地 unsafe、`Bytes` 边界检查、显式错误返回和有界队列。
 这些措施与下列回归测试只说明已检查路径的防护，不构成无漏洞或无泄漏保证，也不覆盖依赖中的实现。
 默认 broker 不要求认证，生产部署须显式配置认证、授权和 TLS，见下方运维清单。
 
-## 逐产品对照
+### 逐产品对照
 
-### mosquitto（7 advisories）
+#### mosquitto（7 advisories）
 
 | 同类 issue | 编号 | 严重 | 我们姿态 |
 |---|---|---|---|
@@ -22,14 +31,14 @@
 | Will Delay 未生效 | GHSA-5vjv | 低 | **已实现**：`WillDelayInterval`（`actor.rs:368/929`，v5，测 `will_delay_v3_always_zero`） |
 | mosquitto_ctrl 恶意 $CONTROL 崩溃（×2） | GHSA-cp35/c9wr | 中 | **不适用**：未实现 $CONTROL 私有扩展；报文校验另有 codec 测试与 fuzz 入口 |
 
-### EMQX（2 advisories）
+#### EMQX（2 advisories）
 
 | 同类 issue | 编号 | 严重 | 我们姿态 |
 |---|---|---|---|
 | eMudhra 根证书（CA 供应链） | GHSA-qxwr | 中 | **不适用**：无 eMudhra 依赖；rustls CA 由客户端/运维自选 |
 | 插件权限放大 admin 键→RCE | GHSA-cp9x | 中 | **不适用**：无插件系统、无 admin API（单机引擎，非目标） |
 
-### NanoMQ（22 advisories，page 1 十项）
+#### NanoMQ（22 advisories，page 1 十项）
 
 | 同类 issue | 编号 | 严重 | 我们姿态 |
 |---|---|---|---|
@@ -44,7 +53,7 @@
 | **v5 property 解析 O(N²) DoS** | GHSA-6mwg | 低 | **已核对算法与回归测试**，见下方代码证据 1 |
 | **UNSUBSCRIBE 解码死循环 DoS** | GHSA-m7mp | 低 | **已核对循环边界**，见下方代码证据 2 |
 
-### 客户端安全边界
+#### 客户端安全边界
 
 客户端需单独检查 TLS 信任、重连、回调与离线缓存，不能仅由 broker 侧测试推断安全性。
 
@@ -56,7 +65,7 @@
 | 离线 QoS1/2 缓存上限 | 有界 VecDeque 与字节上限，默认 10000 条／64MiB，并配置溢出策略 |
 | 跨任务访问会话 | `Session` 由驱动任务持有，命令与事件经 channel 传递；Python 回调槽位另有同步保护 |
 
-## 已检查的解析边界（代码证据）
+### 已检查的解析边界（代码证据）
 
 1. **O(N²) v5 property 解析（NanoMQ GHSA-6mwg）**：`Properties`（`properties.rs:216`）用 `Vec`；
    `insert`（:231）仅对**非多值** id 做 `.any()` 重复扫描（`!id.allows_multiple()` 门）。
@@ -68,7 +77,7 @@
    每 iter 读 1 个 id（`advance(1)`）+ 值（`take_*`），`p` 为有界切片（:259 `take(len)`）→ **必终止**；
    `take_varint`（:358）有界 4 字节。无 unbounded 循环。
 
-## 运维项：默认配置与生产收紧
+### 运维项：默认配置与生产收紧
 
 默认配置适合本地开发，不能直接等同于生产配置：
 
@@ -105,7 +114,7 @@ CLI 对外监听应使用 `--auth-file`、`--acl-file` 和 TLS，并启用 `--pr
 - 证据：`crates/mqtt-broker/tests/integration.rs::auth_file_accepts_valid_credentials` /
   `auth_file_rejects_unauthenticated_connect`；`crates/mqtt-py/tests/test_tls.py`（4 用例，含无 client cert 零投递）。
 
-## 供应链与发布签名
+### 供应链与发布签名
 
 - 发布产物由 `SHA256SUMS` 覆盖（全部产物 + `release-manifest.json`，不含自身），
   由 `package_release.py verify` 校验。

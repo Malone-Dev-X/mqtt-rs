@@ -1,4 +1,13 @@
-# 架构 :lucide-network:
+---
+title: "架构"
+lang: zh-CN
+description: "依赖图、纯度边界、连接 Actor、可插拔存储、背压、可观测性与扩展点。"
+tags:
+  - docs
+status: new
+---
+
+## 架构 :lucide-network:
 
 > 协议类型、编解码、会话和路由各自独立，由 broker 与客户端引擎编排，传输层提供字节流。
 
@@ -9,9 +18,9 @@ $$
 \text{expected\_delivered} = \text{published} \times \text{fanout}
 $$
 
-（`fanout` 为每条消息的目标订阅者数，`published` 为发布条数，见 [Bench 报告](bench-report.md)的关键指标。）
+（`fanout` 为每条消息的目标订阅者数，`published` 为发布条数，见 [Bench 报告](../performance/report.md)的关键指标。）
 
-## 依赖图（无环） :lucide-sitemap:
+### 依赖图（无环） :lucide-sitemap:
 
 图中沿用源码组件名；Cargo package 使用 `rs-mqtt-*`，Rust library target 保留 `mqtt_proto` 等名称，CLI binary 仍为 `mqtt`，Python 模块仍为 `pyrs_mqtt`。
 箭头由被依赖的 crate 指向使用方，仅列出 workspace 内的普通依赖，不含测试依赖。
@@ -43,7 +52,7 @@ graph LR
     i18n --> pyr
 ```
 
-## 纯度边界
+### 纯度边界
 
 | crate | 纯度 | 理由 |
 |---|---|---|
@@ -52,7 +61,7 @@ graph LR
 | `mqtt-router` | 纯匹配（Trie + 保留索引 + 共享订阅），无 channel/网络 | 匹配结果由 broker 侧执行 |
 | `mqtt-codec` | 帧编解码（tokio-util Codec），零业务逻辑 | 粘包/半包/变长整数边界 |
 
-## 连接 Actor
+### 连接 Actor
 
 `rs-mqtt-i18n` 为 std 专用展示组件，使用不可变上下文为 CLI／Python 格式化嵌入式语言资源。
 领域错误与 `no_std` 状态机不依赖环境语言状态。
@@ -82,7 +91,7 @@ graph LR
   {drop_new, drop_old, **disconnect（默认）**}，存储队列的 drop_old 淘汰最旧消息。
 - **慢消费者**：队列满按策略断开并计数 `slow_consumer_disconnects`。
 
-## 存储 trait（可插拔）
+### 存储 trait（可插拔）
 
 `SessionStore` / `MessageStore` / `RetainedStore`，默认使用内存实现；可选 `redb-store` feature
 启用基于 `redb` 的持久化。
@@ -98,7 +107,7 @@ graph LR
 QoS 2 交换阶段或原始发送顺序。已有自定义后端需要补上两个状态方法；内置内存和 redb
 后端已实现它们。redb 继续按原有兼容规则读取旧 PUBLISH-only 记录。
 
-## 背压与资源上限
+### 背压与资源上限
 
 broker 接收上限固定为 1 MiB，经 `MqttCodec::with_default_limit` 强制执行，并在 MQTT 5
 CONNACK 中声明；它不是 `BrokerConfig` 配置项。客户端接收上限使用 `ClientConfig.max_packet_size`，
@@ -135,13 +144,13 @@ Receive Maximum 分开。投递通道另有 64MiB 字节预算，均计入主题
 `overflow_policy`、`connect_timeout`、`receive_maximum`、`topic_alias_max`、`max_subscriptions`、
 `expiry_sweep_interval`、`retained_max_entries/bytes`（保留消息预算，0 = 不限）、
 `will_outbox_max_entries/bytes`、工作线程与发布限速字段，以及认证、TLS 与存储配置。
-完整字段列表及默认值见[配置文件](../reference/configuration.md)。
+完整字段列表及默认值见[配置文件](../guides/configuration.md)。
 
 最多 128 个传输／MQTT 握手共享从 TCP 接入到准入完成的十秒预算；活跃额度在认证后获取，
 满额时允许合法接管替换旧连接。关闭 listener 后停止准入并等待其所有连接任务结束。
 每连接预算随 `max_clients` 倍增，离线会话另有预算及过期时间；这些限制不等于全局进程 RSS 上限。
 
-## 客户端引擎
+### 客户端引擎
 
 引擎私有模块分别承载公共句柄、命令暂存、CONNECT 协商、在线连接循环、动作执行与重连退避。
 `mqtt_client::Client` 仍为公共入口；Session 持有协议状态，引擎负责 I/O 和调度。
@@ -170,7 +179,7 @@ MQTT 3 UNSUBACK 不含原因条目。
 并结束当前连接以进入既有重连流程。
 显式关闭绕过命令队列，为全部支持的协议版本
 发送 DISCONNECT 并等待驱动退出。Python 绑定在独立后台线程中持有 Tokio 运行时，详见
-[Python 等待与回调上限](../reference/api-python.md#_1)。
+[Python 等待与回调上限](../api/python.md#_1)。
 
 Python 两种外观各自组合 `ConnectionOptions`，由同一映射将协议、认证、Will、MQTT 5 能力、
 重连延迟及 TLS 设置应用到 `ClientConfig`。同步外观独立持有 URI、client ID 和 keep alive。
@@ -203,7 +212,7 @@ WS/WSS 请求保留编码后的路径和查询串（含参数顺序），HTTP UR
 支持重复头字段，未提供时返回 HTTP 400；客户端要求服务端选择 `mqtt`。
 读取跳过空二进制帧、拒绝文本消息，空读取缓冲立即完成；写入仅在底层发送端就绪后接收字节。
 
-## 可观测性
+### 可观测性
 
 tracing 每连接 span（client_id、remote_addr）；日志卫生：默认不记载荷与凭据。
 Broker 指标均以 `mqtt_` 为前缀：
@@ -239,7 +248,7 @@ Broker 指标均以 `mqtt_` 为前缀：
 指标假定每个 recorder 只有一个 broker。存储快照可能滞后一个 sweep 周期，活跃 gauge
 不包含已断开连接的持久交换。离线淘汰／过期有独立存储行为，不能由在线拒绝计数推导。
 
-## 边界与扩展点
+### 边界与扩展点
 
 - 集群/跨节点路由、规则引擎：`Router` 的 `Recipient` 抽象 + 存储 trait。
 - QUIC：保留在 `transport` 的扩展边界，当前未实现。

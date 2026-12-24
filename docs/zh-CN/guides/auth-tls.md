@@ -1,9 +1,18 @@
-# 认证与 TLS / mTLS（How-To）
+---
+title: "认证与 TLS"
+lang: zh-CN
+description: "为 mqtt-rs broker 与客户端配置用户名密码认证、TLS 与双向 TLS（mTLS）。"
+tags:
+  - docs
+status: new
+---
+
+## 认证与 TLS
 
 目标：让 broker 拒绝匿名客户端，并在生产用 TLS（含 mTLS）加密与验证对端。
 前置：本仓已构建 `mqtt`，证书夹具见 `crates/mqtt-py/tests/certs/`（CA + server + client，测试专用）。
 
-## 1. 用户名/密码认证档案（`--auth-file`）
+### 1. 用户名/密码认证档案（`--auth-file`）
 
 认证档案按用户匹配**加盐迭代 SHA-256 哈希**（不落明文口令）。每个条目含
 `salt`、`iterations`、`hash`（十六进制）。用 `mqtt auth-hash` 生成条目：
@@ -27,13 +36,13 @@ chmod 600 users.json
 - 客户端侧：`mqtt pub -u mqtt://user:pass@127.0.0.1:1883 ...`（URI 内嵌凭据），
   或 Python `pyrs_mqtt.Client(uri, username="alice", password="secret1")`。
 
-> [!NOTE]
-> 认证器为可插拔 `Authenticator` trait（默认 `AllowAllAuth` 仅 dev）。v5 增强认证
-> （AUTH 挑战/应答）的 `auth_challenge` 未实现 → 默认 `Reject`（fail-secure）。
-> 认证只验证凭据，不授予主题访问权限。CLI 使用 `--acl-file` 加载主题授权；自定义
-> Rust broker 可使用 `DenyAllAcl` 或实现自己的 ACL。
+!!! note "认证与授权边界"
+    认证器为可插拔 `Authenticator` trait（默认 `AllowAllAuth` 仅 dev）。v5 增强认证
+    （AUTH 挑战／应答）的 `auth_challenge` 未实现 → 默认 `Reject`（fail-secure）。
+    认证只验证凭据，不授予主题访问权限。CLI 使用 `--acl-file` 加载主题授权；自定义
+    Rust broker 可使用 `DenyAllAcl` 或实现自己的 ACL。
 
-### MQTT 5 首次增强认证（Rust）
+#### MQTT 5 首次增强认证（Rust）
 
 实现 `Authenticator::begin_enhanced_auth(&Connect)`，为支持的 Authentication Method
 返回新的 `Box<dyn EnhancedAuthSession>`。其 `step(&[u8]) -> AuthReply` 首先接收 CONNECT
@@ -89,7 +98,7 @@ cargo run -p rs-mqtt-broker --example enhanced_auth --locked
 固定字节仅说明 API 用法，不是生产凭据算法；当前不内置认证算法，不提供 Python／CLI
 回调桥接。[Mosquitto 互操作检查](../explanation/interop.md)用 `interop_auth` 验证外部 broker 的首次增强认证。
 
-### 已建立连接上的重认证
+#### 已建立连接上的重认证
 
 接受携带认证方法的 MQTT 5 CONNECT 后，成功 CONNACK 回显原认证方法，对端可用 AUTH
 `Reauthenticate`（0x19）发起重认证，再用 `ContinueAuthentication`（0x18）继续，
@@ -99,7 +108,7 @@ cargo run -p rs-mqtt-broker --example enhanced_auth --locked
 保活继续工作。该旧钩子签名保持不变，仍不返回服务端挑战数据。首次交换对象在进入正常
 连接处理前释放，不在重认证中复用；Rust 客户端暂无主动发起重认证的命令。
 
-### 对外生产监听：认证 + ACL + TLS
+#### 对外生产监听：认证 + ACL + TLS
 
 对外监听时应同时启用这三层保护。ACL principal 与认证用户名精确匹配；发布规则使用
 MQTT 主题过滤器，订阅规则必须与请求的过滤器完全一致。
@@ -128,7 +137,7 @@ chmod 600 users.json acl.json
 `--production` 会拒绝缺少认证/ACL 来源、监听器为空、存在外网明文监听，或 TLS 监听器
 未配置证书/私钥路径的配置。
 
-## 2. TLS 单向（`mqtts://`）
+### 2. TLS 单向（`mqtts://`）
 
 服务端配置证书/私钥（rustls）；客户端按方案校验：
 
@@ -158,7 +167,7 @@ c.connect()
     未配置 CA 时客户端信任随二进制内置的 Mozilla 公共根证书；显式配置的 CA 会整体替换该信任库。
     任何情况下 TLS 握手都会校验证书。`ca_pem` 非空但 0 张可解析证书 → fail-secure 报错（不静默降级）。
 
-## 3. mTLS（双向认证）
+### 3. mTLS（双向认证）
 
 服务端**要求**客户端出示由该 CA 签发且校验通过的证书（`WebPkiClientVerifier`，默认拒绝匿名）：
 
@@ -205,14 +214,14 @@ c.connect()
 **行为**：无/错 client 证书在 TLS 握手阶段被拒（零投递）；有证书往返投递正常。
 证据：`crates/mqtt-py/tests/test_tls.py`（4 用例：单向往返 + 无 CA 零投递 + mTLS 往返 + 无证书零投递）。
 
-## 4. 生产收紧清单
+### 4. 生产收紧清单
 
 `--production` 会要求 `require_auth`、认证与 ACL 文件路径、至少一个监听器，并且每个监听器
 必须为回环明文或已配置证书/私钥路径的 TLS。即使另有 TLS 监听器，外网明文监听也会被拒绝。
 未启用 `--production` 时，开发启动仍可使用，并保留安全提示。此配置检查不会验证自定义
 Rust `Authenticator`/`Acl` 实现；文件权限和自定义策略仍须单独审查。
 
-## 相关
+### 相关
 
-- [安全态势（Explanation）](../explanation/security-posture.md)：同类产品已知 issue 对照与「已核验免疫」证据。
-- [协议合规（Explanation）](../explanation/conformance.md)：TLS／mTLS 握手、CA 材料校验与连接参数测试。
+- [安全态势](../explanation/security-posture.md)：同类产品已知 issue 对照与「已核验免疫」证据。
+- [协议合规](../explanation/conformance.md)：TLS／mTLS 握手、CA 材料校验与连接参数测试。

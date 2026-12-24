@@ -1,10 +1,19 @@
-# HCI 评估（人机交互）— CLI / Python 绑定
+---
+title: "人机交互评估"
+lang: zh-CN
+description: "CLI 与 Python 绑定的人体工学：错误信息、退出码、管道纪律、配置档案与终端显示。"
+tags:
+  - docs
+status: new
+---
+
+## 人机交互评估
 
 历史实测日期：2026-11-22。对象：`mqtt` CLI（clap 4）与 `pyrs_mqtt` Python 绑定。
 方法：实跑子命令（help / 错误 / 退出码 / 输出纪律）+ 源码审计 + 缺陷修复验证。
 接口说明按当前源码维护；历史测试结果不表示本次重新执行。候选验证范围见[发布验证记录](../history/releases.md)。
 
-## 1. 命令人体工学（Command ergonomics）
+### 1. 命令人体工学（Command ergonomics）
 
 - 顶层 `mqtt [OPTIONS] <COMMAND>`：broker / pub / sub / bench / config / auth-hash / completions / help。
   全局 `--lang auto|en|zh-CN` 选择帮助语言，命令／选项标识不变。
@@ -18,14 +27,14 @@
   `--tls-client-ca <pem>`（要求客户端证书；无证书握手被拒）。
 - `bench --generate`：随机 topic + 随机载荷（零新依赖 `Xorshift`），报告 `payload:` 行标注 `(random)`。
 
-## 2. 错误信息（Error messages）
+### 2. 错误信息（Error messages）
 
 - 解析器帮助、参数错误、项目运行时说明与恢复提示采用已解析语言。
 - 原记录中的 `error: unrecognized subcommand '...'`、`连接超时（10s）`、
   `invalid qos 9: must be 0, 1 or 2` 为历史混合语言样例，不是当前本地化输出契约。
 - 系统／依赖错误原因保留原有措辞，展示时进行凭据脱敏；用户任意回调异常保持原有行为。
 
-## 3. 退出码契约（0/1/2/3/4）
+### 3. 退出码契约（0/1/2/3/4）
 
 历史本地实测记录（公开前基线）：
 
@@ -39,19 +48,19 @@
 
 退出码由 `CliError` 与 CLI 的 `exit` 模块统一映射。
 
-## 4. 管道纪律（stdout 仅业务数据）
+### 4. 管道纪律（stdout 仅业务数据）
 
 - `pub` stdout 输出发布载荷（`--format` 控制），日志/状态全走 stderr；`--quiet` 零元信息。
 - `sub` stdout 输出消息（topic/qos/retain 元信息由 `--format` 控制）。
 - 实跑确认 stdout 纯净、日志在 stderr。
 
-## 5. 配置档案（类 SSH config，TOML）
+### 5. 配置档案（类 SSH config，TOML）
 
 `mqtt config add|list|remove|use <profile>` 管理每用户 TOML 档案文件；`--profile` 按
 类 SSH config 方式选择档案。当前 CLI 客户端命令只应用档案中的 `uri`；可选 TLS 与用户名字段
-仅作为元数据保存。详见[配置文件](../reference/configuration.md)。
+仅作为元数据保存。详见[配置文件](../guides/configuration.md)。
 
-## 6. Python 绑定 API 直觉（Paho 对齐）
+### 6. Python 绑定 API 直觉（Paho 对齐）
 
 `Client`（同步 `loop_start`/`loop_forever`/`on_message`）+ `AsyncClient`（asyncio）；
 `connect/publish/subscribe/unsubscribe/disconnect`；上下文管理器；
@@ -60,14 +69,14 @@
 `connect()` 等待后台引擎初始化，网络握手成功由 `on_connect` 通知；订阅返回前等待对应的成功 SUBACK。
 仅关键字参数 `language="en"` 保存诊断语言快照，只读 `language` 返回解析后的选择。
 
-## 7. 发现并修复的缺陷
+### 7. 发现并修复的缺陷
 
 | 缺陷 | 现象 | 修复 | 基线 |
 |---|---|---|--- |
 | 一次性 `pub`/`sub` 连不上 broker 挂死 | 不可达 URI 导致永久退避，oneshot 不返回，退出码 3 不可达；历史实测等待 60s 后被终止（143） | `conn.rs::wait_connected(events, secs)` 用 Tokio timeout 等待 `ClientEvent::Connected`；增加 `--connect-timeout`，默认 10 秒 | 公开前基线 |
 | `--qos 9` 静默降级为 QoS 1 | `QoS::from_bits` 的 `& 0b11` 掩码将 9 变成 1，CLI 接受非法 QoS 并尝试连接 | `parse_qos` 先拒绝 `>2`，返回用法错误和退出码 2；增加 2 项单元测试 | 公开前基线 |
 
-## 7b. 终端显示
+### 7b. 终端显示
 
 `--color auto|always|never`（缺省 auto，TTY 检测；管道/重定向自动纯文本，stdout 纪律零影响）：
 
@@ -84,7 +93,7 @@
 当前 `style.rs` 使用 `console` 统一颜色策略，`bench.rs` 使用 `indicatif` 显示进度，
 `main.rs` 提供全局 `--color`。早期手写 ANSI 实现的历史记录为零新增依赖、4 项样式测试。
 
-## 8. 剩余观察（非阻塞）
+### 8. 剩余观察（非阻塞）
 
 - `sub` 无 `--count`/`--timeout` 时为长驻监听。
 - Python `Client`/`AsyncClient` 已暴露 `session_expiry_interval`、`receive_maximum`、

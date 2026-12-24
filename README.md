@@ -8,18 +8,28 @@ flow control, shared subscriptions, Will messages, and retained messages.
 
 ## Documentation
 
-Start at [the English documentation](docs/en/index.md), organized into tutorials,
-how-to guides, explanations, and reference. Build **both languages** with
+Start at [the English documentation](docs/en/index.md), organized as Getting
+Started, User Guide, API Reference, Performance, Explanation, Historical Records,
+Changelog, and License. Build **both languages** with
 `uv run scripts/docs/build.py --strict`; output is `site/en` and `site/zh-CN`,
 with English as the root default.
 
-- [Getting started](docs/en/tutorial/getting-started.md): runnable step-by-step tutorial.
-- [Authentication/TLS](docs/en/guides/auth-tls.md), [shared subscriptions](docs/en/guides/shared-subs.md),
-  [persistence](docs/en/guides/persistence.md), [`$SYS`](docs/en/guides/sys-topic.md), [benchmarks](docs/en/guides/bench.md).
-- [CLI](docs/en/reference/cli.md), [configuration files](docs/en/reference/configuration.md),
-  [Rust API](docs/en/reference/api.md), [Python API](docs/en/reference/api-python.md).
-- [Architecture](docs/en/explanation/architecture.md), [conformance](docs/en/explanation/conformance.md),
-  [localization](docs/en/reference/localization.md), and [release preparation](docs/en/guides/releasing.md).
+- **Getting Started**: [Installation](docs/en/installation.md),
+  [Quick Start](docs/en/quick-start.md), and [Features](docs/en/features.md).
+- **User Guide**: [Authentication and TLS](docs/en/guides/auth-tls.md),
+  [shared subscriptions](docs/en/guides/shared-subs.md),
+  [persistence](docs/en/guides/persistence.md), [`$SYS`](docs/en/guides/sys-topic.md),
+  [configuration files](docs/en/guides/configuration.md), [CLI](docs/en/guides/cli.md),
+  and [release preparation](docs/en/guides/releasing.md).
+- **API Reference**: [Rust API](docs/en/api/rust.md),
+  [Python API](docs/en/api/python.md), [localization](docs/en/api/localization.md),
+  and [glossary](docs/en/api/glossary.md).
+- **Performance**: [benchmarks](docs/en/performance/benchmarks.md) and
+  [benchmark report](docs/en/performance/report.md).
+- **Explanation and History**: [architecture](docs/en/explanation/architecture.md),
+  [conformance](docs/en/explanation/conformance.md),
+  [ADRs](docs/en/adr/index.md), and [release evidence](docs/en/history/releases.md).
+- [Changelog](docs/en/changelog.md) and [License](docs/en/license.md).
 
 ## Quick start
 
@@ -116,14 +126,14 @@ Python `Client`, `AsyncClient`, `publish.single/multiple` accept keyword-only
 `language="en"`; `"auto"` opts into standard discovery (excluding `MQTT_LANG`).
 Read-only `client.language` exposes its immutable resolved language. Machine
 labels, commands/options/config keys, MQTT data, exceptions/causes, and exit codes
-keep their existing contracts. See [localization](docs/en/reference/localization.md).
+keep their existing contracts. See [localization](docs/en/api/localization.md).
 
 ## Layout and evidence
 
 [Architecture](docs/en/explanation/architecture.md) explains component contracts,
 purity, actors, and backpressure. [Conformance](docs/en/explanation/conformance.md)
 maps protocols to tests; [ADRs](docs/en/adr/index.md) preserve decisions;
-[benchmarks](docs/en/explanation/bench-report.md) retain dated evidence.
+[benchmark report](docs/en/performance/report.md) retains dated evidence.
 
 ## Unverified conditions
 

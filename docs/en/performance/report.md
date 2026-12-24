@@ -1,10 +1,18 @@
-# Benchmark report and performance SLOs
+---
+title: "Benchmark Report"
+description: "Historical local benchmark figures, metric definitions, SLO targets, and unverified conditions."
+tags:
+  - docs
+status: new
+---
 
-> [!NOTE]
-> Figures are **historical local measurements** on the dates shown, with
-> reproduction commands. Reference-hardware SLOs remain unverified in this environment.
+## Benchmark Report
 
-## Metric definitions
+!!! note "Historical local measurements"
+    Figures are **historical local measurements** on the dates shown, with
+    reproduction commands. Reference-hardware SLOs remain unverified in this environment.
+
+### Metric definitions
 
 $$
 \text{throughput} = \frac{\text{published}}{\text{duration}}
@@ -16,16 +24,16 @@ $$
 \text{expected\_delivered} = \text{published} \times \text{fanout}
 $$
 
-See [benchmarking](../guides/bench.md) for commands and parameters.
+See [benchmarking](benchmarks.md) for commands and parameters.
 
-## Environment
+### Environment
 
 - One Windows development machine, not the 8C/16G reference hardware.
 - `cargo build`, debug profile with `-C debug-assertions`.
 - Repository-built `mqtt broker`.
 - Tokio multi-thread runtime; each Python client owns a background-thread runtime.
 
-## Reproduction
+### Reproduction
 
 ```bash
 cargo build -p rs-mqtt-cli
@@ -44,7 +52,7 @@ Random topics/payloads with `--generate` avoid deterministic caching/deduplicati
 # Invariant report label: payload:       1024 bytes (random)
 ```
 
-## Original debug output (2026-11-22)
+### Original debug output (2026-11-22)
 
 The following original-language record is reproduced unchanged, including its
 Chinese annotation. It is evidence, not localized runtime output.
@@ -69,14 +77,14 @@ rss:           broker WorkingSet64（PowerShell `Get-Process -Name mqtt | Select
 The RSS annotation records Windows WorkingSet64: idle 7,307,264 B (PID 83392,
 2026-11-23 11:47), after-bench 9,871,360 B (PID 75296).
 
-## Interpretation
+### Interpretation
 
 - 500/s × 3s targets 1500; 1498 were published, approximately the target with a two-message window-boundary difference.
 - 7490 = 1498 × 5 deliveries; dropped 0 indicates complete QoS 1 fanout.
 - The historical p99 sample of 0.27 ms measures publisher-side work through `publish()` return. It does not establish PUBACK round-trip latency.
 - **Debug, one machine, 5 connections** does not establish release/8C16G performance.
 
-## Persistent publisher acknowledgments
+### Persistent publisher acknowledgments
 
 On 2026-12-15, a WSL2 loopback run used a release broker with redb, MQTT 3.1.1,
 one persistent publisher and one offline persistent subscriber. Each round used
@@ -100,7 +108,7 @@ ordered replay and acknowledgments, then restarts again and checks for unexpecte
 through PINGRESP. Only `status` equal to `passed` in `result.json` confirms all four rounds.
 The probe reports latency and serial rate without imposing a hardware-specific threshold.
 
-### Bounded-concurrency acknowledgments
+#### Bounded-concurrency acknowledgments
 
 `scripts/persistent_ack.py --in-flight N` keeps up to N publications in flight on the same
 redb broker instead of one. Each of the four QoS 1, 2, 2, 1 rounds still times all 128
@@ -123,7 +131,7 @@ relative measurements, not a reference-hardware SLO pass.
 python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-run --in-flight 16
 ```
 
-## SLO status
+### SLO status
 
 | SLO | Target (8C/16G, 1KiB) | Local historical measurement | Status |
 | --- | --- | --- | --- |
@@ -138,7 +146,7 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-
     environment lacks that hardware. Root `Cargo.toml` `[profile.release]`
     is the authority for current optimization settings.
 
-## Release reproduction
+### Release reproduction
 
 ```bash
 cargo build --release -p rs-mqtt-cli

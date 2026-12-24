@@ -7,16 +7,23 @@
 
 ## 文档
 
-完整文档见 [`docs/zh-CN/index.md`](docs/zh-CN/index.md)，按教程、操作指南、设计说明和参考文档组织。
+完整文档见 [`docs/zh-CN/index.md`](docs/zh-CN/index.md)，按入门指南、用户指南、API 参考、
+性能、设计说明、历史记录、更新日志与许可证组织。
 运行 `uv run scripts/docs/build.py --strict` 构建**两种语言**，输出为 `site/en` 与 `site/zh-CN`，根目录默认英文：
 
-- [快速开始](docs/zh-CN/tutorial/getting-started.md)：可运行的逐步教程。
-- [认证／TLS](docs/zh-CN/guides/auth-tls.md)、[共享订阅](docs/zh-CN/guides/shared-subs.md)、
-  [持久化](docs/zh-CN/guides/persistence.md)、[`$SYS`](docs/zh-CN/guides/sys-topic.md)、[压测](docs/zh-CN/guides/bench.md)。
-- [CLI](docs/zh-CN/reference/cli.md)、[配置文件](docs/zh-CN/reference/configuration.md)、
-  [Rust API](docs/zh-CN/reference/api.md)、[Python API](docs/zh-CN/reference/api-python.md)。
-- [架构](docs/zh-CN/explanation/architecture.md)、[协议合规](docs/zh-CN/explanation/conformance.md)、
-  [本地化](docs/zh-CN/reference/localization.md)、[发布准备](docs/zh-CN/guides/releasing.md)。
+- **入门指南**：[安装](docs/zh-CN/installation.md)、[快速开始](docs/zh-CN/quick-start.md)、
+  [功能特性](docs/zh-CN/features.md)。
+- **用户指南**：[认证与 TLS](docs/zh-CN/guides/auth-tls.md)、[共享订阅](docs/zh-CN/guides/shared-subs.md)、
+  [持久化](docs/zh-CN/guides/persistence.md)、[`$SYS`](docs/zh-CN/guides/sys-topic.md)、
+  [配置文件](docs/zh-CN/guides/configuration.md)、[命令行工具](docs/zh-CN/guides/cli.md)、
+  [发布准备](docs/zh-CN/guides/releasing.md)。
+- **API 参考**：[Rust API](docs/zh-CN/api/rust.md)、[Python API](docs/zh-CN/api/python.md)、
+  [本地化](docs/zh-CN/api/localization.md)、[词汇表](docs/zh-CN/api/glossary.md)。
+- **性能**：[基准测试](docs/zh-CN/performance/benchmarks.md)、[性能报告](docs/zh-CN/performance/report.md)。
+- **设计说明与历史**：[架构](docs/zh-CN/explanation/architecture.md)、
+  [协议合规](docs/zh-CN/explanation/conformance.md)、[ADR](docs/zh-CN/adr/index.md)、
+  [发布证据](docs/zh-CN/history/releases.md)。
+- [更新日志](docs/zh-CN/changelog.md)与[许可证](docs/zh-CN/license.md)。
 
 ## 快速开始
 
@@ -111,13 +118,13 @@ CLI `--lang auto|en|zh-CN` 优先于 `MQTT_LANG`、标准区域环境、平台�
 `--lang auto` 采用自动发现。Python `Client`、`AsyncClient`、`publish.single/multiple`
 接受仅关键字参数 `language="en"`；`"auto"` 显式启用标准发现，不读取 `MQTT_LANG`。
 只读 `client.language` 返回不可变的解析结果。机器标签、命令／选项／配置键、MQTT 数据、
-异常／原因链及退出码保持原有契约。详见[本地化](docs/zh-CN/reference/localization.md)。
+异常／原因链及退出码保持原有契约。详见[本地化](docs/zh-CN/api/localization.md)。
 
 ## 布局
 
 见[架构](docs/zh-CN/explanation/architecture.md)（模块契约、纯度边界、Actor 模型、背压）。
 [协议合规](docs/zh-CN/explanation/conformance.md)映射测试，[ADR](docs/zh-CN/adr/index.md)保留决策，
-[性能报告](docs/zh-CN/explanation/bench-report.md)保留带日期的证据。
+[性能报告](docs/zh-CN/performance/report.md)保留带日期的证据。
 
 ## 未验证项
 

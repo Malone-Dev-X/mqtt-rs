@@ -1,18 +1,26 @@
-# Persistence with redb
+---
+title: "Persistence with redb"
+description: "Enable redb-backed broker persistence, retained data, sessions, and crash recovery."
+tags:
+  - docs
+status: new
+---
+
+## Persistence with redb
 
 Keep **committed** sessions, offline messages, outbound exchanges, inbound persisted state,
 and retained messages across broker restarts. The default backend is memory and
 does not survive a crash. The optional `redb-store` feature supplies embedded KV storage (ADR-0012).
 
-## 1. Enable storage
+### 1. Enable storage
 
 ```bash
 cargo build -p rs-mqtt-cli --features redb-store
 ```
 
-> [!NOTE]
-> The CLI's `redb-store` feature enables the broker backend.
-> Selecting `Redb` without this feature fails startup before any listener binds.
+!!! note "redb-store feature"
+    The CLI's `redb-store` feature enables the broker backend.
+    Selecting `Redb` without this feature fails startup before any listener binds.
 
 Programmatic Rust configuration:
 
@@ -33,10 +41,10 @@ CLI configuration (`--config broker.toml`, serde externally tagged representatio
 store_backend = { redb = "data.mqtt.redb" }
 ```
 
-See [configuration files](../reference/configuration.md) for all broker TOML fields, defaults,
+See [configuration files](configuration.md) for all broker TOML fields, defaults,
 and CLI override behavior.
 
-## 2. Semantics
+### 2. Semantics
 
 - Session metadata stores the principal and complete subscription options, including
   QoS, No Local, RAP, Retain Handling and Subscription Identifier. Filter strings keep
@@ -87,7 +95,7 @@ and CLI override behavior.
   On quota rejection, a PUBLISH with RETAIN=1 is refused: QoS 1 replies PUBACK `0x97`,
   QoS 2 replies PUBREC `0x97`; existing retained values are left unmodified.
 
-## 3. Verification and limits
+### 3. Verification and limits
 
 - `redb_stores_survive_restart` writes, drops, reopens, and checks all four categories.
 - `tests/persistence.rs` also completes real QoS 1/2 exchanges after reopening redb,
@@ -132,7 +140,7 @@ and CLI override behavior.
   points, physical filesystem exhaustion, or SLO-scale durable throughput. Storage calls are
   synchronous in the actor; their latency still needs measurement.
 
-## Related
+### Related
 
 - [Architecture](../explanation/architecture.md): `SessionStore`, `MessageStore`, and `RetainedStore`.
 - [Conformance](../explanation/conformance.md): persistence and crash replay regression tests.
