@@ -54,44 +54,48 @@ cargo build -p rs-mqtt-cli
 # 报告 payload 行标注：payload:       1024 bytes (random)
 ```
 
-### 实测原始输出（debug，2026-11-22）
+### 实测原始输出（debug，2026-12-25）
 
 ```text
 == bench report ==
 connections:   5
+subscribers:   5 (actual: 5)
 fanout:        5
 qos:           1
 payload:       1024 bytes
 rate/target:   500/s
 duration:      3s
-published:     1498
-delivered:     7490
+
+published:     1495
+delivered:     7475  (100.0% of 7475 expected)
 dropped:       0
-throughput:    499.3 msg/s
-p50 latency:   0.09 ms
-p99 latency:   0.27 ms
-rss:           broker WorkingSet64（PowerShell `Get-Process -Name mqtt | Select-Object Id, WorkingSet64`，Windows 实测）：idle 7,307,264 B（PID 83392，2026-11-23 11:47），after-bench 9,871,360 B（PID 75296）
+throughput:    498.3 msg/s
+latency samples: 1495/1495
+p50 latency:   0.08 ms
+p99 latency:   0.26 ms
+rss:           unavailable
+rss (broker WorkingSet64): idle 15,794,176 B（PID 47712，2026-12-25），after-bench 20,553,728 B（PID 47712）
 ```
 
 ### 解读
 
-- 目标速率 500/s × 3s = 1500，实际 published 1498（≈ 达成，末秒边界损失 2 条）。
-- delivered 7490 = 1498 × 5（fanout），**无丢弃**（dropped 0），QoS1 扇出完整。
-- 历史 p99 样本 0.27 ms 计时至发布端 `publish()` 返回，无法据此推断 PUBACK 往返耗时。
+- 目标速率 500/s × 3s = 1500，实际 published 1495（≈ 达成，末秒边界损失 5 条）。
+- delivered 7475 = 1495 × 5（fanout），**无丢弃**（dropped 0），QoS1 扇出完整；报告标注 expected 的 100.0%。
+- 本次 p99 样本 0.26 ms 计时至发布端 `publish()` 返回，无法据此推断 PUBACK 往返耗时。
 - 本数字为 **debug 构建 + 单开发机 + 5 连接**，**不可外推**到 release/8C16G SLO。
 
 ### 持久会话发布确认耗时
 
-2026-12-15 在 WSL2 回环使用启用 redb 的 release broker、MQTT 3.1.1、一个持久发布端和一个离线持久订阅端。
+2026-12-25 在 WSL2 回环（原生 Linux 文件系统）使用启用 redb 的 release broker、MQTT 3.1.1、一个持久发布端和一个离线持久订阅端。
 每轮新建数据库，串行发送 128 条 1024 字节载荷。从发送 PUBLISH 开始计时，QoS 1 计至 PUBACK，
-QoS 2 计至 PUBCOMP。QoS 1 两轮 p99 分别为 11.015 和 15.631 ms，QoS 2 分别为 14.767 和 9.857 ms。
+QoS 2 计至 PUBCOMP。QoS 1 两轮 p99 分别为 4.023 和 4.328 ms，QoS 2 分别为 3.805 和 4.689 ms。
 每轮重启后订阅端恢复会话，按顺序收齐 128 条载荷。回放耗时单独排除。每次仅一条消息在途，结果仅反映串行确认延迟。
 
-在 Linux 上复跑时，请在待测文件系统上指定一个尚不存在的输出目录。
+在 Linux 上复跑时，请在待测文件系统上指定一个尚不存在的输出目录（2026-12-25 实测使用 WSL2 原生 Linux 文件系统的 `/tmp`）。
 
 ```bash
 cargo build --locked --release -p rs-mqtt-cli --features redb-store
-python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-run
+python3 scripts/persistent_ack.py --cli target/release/mqtt --output /tmp/ack-run
 ```
 
 脚本复制二进制，在四轮测量（QoS 1、2、2、1）前后核对 SHA-256，每轮的 `samples.json` 保存原始纳秒样本。
@@ -102,20 +106,20 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-
 
 `scripts/persistent_ack.py --in-flight N` 在同一个 redb broker 上让最多 N 条发布同时处理，而非单条在途。
 四轮 QoS 1、2、2、1 各自仍对全部 128 条 1024 字节载荷计至最终 PUBACK 或 PUBCOMP，再重启确认按序回放。
-2026-12-16 在 WSL2 回环以 release 构建，持续速率随窗口增大而上升后趋于平台：
+2026-12-25 在 WSL2 回环原生文件系统以 release 构建运行，持续速率如下：
 
 | 在途数 | QoS 1 | QoS 2 |
 | --- | --- | --- |
-| 1（串行） | 495–514 msg/s | 444–460 msg/s |
-| 4 | 323–355 | 400–412 |
-| 8 | 384–409 | 439–444 |
-| 16 | 421–472 | 441–449 |
+| 1（串行） | 501–531 msg/s | 469–543 msg/s |
+| 4 | 424–431 | 418–422 |
+| 8 | 463–510 | 461–477 |
+| 16 | 483–529 | 441–486 |
 
-16 条在途附近的平台表明，在 1 KiB 下持久写入路径而非发布者流水化是主要限制，更深的窗口增益有限。
+所有窗口大致保持在 418–543 msg/s；本次运行中更深的窗口未提升持续速率，表明在 1 KiB 下持久写入路径而非发布者流水化是主要限制。
 以上为回环相对测量，不构成参考硬件 SLO 通过。
 
 ```bash
-python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-run --in-flight 16
+python3 scripts/persistent_ack.py --cli target/release/mqtt --output /tmp/ack-run --in-flight 16
 ```
 
 ### SLO 达成状态
@@ -123,8 +127,8 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-
 | SLO 指标 | 目标（8C/16G, 1KiB） | 本环境 | 状态 |
 |---|---|---|---|
 | 并发连接 ≥ 50,000 稳定 30 min | 50k × 30min | 实测 5–20 连接（debug） | **未验证**（无参考硬件） |
-| QoS0 吞吐 ≥ 100,000 msg/s | 100k | 本机实测：`target/release/mqtt.exe bench -u mqtt://127.0.0.1:18845 --connections 20 --rate 25000 --duration 5 --qos 0 --payload-size 1024 --fanout 1`（release 构建）：published 52,573、throughput **10,514.6 msg/s**、delivered 1,051,460（100%）、dropped 0（2026-11-23） | **未达 SLO**（本机边界，需按下方 release 构建提示在参考硬件复现） |
-| QoS1 端到端 ≥ 20,000 msg/s，P99 ≤ 50ms @ 10k | 20k / 50ms | 发布端 p99 0.27ms（2026-11-22 debug 实测，非端到端）；本机端到端 ≥20k/s（QoS0 实测 10.5k/s 下无阻塞交付路径验证） | **未验证**（需参考硬件复现） |
+| QoS0 吞吐 ≥ 100,000 msg/s | 100k | 本机实测：`target/release/mqtt.exe bench -u mqtt://127.0.0.1:18845 --connections 20 --rate 25000 --duration 5 --qos 0 --payload-size 1024 --fanout 1`（release 构建）：published 124,980、throughput **24,996.0 msg/s**、delivered 1,288,007（expected 124,980 的 1030.6%）、dropped 0（2026-12-25） | **未达 SLO**（本机边界，需按下方 release 构建提示在参考硬件复现） |
+| QoS1 端到端 ≥ 20,000 msg/s，P99 ≤ 50ms @ 10k | 20k / 50ms | 发布端 p99 0.26ms（2026-12-25 debug 实测，非端到端）；本次 release 的 QoS0 本机实测 24,996.0 msg/s 也不构成 QoS1 端到端 SLO 测量 | **未验证**（需参考硬件复现） |
 | 24h 浸泡 RSS 漂移 < 5%，fd 泄漏 = 0 | — | 未运行 24h | **未验证** |
 
 !!! warning "SLO 达成注意（验证纪律）"

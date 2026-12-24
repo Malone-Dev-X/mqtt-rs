@@ -174,8 +174,8 @@ zh-CN = "docs/zh-CN/performance/report.md"
 title_en = "Benchmark Report"
 title_zh = "性能报告"
 section = "performance"
-source_sha256 = "f271fafe2ca8006b461fd7719f1027eb4cf73069ee950089fd34e73ee847c6fb"
-translation_sha256 = "5cef5c08dc95f62ac24ed4c6c67629deb3a6d25cb82a53070859e7c5307089c2"
+source_sha256 = "4799af290595c530a90e5c89e83e88dc03e0b5488ba63374b7fe8675889aaf85"
+translation_sha256 = "7642d8e4c5f6adfb186a616f8323848ab31597541c1392cacf920fe35e0a218a"
 
 [[pages]]
 id = "architecture"
