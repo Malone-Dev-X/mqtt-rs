@@ -1,4 +1,12 @@
-# Architecture decision records
+---
+title: "Architecture Decisions"
+description: "Index of architecture decision records ADR-0001 through ADR-0019 and links to the original Chinese evidence."
+tags:
+  - docs
+status: new
+---
+
+## Architecture Decisions
 
 The original ADRs are **Chinese historical records**. They retain their original
 facts, status, counts, and references. This English index translates their subjects;

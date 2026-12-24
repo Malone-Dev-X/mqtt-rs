@@ -1,4 +1,12 @@
-# MQTT implementation comparison
+---
+title: "Implementation Comparison"
+description: "Compare mqtt-rs components and APIs with other MQTT protocol libraries, codecs, clients, CLIs, and Paho."
+tags:
+  - docs
+status: new
+---
+
+## Implementation Comparison
 
 Compare responsibilities, protocols, runtime models, and API behavior before
 reusing a component. Similar names do not establish inheritance, compatibility,
@@ -6,7 +14,7 @@ or interchangeability. External evidence was checked on **2026-11-27**, using th
 versions listed below and Paho's official Python 2.x docs. mqtt-rs evidence refers
 to the `0.1.0` candidate and historical local tests.
 
-## Component layers
+### Component layers
 
 | Implementation | Primary role | Relationship to mqtt-rs |
 | --- | --- | --- |
@@ -29,7 +37,7 @@ not prove a no-standard-library target build.
 Old metadata for one Actix codec release does not establish that the whole Actix
 MQTT ecosystem is unmaintained. `mqtt-codec 0.3.0` is not the entire `actix-mqtt` project.
 
-## CLI capabilities
+### CLI capabilities
 
 | Capability | cyloncore `mqtt-cli 0.1.0` | mqtt-rs `mqtt` |
 | --- | --- | --- |
@@ -43,7 +51,7 @@ A small independent CLI may suffice for client-only use. Combining a broker,
 client, and benchmark binary helps end-to-end debugging; it does not establish
 superior performance or stability.
 
-## Python and Paho
+### Python and Paho
 
 Both connect, publish, subscribe, and invoke callbacks; both cover MQTT
 3.1/3.1.1/5.0, QoS 0/1/2, Will, retained messages, and TLS. Main differences are
@@ -68,7 +76,7 @@ QoS 2 handling or one passing test does not establish application end-to-end
 exactly-once behavior across arbitrary crashes. No common workload/hardware
 measurement exists here, so no throughput/latency ranking is claimed.
 
-## Selection and evidence
+### Selection and evidence
 
 - For protocol/codec reuse, compare versions, `no_std` target, and runtime dependencies in both projects.
 - Paho is a direct Python functional reference; check our background threads, SUBACK waits, and verified platforms.
@@ -77,9 +85,9 @@ measurement exists here, so no throughput/latency ranking is claimed.
   3.15t each had 101 passed / 13 skipped. Public tests default off; these numbers
   do not establish public transport or long-term production validation.
 
-See [interop](interop.md), [conformance](conformance.md), and [Python API](../reference/api-python.md).
+See [interop](interop.md), [conformance](conformance.md), and [Python API](../api/python.md).
 
-## Sources
+### Sources
 
 1. [akasamq mqtt-proto 0.4.0](https://crates.io/crates/mqtt-proto/0.4.0),
    [published README](https://docs.rs/crate/mqtt-proto/0.4.0/source/README.md).

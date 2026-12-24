@@ -79,7 +79,7 @@ callback signatures, and MQTT data remain unchanged. Python/PyO3 conversion
 errors, user exceptions, and opaque system/dependency details are not translated.
 
 The complete English API descriptions are in repository
-`docs/en/reference/api-python.md`; signatures are read from the single `.pyi`
+`docs/en/api/python.md`; signatures are read from the single `.pyi`
 source at build time.
 
 ## Validation and release scope

@@ -1,11 +1,19 @@
-# Python API reference
+---
+title: "Python API"
+description: "Python API reference for pyrs_mqtt: Client, AsyncClient, Events, Message, SubscribeOptions, publish helpers, and error semantics."
+tags:
+  - docs
+status: new
+---
+
+## Python API
 
 The signatures below are read from `crates/mqtt-py/pyrs_mqtt.pyi` at build time.
 The wheel ships the same public typing surface as `pyrs_mqtt/__init__.pyi`.
 English and Chinese share one qualified symbol inventory and one signature source.
 Descriptions here are maintained separately from canonical English runtime docstrings.
 
-## Connection and waiting semantics
+### Connection and waiting semantics
 
 `Client.connect()` and `AsyncClient.connect()` wait for background runtime/engine
 initialization, not necessarily a successful broker CONNACK. Use `on_connect` to
@@ -78,7 +86,7 @@ Retain Handling accepts 0, 1 or 2. Shared subscriptions reject No Local.
 `Events.next()` yields an empty `Message` on background disconnect. Connection and publication
 completion use callbacks. Closing the channel returns `None`.
 
-## Language and error boundaries
+### Language and error boundaries
 
 Constructors and one-shot helpers accept keyword-only `language="en"`.
 `"zh-CN"` selects Chinese; `"auto"` explicitly opts into environment/platform
@@ -94,6 +102,6 @@ behavior. Topics, payload bytes, properties, and credentials used by the client
 are unchanged. Enhanced-authentication callback internals remain private.
 See [localization](localization.md).
 
-## Public symbols
+### Public symbols
 
 <!-- API:PYTHON -->

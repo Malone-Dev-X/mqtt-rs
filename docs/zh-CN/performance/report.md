@@ -1,9 +1,18 @@
-# Bench 报告（性能 SLO）
+---
+title: "性能报告"
+lang: zh-CN
+description: "历史本机实测数据、指标定义、SLO 目标与未验证条件。"
+tags:
+  - docs
+status: new
+---
 
-> [!NOTE]
-> 本报告数字为所标日期的**本机实测**，附复现命令；参考硬件 SLO 在本环境**未验证**。
+## 性能报告
 
-## 关键指标（数学化定义）
+!!! note "历史本机实测"
+    本报告数字为所标日期的**本机实测**，附复现命令；参考硬件 SLO 在本环境**未验证**。
+
+### 关键指标（数学化定义）
 
 先定义一次验收的量化项：
 
@@ -17,16 +26,16 @@ $$
 \text{expected\_delivered} = \text{published} \times \text{fanout}
 $$
 
-（更多压测命令与参数说明见[压测与性能门禁](../guides/bench.md)。）
+（更多压测命令与参数说明见[压测与性能门禁](benchmarks.md)。）
 
-## 环境
+### 环境
 
 - 主机：单开发机（Windows，非参考硬件 8C/16G）
 - 构建：`cargo build`（debug profile，含 `-C debug-assertions`）
 - broker：`mqtt broker`（本仓库构建）
 - 依赖：tokio multi-thread runtime（每个客户端独立线程运行时）
 
-## 复现命令
+### 复现命令
 
 ```bash
 cargo build -p rs-mqtt-cli
@@ -45,7 +54,7 @@ cargo build -p rs-mqtt-cli
 # 报告 payload 行标注：payload:       1024 bytes (random)
 ```
 
-## 实测原始输出（debug，2026-11-22）
+### 实测原始输出（debug，2026-11-22）
 
 ```text
 == bench report ==
@@ -64,14 +73,14 @@ p99 latency:   0.27 ms
 rss:           broker WorkingSet64（PowerShell `Get-Process -Name mqtt | Select-Object Id, WorkingSet64`，Windows 实测）：idle 7,307,264 B（PID 83392，2026-11-23 11:47），after-bench 9,871,360 B（PID 75296）
 ```
 
-## 解读
+### 解读
 
 - 目标速率 500/s × 3s = 1500，实际 published 1498（≈ 达成，末秒边界损失 2 条）。
 - delivered 7490 = 1498 × 5（fanout），**无丢弃**（dropped 0），QoS1 扇出完整。
 - 历史 p99 样本 0.27 ms 计时至发布端 `publish()` 返回，无法据此推断 PUBACK 往返耗时。
 - 本数字为 **debug 构建 + 单开发机 + 5 连接**，**不可外推**到 release/8C16G SLO。
 
-## 持久会话发布确认耗时
+### 持久会话发布确认耗时
 
 2026-12-15 在 WSL2 回环使用启用 redb 的 release broker、MQTT 3.1.1、一个持久发布端和一个离线持久订阅端。
 每轮新建数据库，串行发送 128 条 1024 字节载荷。从发送 PUBLISH 开始计时，QoS 1 计至 PUBACK，
@@ -89,7 +98,7 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-
 脚本核对 Session Present、回放顺序和协议确认，再次重启后检查收到 PINGRESP 前是否出现额外投递。
 仅当 `result.json` 的 `status` 为 `passed` 时，四轮检查才全部通过。延迟和串行速率供分析，未设置硬件相关阈值。
 
-### 有界并发确认
+#### 有界并发确认
 
 `scripts/persistent_ack.py --in-flight N` 在同一个 redb broker 上让最多 N 条发布同时处理，而非单条在途。
 四轮 QoS 1、2、2、1 各自仍对全部 128 条 1024 字节载荷计至最终 PUBACK 或 PUBCOMP，再重启确认按序回放。
@@ -109,7 +118,7 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-
 python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-run --in-flight 16
 ```
 
-## SLO 达成状态
+### SLO 达成状态
 
 | SLO 指标 | 目标（8C/16G, 1KiB） | 本环境 | 状态 |
 |---|---|---|---|
@@ -123,7 +132,7 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output target/ack-
     以上 SLO 达成须在参考硬件（8C/16G）release 构建下复现；本环境无该硬件，因此标注「未验证」。
     当前 release 优化设置以根 `Cargo.toml` 的 `[profile.release]` 为准；复现命令见下文。
 
-## release 构建复现提示
+### release 构建复现提示
 
 ```bash
 cargo build --release -p rs-mqtt-cli

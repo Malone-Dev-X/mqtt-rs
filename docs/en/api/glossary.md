@@ -1,6 +1,14 @@
-# 英文／简体中文词汇表
+---
+title: "Glossary"
+description: "English and Simplified Chinese terminology used across the mqtt-rs documentation."
+tags:
+  - docs
+status: new
+---
 
-| English | 简体中文 | 固定拼写／用法 |
+## Glossary
+
+| English | 简体中文 | Protected spelling / usage |
 | --- | --- | --- |
 | retained message | 保留消息 | `retain`; empty retained payload deletes the value / 空保留载荷删除保留值 |
 | Will / Last Will | 遗嘱 | `LastWill`, `WillDelayInterval` |

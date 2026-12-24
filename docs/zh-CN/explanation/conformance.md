@@ -1,11 +1,20 @@
-# 协议正确性清单映射
+---
+title: "协议合规"
+lang: zh-CN
+description: "MQTT 3.1、3.1.1、5.0 特性与实现路径、回归测试及历史覆盖率的映射。"
+tags:
+  - docs
+status: new
+---
+
+## 协议合规
 
 > 每个条目对应实现路径或回归测试。未实现能力与当前环境未验证项分别标注。
 > 测试分布：`crates/mqtt-{proto,codec,session,router,broker,client,transport}/` 与集成测试 `crates/mqtt-broker/tests/integration.rs`。
 > 本页保留历次实现与验收记录；历史测试数、覆盖率和环境限制不代表新一次复验结果。
 > 当前候选的源码提交、完整测试数与验证范围以[发布验证记录](../history/releases.md)为准。
 
-## 帧与编码
+### 帧与编码
 
 | 条目 | 测试 | 状态 |
 |---|---|---|
@@ -30,7 +39,7 @@
 - broker `sys_topic/tests.rs` 验证超限 `$SYS` 更新不会占用后续可容纳更新所需的队列位置，
   接收方相互隔离，并在精确匹配边界检查中计入 Subscription Identifier。
 
-## 主题
+### 主题
 
 | 条目 | 测试 | 状态 |
 |---|---|---|
@@ -40,7 +49,7 @@
 | `$` 主题对首层通配符免疫 | `system_topic_immune_to_leading_wildcards`, `topic_filter_system_isolation` | 已覆盖 |
 | 空主题非法 | `topic_filter_hash_position`(空→错) | 已覆盖 |
 
-## QoS
+### QoS
 
 | 条目 | 测试 | 状态 |
 |---|---|---|
@@ -51,7 +60,7 @@
 | QoS0 立即投递不占 inflight | `qos0_immediate_deliver_no_inflight` | 已覆盖 |
 | QoS1 出站落盘→PUBACK | `qos1_inbound_persist_deliver_puback` | 已覆盖 |
 
-## 保留与遗嘱
+### 保留与遗嘱
 
 | 条目 | 测试 | 状态 |
 |---|---|---|
@@ -61,7 +70,7 @@
 | Will Delay 取自 Will 属性，受 Session Expiry 限制。DISCONNECT 0x04 请求发布遗嘱。 | `actor::tests::will_lifecycle`、CLI `persistence::will` | 已覆盖强制终止进程后的 redb 恢复 |
 | v3 存活投递 retain=0 | `retained_message_delivered_on_new_subscribe` | 已覆盖 |
 
-### 重启后的延迟遗嘱
+#### 重启后的延迟遗嘱
 
 连接断开后，redb 保存待发布的遗嘱、发布者身份和绝对截止时间。停机时间计入延迟。
 恢复订阅后，所有监听器共享一次恢复流程。broker 在接受连接前处理已到期的遗嘱，未到期的仅等待剩余时间。
@@ -78,7 +87,7 @@
 自定义存储在扇出后、删除记录前崩溃仍可能重投。内存存储仅在进程内有效。
 自定义 `SessionStore` 需实现 `save_will`、`list_wills` 和 `delete_will` 才能跨进程恢复。
 
-## 会话与心跳
+### 会话与心跳
 
 | 条目 | 测试 | 状态 |
 |---|---|---|
@@ -89,7 +98,7 @@
 | 空 client_id 由服务端分配**唯一** id | `anonymous_clients_get_unique_ids`（两匿名连接独立存活+路由） | 已覆盖（§3.1.3.1；v3 empty+cleanSession=0 仍拒绝） |
 | Clean Start / Session Expiry 全组合 | 会话注册表持久化路径（store trait） | 部分覆盖；redb 重启保留另有专门回归 |
 
-## MQTT 5.0 专项
+### MQTT 5.0 专项
 
 | 条目 | 测试 | 状态 |
 |---|---|---|
@@ -112,7 +121,7 @@
 | 不允许属性逐消息拒绝（§3.1.5） | `disallowed_property_on_publish_rejected`（PUBLISH 带 SessionExpiryInterval→`PropertyNotAllowed`）+ `validate_packet_properties`（12 组 OASIS 允许集，A27） | 已覆盖 |
 | Payload Format Indicator 值>1 拒绝 | `payload_format_indicator_gt_1_rejected`（decode PFI>1→Malformed，OASIS §3.2.4.4） | 已覆盖 |
 
-## 背压与离线
+### 背压与离线
 
 | 条目 | 测试 | 状态 |
 |---|---|---|
@@ -162,7 +171,7 @@
 >   `enqueue_offline` 捕获 `expiry_from_props`，使离线消息携带过期时刻
 >   （`message_expiry_background_purge`）。
 
-## 测试分层
+### 测试分层
 
 当前 workspace 门禁使用全特性与锁定依赖；按名安全回归必须实际执行通过的测试，
 空匹配视为门禁失败。依赖策略检查同时执行来源、许可证与安全通告检查。
@@ -190,7 +199,7 @@ PowerShell 探测脚本 `check-workers.ps1`、`check-workers-default.ps1` 和
 | 浸泡 24h（RSS<5%/fd=0） | `scripts/longrun.py`：比较预热末尾和测量末尾的 RSS 中位数，活跃 fd 不变，退出后回落至空载基线 | 以本地完整结果为准；参考硬件 SLO 仍未验证 |
 | 持续负载「无泄漏/无无界增长」（本地可跑） | `crates/mqtt-broker/examples/soak.rs`：纯引擎 Router+Session 灌入 100k 消息 × 400 订阅者（字面/+/#/共享混合，QoS1），断言路由 distinct 过滤器数恒定（508→508）+ 会话 inflight 峰值 ≤ 配额（0≤32）→ 无状态增长/无死锁；release 数秒 | 已覆盖（本环境实跑 PASS） |
 
-### 本地连续 fuzz 与 soak
+#### 本地连续 fuzz 与 soak
 
 在 Linux 仓库根目录执行。所有模式需要稳定版 Rust/Cargo；以下命令使用 `uv` 运行脚本。
 `both` 和 `fuzz` 还需要 nightly、cargo-fuzz、支持 C++11 的编译器及 sanitizer 支持；
@@ -239,7 +248,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 均判失败。`preparing`、`running` 仅表示进度，`passed` 才表示完成。
 完整执行期间须保持机器和 WSL 运行；缩短时长和连接数只能验证驱动，不能替代 24h 长跑。
 
-## 客户端确认与连接回归（2026-12-09）
+### 客户端确认与连接回归（2026-12-09）
 
 | 契约 | 实现 | 回归覆盖 |
 | --- | --- | --- |
@@ -253,7 +262,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 （2026-12-14，72/72）。完整增强认证（无内置算法，也不提供 Python／CLI 回调桥接）与长期
 生产 SLO 验证仍受上文限制。
 
-## 历史覆盖率记录
+### 历史覆盖率记录
 
 > **约定说明**：crate 目录约定（logic 文件纯净，测试代码位于同级 `src/**/tests.rs`）
 > 起，`cargo llvm-cov` 的「crate 行覆盖率」按 **lib 目标** 度量，不含仅含测试代码的文件。
@@ -272,7 +281,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
   v3.1.1/v5 版本保真收紧（SUBSCRIBE 保留位、CONNACK 标志位、SUBACK/UNSUBACK 原因码）+ 解码器不 panic 基线（随机 fuzz + 穷举截断前缀）。
 - 门禁以 `cargo llvm-cov`（WSL 或 Windows + llvm-tools 均可）行指标度量；本仓 Windows 实测 `cargo llvm-cov -p rs-mqtt-codec` = 97.95% 行 / 100% 函数。
 
-## CLI 契约
+### CLI 契约
 
 | 条目 | 实现 | 验证 |
 |---|---|---|
@@ -293,7 +302,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 | CLI 验收集成测试（CLI 规范 §8：成功/错误/流隔离/非 TTY 降级/NO_COLOR/补全/参数错误） | `crates/mqtt-cli/tests/cli.rs`（spawn 构建产物 + 子进程 broker，7 用例） | `cargo test -p rs-mqtt-cli --test cli`（7/7） |
 | Release 分发（CLI 规范 §6）：`[profile.release]` `strip=true` + `lto=true` | 根 `Cargo.toml` | release 构建实跑 |
 
-## 客户端认证、遗嘱与类型存根
+### 客户端认证、遗嘱与类型存根
 
 | 条目 | 实现 | 验证 |
 |---|---|---|
@@ -305,7 +314,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 > pyo3-stub-gen 0.23.3 在 abi3-py39 地板下编译失败（`PyEncodingWarning` 被 pyo3 0.30.1 隐藏，`#[cfg(Py_3_10)]`），
 > 因此移除了该生成依赖，改为手工维护公开 `.pyi`；此处保留编译失败的历史背景。
 
-## Python 回调、连接参数与 broker 功能
+### Python 回调、连接参数与 broker 功能
 
 | 条目 | 实现 | 验证 |
 |---|---|---|
@@ -325,7 +334,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
     具体命令见[发布指南](../guides/releasing.md)；
     TLS 单向握手已实测（B3，`test_tls.py`）；mTLS（`--tls-client-ca` 侧要求 client 出示证书，`tls_set(ca, client.crt, client.key)` 实测往返）。
 
-## 协议与传输集成回归
+### 协议与传输集成回归
 
 | 条目 | 实现 | 验证 |
 |---|---|---|

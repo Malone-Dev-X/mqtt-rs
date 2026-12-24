@@ -1,9 +1,18 @@
-# 跨 Broker/Client 互操作与回归基线
+---
+title: "互操作"
+lang: zh-CN
+description: "Broker／Client 互操作矩阵、回归基线、外部工具验证与公网 broker 结果。"
+tags:
+  - docs
+status: new
+---
+
+## 互操作
 
 > 本页列出 QoS 边界、恶意报文、半包/粘包和异常断开的回归用例，
 > 区分仓库内闭环测试、历史外部联调结果与尚未验证的组合。
 
-## 0.1.0 能力矩阵
+### 0.1.0 能力矩阵
 
 下表汇总 mqtt-rs 和 Mosquitto 的本地互操作结果。每项通过均限于所列场景。破折号表示该版本无此协议字段。
 
@@ -23,7 +32,7 @@
 Rust 客户端已通过 Mosquitto 的 MQTT 5 首次增强认证。故障注入范围见[持久化指南](../guides/persistence.md)。
 连续 24 小时浸泡、参考硬件 SLO、远程 CI 和最终跨平台产物仍需单独验收。
 
-## 1. CI 回归基线（仓库内闭环，每次 PR 必跑）
+### 1. CI 回归基线（仓库内闭环，每次 PR 必跑）
 
 `cargo test --workspace` 下的跨连接/边缘用例即本基线（`.github/workflows/ci.yml` `interop-regression` job 显式再跑一次并命名）：
 
@@ -45,7 +54,7 @@ Rust 客户端已通过 Mosquitto 的 MQTT 5 首次增强认证。故障注入�
 
 仓库已配置跨连接回归用例和 `interop-regression` CI job；真实远程 runner 的执行状态须另行核对。
 
-## 2. 外部工具矩阵（WSL / 手动，附证据）
+### 2. 外部工具矩阵（WSL / 手动，附证据）
 
 外部 broker/client 需单独准备运行环境。下表保留历史 WSL／本机联调证据，不代表真实远程 CI 已执行：
 
@@ -67,7 +76,7 @@ Rust 客户端已通过 Mosquitto 的 MQTT 5 首次增强认证。故障注入�
 - Paho 在 TCP、TLS、WS、WSS 上验证 MQTT 5 QoS 2 二进制载荷和重复用户属性，TLS 与 WSS 使用 CA 校验证书。
   TCP 另测 MQTT 3.1.1 持久会话重放、异常断开后的遗嘱和手动 PUBACK 下的 MQTT 5 Receive Maximum 1。
 
-### 在线双向验证
+#### 在线双向验证
 
 使用上述依赖及支持 WebSocket 的 Mosquitto，在仓库根目录运行以下命令。
 
@@ -82,7 +91,7 @@ Rust 客户端与 Paho 分别经 Mosquitto 和 mqtt-rs 交换请求与响应。�
 MQTT 5 另核对内容类型、关联数据和重复用户属性。每个 broker 还通过五组 TCP 检查，覆盖三个版本的遗嘱与离线 QoS 2 重放、保留消息清除和 MQTT 5 Receive Maximum 1。
 Paho 观察端收到遗嘱后才发布离线消息。MQTT 5 将会话过期间隔设为 60 秒，MQTT 3.1 通过免订阅重放验证会话恢复。
 
-### 独立 TCP 验证
+#### 独立 TCP 验证
 
 | 本地 broker | 三版本双向 QoS 0/1/2 | 3.1.1 持久会话遗嘱及离线重放 | MQTT 5 窗口为 1，PUBACK 后 5 秒内投递 | Rust 自动重连已验证版本 |
 | --- | --- | --- | --- | --- |
@@ -121,7 +130,7 @@ NanoMQ 0.25.7 原始报文复测确认，MQTT 3.1.1 持久会话缓存路径跳�
 验证 PUBACK 释放窗口后立即投递排队的 MQTT 5 消息。遗嘱发布在连接循环结束后执行，不依赖会话缓存；
 PUBACK 处理直接排空发送队列，1 秒 tick 仅作兜底。两项测试均做过变异验证：对持久会话抑制遗嘱或移除排空调用都会使其失败。
 
-### MQTT 5 首次增强认证
+#### MQTT 5 首次增强认证
 
 Rust 客户端在回环地址通过 Mosquitto 2.0.18 的 `mirror` 交互。`interop_auth` 核对逆序二进制挑战，
 发送上游测试向量，检查最终认证数据为空，并要求同时收到 QoS 1 消息和 PUBACK。
@@ -142,7 +151,7 @@ mosquitto -v -c "$fixture/broker.conf"
 在另一终端运行 `cargo run --locked -p rs-mqtt-client --example interop_auth -- 35953`，完成后停止临时 broker。
 该测试配置仅用于回环地址。
 
-### 公网矩阵
+#### 公网矩阵
 
 公网验证由 `crates/mqtt-py/tests/test_public_broker.py`（TCP）与 `test_public_transport.py`
 （TLS、WS、WSS）覆盖：
@@ -168,7 +177,7 @@ Mosquitto 的 8886 使用公共 CA，8883 需经 `tls_set` 提供运营方 CA。
 整体替换该信任库，空 `ca_pem` 仍按配置错误拒绝，证书校验从未关闭。
 `client_without_ca_trusts_bundled_public_roots` 固定默认信任库非空。
 
-## 3. 回归纪律
+### 3. 回归纪律
 
 - 新增跨连接/边缘语义时，同 PR 补充闭环集成测试并更新本表。
 - 协议行为以 OASIS 规范为准；文档与参考实现出现差异时核对源码并记录 ADR，不以外部工具行为替代规范裁定。

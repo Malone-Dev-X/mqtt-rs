@@ -1,4 +1,12 @@
-# Protocol conformance map
+---
+title: "Protocol Conformance"
+description: "MQTT 3.1, 3.1.1, and 5.0 features mapped to implementation paths, regression tests, and historical coverage."
+tags:
+  - docs
+status: new
+---
+
+## Protocol Conformance
 
 > Each entry identifies an implementation path or regression test. Unsupported
 > features and unverified environments are separate. Tests live in
@@ -6,7 +14,7 @@
 > integration tests. Historical counts and coverage do not describe a new run; the source
 > commit and scope are in the [original release record](../history/releases.md).
 
-## Frames and encoding
+### Frames and encoding
 
 | Requirement | Test / implementation | Status |
 | --- | --- | --- |
@@ -36,7 +44,7 @@ Packet-size boundary and lifecycle coverage:
   a queue slot needed by a fitting update, isolates recipients, and includes
   Subscription Identifiers when checking exact-fit frames.
 
-## Topics
+### Topics
 
 | Requirement | Test | Status |
 | --- | --- | --- |
@@ -46,7 +54,7 @@ Packet-size boundary and lifecycle coverage:
 | Leading wildcard excludes `$` topics | `system_topic_immune_to_leading_wildcards`, `topic_filter_system_isolation` | Covered |
 | Empty topic invalid | `topic_filter_hash_position` | Covered |
 
-## QoS
+### QoS
 
 | Requirement | Test / implementation | Status |
 | --- | --- | --- |
@@ -57,7 +65,7 @@ Packet-size boundary and lifecycle coverage:
 | QoS 0 immediate delivery without inflight | `qos0_immediate_deliver_no_inflight` | Covered |
 | QoS 1 persistence before PUBACK | `qos1_inbound_persist_deliver_puback` | Covered |
 
-## Retained messages and Will
+### Retained messages and Will
 
 | Requirement | Test / implementation | Status |
 | --- | --- | --- |
@@ -67,7 +75,7 @@ Packet-size boundary and lifecycle coverage:
 | Will Delay comes from Will Properties and is capped by Session Expiry. DISCONNECT 0x04 requests Will publication. | `actor::tests::will_lifecycle`, CLI `persistence::will` | Includes redb recovery after forced process termination |
 | v3 live delivery retain=0 | `retained_message_delivered_on_new_subscribe` | Covered |
 
-### Delayed Wills after restart
+#### Delayed Wills after restart
 
 After disconnection, redb stores the pending Will, publisher identity and absolute deadline.
 Downtime counts toward the delay. All listeners share one recovery pass after subscription restoration.
@@ -90,7 +98,7 @@ With custom stores, a crash between fanout and deletion can cause redelivery.
 Memory storage is process-local. Custom `SessionStore` backends need `save_will`, `list_wills`
 and `delete_will` for durable recovery.
 
-## Sessions and keepalive
+### Sessions and keepalive
 
 | Requirement | Test / implementation | Status |
 | --- | --- | --- |
@@ -100,7 +108,7 @@ and `delete_will` for durable recovery.
 | CONNECT starts the server clock; subscription traffic refreshes it; client uses outbound activity and an independent PINGRESP deadline | `silent_connection_expires_without_any_post_connect_packet`, `subscription_traffic_refreshes_the_server_keep_alive_clock`, `engine::tests::heartbeat`, `session::tests::timers` | Covered; missing PINGRESP closes after one Keep Alive interval |
 | All Clean Start / Session Expiry combinations | Session registry/store path | Partial; redb restart retention has separate regression |
 
-## MQTT 5.0
+### MQTT 5.0
 
 | Requirement | Test / implementation | Status |
 | --- | --- | --- |
@@ -123,7 +131,7 @@ and `delete_will` for durable recovery.
 | Reject disallowed packet properties (§3.1.5) | `disallowed_property_on_publish_rejected`: SessionExpiryInterval on PUBLISH → `PropertyNotAllowed`; `validate_packet_properties` has 12 OASIS allowed sets (A27) | Covered |
 | Reject Payload Format Indicator >1 | `payload_format_indicator_gt_1_rejected` → Malformed (§3.2.4.4) | Covered |
 
-## Backpressure and offline behavior
+### Backpressure and offline behavior
 
 | Requirement | Test / implementation | Status |
 | --- | --- | --- |
@@ -136,7 +144,7 @@ and `delete_will` for durable recovery.
 | `max_subscriptions` enforcement | `subscription_cap_denies_new_filter`: cap=2 rejects third new filter with SUBACK `UnspecifiedError`, same-filter renewal allowed (§7/A2) | Covered |
 | `max_clients` enforcement | `max_clients_rejects_new_connection`: cap=1 rejects second with CONNACK `ServerUnavailable` + EOF (§7/A2) | Covered |
 
-### Historical implementation corrections
+#### Historical implementation corrections
 
 **SUBACK/UNSUBACK validation:** delegates to proto
 `ReasonCode::validate_for(Suback/Unsuback)` plus a raw-code round-trip guard.
@@ -165,7 +173,7 @@ memory default is unchanged. `sweep_once` purges expired offline and retained me
 offline `VecDeque` cleanup checks `OfflineMsg.expiry`, recomputes `offline_bytes`, and
 `enqueue_offline` captures `expiry_from_props` (`message_expiry_background_purge`).
 
-## Test layers
+### Test layers
 
 The current workspace gate runs all features with locked dependencies. Named
 security regressions must execute passing tests; an empty match fails the gate.
@@ -196,7 +204,7 @@ do not establish worker-count or throughput acceptance.
 | 24h RSS<5% / fd=0 | `scripts/longrun.py`: compare RSS medians after warmup and measurement, require unchanged active fd count and drain to idle baseline | Requires a completed local result; reference-hardware SLOs remain unverified |
 | Local bounded-state soak | `crates/mqtt-broker/examples/soak.rs`: Router+Session, 100k messages ×400 mixed literal/+/#/shared QoS 1 subscribers, distinct filters 508→508, inflight 0≤32; release takes seconds | Historical local PASS; no state growth/deadlock in this test |
 
-### Continuous local fuzz and soak
+#### Continuous local fuzz and soak
 
 Run from the repository root on Linux. Every mode needs stable Rust/Cargo; the
 commands below use `uv` to run the script. `both` and `fuzz` also need nightly,
@@ -258,7 +266,7 @@ of at least 5%, changed active fd count or failure to drain fails the run.
 Keep the machine and WSL running for the full sequence. Shorter durations and
 smaller connection counts check the driver but do not replace a 24h run.
 
-## Client acknowledgment and connection regressions (2026-12-09)
+### Client acknowledgment and connection regressions (2026-12-09)
 
 | Contract | Implementation | Regression coverage |
 | --- | --- | --- |
@@ -273,7 +281,7 @@ recorded in [interop](interop.md) (72/72 on 2026-12-14). Full enhanced
 authentication (no built-in algorithm or Python/CLI callback bridge) and
 long-running production SLO validation remain subject to the limits described above.
 
-## Historical coverage
+### Historical coverage
 
 Coverage measures lib-target logic, excluding test-only `src/**/tests.rs`, per
 the sibling-test-module convention. The figures below are retained history.
@@ -294,13 +302,13 @@ all-truncated-prefix panic-free checks. Windows
 `cargo llvm-cov -p rs-mqtt-codec` recorded 97.95% lines / 100% functions. These
 distinct recorded values are preserved, not reconciled into a new result.
 
-## CLI contracts
+### CLI contracts
 
 | Contract | Implementation | Evidence / check |
 | --- | --- | --- |
 | broker/pub/sub/bench/config/auth-hash families (plus completions) | `crates/mqtt-cli/src/{broker,publisher,sub,bench,config,auth_hash}.rs` | Workspace CLI unit/integration tests |
 | Globals URI/profile/quiet/verbosity | `main.rs` Cli | Help audit |
-| Language selection | `--lang` / `MQTT_LANG` / locale / platform / English | [Selection contract](../reference/localization.md); current runtime gate is separate from this historical table |
+| Language selection | `--lang` / `MQTT_LANG` / locale / platform / English | [Selection contract](../api/localization.md); current runtime gate is separate from this historical table |
 | stdout data, stderr logs/status, quiet metadata suppression | clap + tracing stderr | Historical sub pipe hexdump without ANSI |
 | Stream-specific TTY color; NO_COLOR/TERM=dumb override always | `style.rs` console, global `--color` | `auto_mode_disabled_by_env_signal`, `env_signal_wins_over_always`; forced pipeline ANSI / default plain text |
 | raw/json/hex/base64 and topic/qos/retain metadata | `format.rs`, `sub.rs::meta` | CLI integration |
@@ -316,7 +324,7 @@ distinct recorded values are preserved, not reconciled into a new result.
 | CLI acceptance suite | `tests/cli.rs`, spawned binary/broker | Historical 7/7 via `cargo test -p rs-mqtt-cli --test cli` |
 | Release distribution | Root `[profile.release]`, strip/lto | Historical release build |
 
-## Client auth, Will, and stubs
+### Client auth, Will, and stubs
 
 | Item | Implementation | Historical validation |
 | --- | --- | --- |
@@ -329,7 +337,7 @@ removed. pyo3-stub-gen 0.23.3 failed under abi3-py39 because PyO3 0.30.1 hides
 `PyEncodingWarning` behind `#[cfg(Py_3_10)]`. Public `.pyi` is manually maintained;
 the previous generator dependency was removed. Documentation reads that stub at build time.
 
-## Python callbacks, connections, and broker features
+### Python callbacks, connections, and broker features
 
 | Item | Implementation | Historical validation |
 | --- | --- | --- |
@@ -348,7 +356,7 @@ the previous generator dependency was removed. Documentation reads that stub at 
     on PATH; see the release guide. One-way TLS and mTLS round trips were
     exercised by `test_tls.py`. None of these historical counts is a new run.
 
-## Protocol/transport integration regressions
+### Protocol/transport integration regressions
 
 | Item | Implementation / prior defect | Historical validation |
 | --- | --- | --- |

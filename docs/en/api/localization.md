@@ -1,10 +1,18 @@
-# Localization
+---
+title: "Localization"
+description: "Language selection, localized diagnostics, stable machine interfaces, and translation maintenance for mqtt-rs."
+tags:
+  - docs
+status: new
+---
+
+## Localization
 
 English (`en`) is the canonical source language; Simplified Chinese (`zh-CN`) is
 a complete supported translation. A bare `zh` means Simplified Chinese. Traditional
 Chinese (`zh-TW`, `zh-HK`, `zh-Hant`) is not advertised as a supported translation.
 
-## CLI selection
+### CLI selection
 
 The precedence is explicit `--lang` → `MQTT_LANG` → standard locale environment →
 platform UI language → English. `--lang auto` delegates to discovery. Empty values
@@ -24,7 +32,7 @@ Aliases include `en-US`, `en_GB.UTF-8`, `zh_CN.UTF-8`, `zh-Hans`, and `zh-Hans-C
 Language resolves once before help/parser errors. Values and payloads resembling
 `--lang` remain data; `--` terminates option interpretation.
 
-## Python selection
+### Python selection
 
 `Client`, `AsyncClient`, `publish.single`, and `publish.multiple` accept keyword-only
 `language="en"`. Defaults are independent of the embedding environment.
@@ -46,7 +54,7 @@ Exception categories, causes, callback signatures, and MQTT values remain stable
 Python/PyO3 conversion errors, arbitrary user exceptions, system/dependency details,
 and historical evidence are not translated. Rust domain `Display` stays English.
 
-## Diagnostic presentation boundary
+### Diagnostic presentation boundary
 
 CLI and Python adapters select messages by typed error variant, including nested
 codec/session/transport and TLS configuration reasons. Opaque wording never
@@ -58,14 +66,14 @@ This affects diagnostic text only: MQTT topics, payloads, properties, and actual
 credentials are unchanged. Authentication/ACL details and enhanced-authentication
 callback internals remain generic. Arbitrary user exceptions are not rewritten.
 
-## Stable machine interfaces
+### Stable machine interfaces
 
 Command/flag/configuration names, enum values, topics, payload bytes, IDs, properties,
 JSON keys, TOML, benchmark labels/numbers, stdout data, and exit codes 0/1/2/3/4
 are invariant. Catalogs are embedded in binaries/wheels; loose files, downloads,
 and a system gettext installation are unnecessary.
 
-## Documentation maintenance
+### Documentation maintenance
 
 `docs/i18n/pages.toml` is the shared navigation/page-pair manifest with content hashes.
 Page fingerprints normalize CRLF to LF before hashing so Git checkout conventions

@@ -1,4 +1,13 @@
-# 历史发布证据
+---
+title: "发布证据"
+lang: zh-CN
+description: "带日期的验证记录、产物限制、历史检查与未验证的发布条件。"
+tags:
+  - docs
+status: new
+---
+
+## 发布证据
 
 <a href="../records/releases/0.1.0-validation.md.txt">0.1.0 中文原始验证记录</a>
 按字节保留，载明候选源码提交、产物、校验和、计数、命令、环境与跳过项。

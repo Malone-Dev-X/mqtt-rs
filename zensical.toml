@@ -5,19 +5,123 @@
 site_name = "mqtt-rs"
 site_url = "https://malone-dev-x.github.io/mqtt-rs/"
 site_description = "A single-node MQTT engine in Rust: broker, client, CLI, and Python bindings."
+site_author = "Malone-Dev-X"
+repo_url = "https://github.com/Malone-Dev-X/mqtt-rs"
+repo_name = "Malone-Dev-X/mqtt-rs"
 docs_dir = "docs/en"
 site_dir = "site/en"
+edit_uri = "edit/main/docs/"
 
-# Keep the existing math and visual conventions.
+extra_css = [
+  "assets/stylesheets/extra.css",
+  "https://unpkg.com/katex@0/dist/katex.min.css",
+]
 extra_javascript = [
   "javascripts/katex.js",
   "https://unpkg.com/katex@0/dist/katex.min.js",
   "https://unpkg.com/katex@0/dist/contrib/auto-render.min.js",
 ]
-extra_css = ["https://unpkg.com/katex@0/dist/katex.min.css"]
+
+nav = [
+  {"Home" = "index.md"},
+  {"Getting Started" = [
+    {"Installation" = "installation.md"},
+    {"Quick Start" = "quick-start.md"},
+    {"Features" = "features.md"},
+  ]},
+  {"User Guide" = [
+    {"Core" = [
+      {"Authentication & TLS" = "guides/auth-tls.md"},
+      {"Shared Subscriptions" = "guides/shared-subs.md"},
+      {"Persistence (redb)" = "guides/persistence.md"},
+      {"$SYS Topics" = "guides/sys-topic.md"},
+      {"Configuration Files" = "guides/configuration.md"},
+    ]},
+    {"Operations" = [
+      {"Command-Line Interface" = "guides/cli.md"},
+      {"Release Preparation" = "guides/releasing.md"},
+    ]},
+  ]},
+  {"API Reference" = [
+    {"Rust API" = "api/rust.md"},
+    {"Python API" = "api/python.md"},
+    {"Localization" = "api/localization.md"},
+    {"Glossary" = "api/glossary.md"},
+  ]},
+  {"Performance" = [
+    {"Benchmarks" = "performance/benchmarks.md"},
+    {"Benchmark Report" = "performance/report.md"},
+  ]},
+  {"Explanation" = [
+    {"Architecture" = "explanation/architecture.md"},
+    {"Protocol Conformance" = "explanation/conformance.md"},
+    {"Security Posture" = "explanation/security-posture.md"},
+    {"Interoperability" = "explanation/interop.md"},
+    {"Implementation Comparison" = "explanation/implementation-comparison.md"},
+    {"HCI Evaluation" = "explanation/hci.md"},
+  ]},
+  {"Historical Records" = [
+    {"Architecture Decisions" = "adr/index.md"},
+    {"Release Evidence" = "history/releases.md"},
+  ]},
+  {"Changelog" = "changelog.md"},
+  {"License" = "license.md"},
+]
 
 [project.theme]
+name = "material"
 language = "en"
+variant = "classic"
+features = [
+  "navigation.tracking",
+  "navigation.path",
+  "navigation.indexes",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.instant.progress",
+  "navigation.footer",
+  "search.highlight",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.code.select",
+  "content.tabs.link",
+  "content.footnote.tooltips",
+  "content.action.edit",
+  "content.action.view",
+  "content.tooltips",
+  "toc.follow",
+]
+
+[project.theme.font]
+text = "Inter"
+code = "JetBrains Mono"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "deep orange"
+accent = "deep orange"
+
+[project.theme.palette.toggle]
+icon = "material/brightness-7"
+name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "deep orange"
+accent = "deep orange"
+
+[project.theme.palette.toggle]
+icon = "material/brightness-4"
+name = "Switch to light mode"
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
 
 [project.plugins.gh-admonitions]
 
@@ -35,18 +139,47 @@ language = "en"
 
 [project.plugins.rss]
 
+[project.plugins.search]
+# Use default search configuration
+
 [project.markdown_extensions]
+tables = {}
+admonition = {}
 attr_list = {}
+sane_lists = {}
+md_in_html = {}
+footnotes = {}
+def_list = {}
 pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
 pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
 pymdownx.details = {}
 pymdownx.tabbed = { alternate_style = true }
+pymdownx.tasklist = { custom_checkbox = true }
+pymdownx.keys = {}
+pymdownx.inlinehilite = {}
+pymdownx.snippets = {}
 pymdownx.arithmatex.generic = true
 pymdownx.superfences.custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]
 
+[project.markdown_extensions.toc]
+permalink = true
+baselevel = 1
+
 [project.plugins.llmstxt.sections]
-"Getting Started" = ["tutorial/*.md"]
-"How-To Guides" = ["guides/*.md"]
-"Reference" = ["reference/*.md"]
+"Getting Started" = ["installation.md", "quick-start.md", "features.md"]
+"User Guide" = ["guides/*.md"]
+"API Reference" = ["api/*.md"]
+"Performance" = ["performance/*.md"]
+"Explanation" = ["explanation/*.md"]
+"Historical Records" = ["adr/*.md", "history/*.md"]
+
+[project.extra]
+social = [
+  { icon = "fontawesome/brands/github", link = "https://github.com/Malone-Dev-X/mqtt-rs" },
+]
+
+[project.extra.status]
+new = "New"
+deprecated = "Deprecated"

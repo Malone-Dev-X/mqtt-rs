@@ -1,10 +1,18 @@
-# Benchmarking and performance gates
+---
+title: "Benchmarks"
+description: "Measure throughput and latency with mqtt bench, multi-process workloads, CodSpeed/Divan microbenchmarks, and pytest-codspeed."
+tags:
+  - docs
+status: new
+---
+
+## Benchmarks
 
 Measure throughput/latency and detect router/codec hot-path regressions. State the
 measurement environment. Reference-hardware SLOs remain **unverified** where no
 matching measurement exists; historical samples below are not fresh measurements.
 
-## 1. Simple benchmark
+### 1. Simple benchmark
 
 ```bash
 cargo build -p rs-mqtt-cli
@@ -57,7 +65,7 @@ throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
     Set `--connections`, `--rate`, `--duration`, `--qos`, `--payload-size`,
     `--fanout`, and `--subscribers` explicitly when comparing runs.
 
-## 2.–3. Random and multi-process workloads
+### 2.–3. Random and multi-process workloads
 
 === "Random workload (`--generate`)"
 
@@ -81,13 +89,13 @@ throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
     # Invariant labels: bench merged (multi-process), processes: 2, published_total:
     ```
 
-## 4. CodSpeed benchmarks (`codspeed`)
+### 4. CodSpeed benchmarks (`codspeed`)
 
 Deterministic CPU microbenchmarks are measured by CodSpeed using simulation mode, so
 results are stable and attributable to individual functions. Network I/O, system calls,
 disk writes and wall-clock soak behavior stay in the manual diagnostics below.
 
-### Rust (Divan compatibility layer)
+#### Rust (Divan compatibility layer)
 
 Rust benchmarks use `divan` from `codspeed-divan-compat` under each crate's `benches/`
 directory:
@@ -111,7 +119,7 @@ cargo codspeed build
 cargo codspeed run
 ```
 
-### Python (`pytest-codspeed`)
+#### Python (`pytest-codspeed`)
 
 The optional `benchmark` extra adds `pytest-codspeed` without changing the functional
 `test` extra or default `testpaths`. The suite under `crates/mqtt-py/benchmarks/`
@@ -123,10 +131,10 @@ uv pip install --python <venv-python> -r crates/mqtt-py/pyproject.toml --extra b
 <codspeed-env-python> -m pytest crates/mqtt-py/benchmarks --codspeed
 ```
 
-Build and install the wheel before running the benchmarks; see the [releasing guide](releasing.md)
+Build and install the wheel before running the benchmarks; see the [releasing guide](../guides/releasing.md)
 for wheel builds and `crates/mqtt-py/README.md` for Python usage.
 
-### CI and manual diagnostics
+#### CI and manual diagnostics
 
 `.github/workflows/codspeed.yml` runs Rust and Python simulation jobs through
 `CodSpeedHQ/action@v5`; `ci.yml` no longer runs the old `perf_gate` example. On a local
@@ -143,7 +151,7 @@ These Rust-first tools remain manual diagnostics and are not CodSpeed benchmarks
 - `crates/mqtt-broker/examples/retained_perf.rs`: redb disk observations.
 - `crates/mqtt-session/examples/outbound_perf.rs`: complete 108-group walltime matrix.
 
-### Retained-store observations
+#### Retained-store observations
 
 Build the dependency-free retained workload with the existing redb feature:
 
@@ -179,7 +187,7 @@ cargo test --release --locked -p rs-mqtt-broker --features redb-store retained_q
 These manual workloads supplement, not replace, the CodSpeed Rust retained benchmark
 and correctness tests. No authentication or elevated privileges are required.
 
-### Session outbound observations
+#### Session outbound observations
 
 ```bash
 cargo build --release --locked -p rs-mqtt-session --example outbound_perf
@@ -201,7 +209,7 @@ CPU affinity; alternate baseline/candidate order for at least five runs and
 report raw values, medians and ranges. Extend short groups before interpreting
 differences; unchanged public preflight groups are regression controls.
 
-## 5. SLO status
+### 5. SLO status
 
 | Metric | Target (8C/16G, 1KiB) | Local environment | Status |
 | --- | --- | --- | --- |
@@ -209,7 +217,7 @@ differences; unchanged public preflight groups are regression controls.
 | QoS 0 ≥100,000 msg/s | 100k | ~10.5k msg/s (release, one machine) | Target not met locally |
 | 24h RSS drift <5% / fd leaks=0 | — | Not run | Unverified |
 
-## Related
+### Related
 
-- [Benchmark report](../explanation/bench-report.md): environments, original figures, and reproduction commands.
+- [Benchmark report](report.md): environments, original figures, and reproduction commands.
 - [Conformance](../explanation/conformance.md): multi-process gate and unverified SLOs.

@@ -1,9 +1,17 @@
-# `$SYS` system topics
+---
+title: "$SYS Topics"
+description: "Observe mqtt-rs broker connections, messages, and byte counters through $SYS system topics."
+tags:
+  - docs
+status: new
+---
+
+## `$SYS` Topics
 
 The broker periodically publishes system metrics to `$SYS/#` for MQTT 3.1/3.1.1/5.0
 (A4). Subscribe explicitly to `$SYS/#` to receive them.
 
-## Available topics
+### Available topics
 
 | Topic | Meaning |
 | --- | --- |
@@ -13,7 +21,7 @@ The broker periodically publishes system metrics to `$SYS/#` for MQTT 3.1/3.1.1/
 | `$SYS/broker/bytes/received` | Cumulative received bytes |
 | `$SYS/broker/bytes/sent` | Cumulative sent bytes |
 
-## Subscribe
+### Subscribe
 
 ```bash
 ./target/debug/mqtt sub -u mqtt://127.0.0.1:1883 '$SYS/#' --count 5
@@ -28,7 +36,7 @@ The broker periodically publishes system metrics to `$SYS/#` for MQTT 3.1/3.1.1/
 - `system_topic_loop` samples/publishes on the configured interval associated with
   `expiry_sweep_interval`; it delivers online and does not queue offline metrics.
 
-## Implementation
+### Implementation
 
 `crates/mqtt-broker/src/sys_topic.rs` owns path constants and the publishing loop.
 Four atomic counters in `broker_shared` count ACL-accepted application messages
@@ -37,7 +45,7 @@ and replay). Queue admission attempts do not count as sends. Bytes mean payload
 bytes, excluding MQTT headers and transport frames. Sent does not mean acknowledged;
 see the precise [metric boundaries](../explanation/architecture.md#observability).
 
-## Related
+### Related
 
 - [Architecture](../explanation/architecture.md): observability and required metrics.
 - [Conformance](../explanation/conformance.md): A4 `$SYS` topics.

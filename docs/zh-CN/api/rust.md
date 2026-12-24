@@ -1,10 +1,19 @@
-# Rust API 参考
+---
+title: "Rust API"
+lang: zh-CN
+description: "mqtt-rs Rust API 参考：crate 矩阵、源码驱动的公开声明、类型化错误与示例。"
+tags:
+  - docs
+status: new
+---
+
+## Rust API
 
 运行 `cargo doc --workspace --no-deps` 生成完整的规范英文 Rustdoc，输出为
 `target/doc/<target>/index.html`。下表列出包名、target 与职责；下方声明在构建时直接读取
 实际 Rust 定义。声明中出现的私有实现细节不因此成为公开接口；完整成员级参考以 Rustdoc 为准。
 
-## 包矩阵
+### 包矩阵
 
 | Cargo package | Rust target | 职责 |
 | --- | --- | --- |
@@ -16,30 +25,30 @@
 | `rs-mqtt-broker` | `mqtt_broker` | Actor、注册表、存储、认证／ACL |
 | `rs-mqtt-client` | `mqtt_client` | 重连、有界离线缓存、事件流 |
 | `rs-mqtt-py-core` | `mqtt_py_core` | Python 绑定内部纯逻辑，不单独作为 Python API 发布 |
-| `rs-mqtt-cli` | `mqtt` binary | broker/pub/sub/bench/config/auth-hash/completions；见 [CLI 参考](cli.md) |
-| `rs-mqtt-py` | `pyrs_mqtt` | PyO3 同步／asyncio 绑定；见 [Python 参考](api-python.md) |
+| `rs-mqtt-cli` | `mqtt` binary | broker/pub/sub/bench/config/auth-hash/completions；见 [CLI 参考](../guides/cli.md) |
+| `rs-mqtt-py` | `pyrs_mqtt` | PyO3 同步／asyncio 绑定；见 [Python 参考](python.md) |
 | `rs-mqtt-i18n` | `mqtt_i18n` | std 专用嵌入式本地化资源与不可变语言上下文 |
 
-## Python 边界
+### Python 边界
 
 `Client` 支持 connect/publish/subscribe/subscribe_many/unsubscribe/disconnect、Paho 风格循环方法、
 回调设置、TLS、超时／退避、凭据及遗嘱。`AsyncClient` 的方法仍为同步调用，`Events.next()`
 为阻塞读取。一次性辅助函数通过 `pyrs_mqtt.publish.single/multiple` 调用。
-唯一签名来源与每个成员的中英说明见 [Python 参考](api-python.md)。
+唯一签名来源与每个成员的中英说明见 [Python 参考](python.md)。
 
 构建：`maturin build -m crates/mqtt-py/Cargo.toml`；安装兼容 wheel：
 `uv pip install target/wheels/pyrs_mqtt-*.whl`。
 
-## 示例
+### 示例
 
 - Rust：`crates/mqtt-client/examples/{basic_pubsub,event_pump,mqtt31}.rs`、
   `crates/mqtt-broker/examples/{soak,retained_perf,enhanced_auth}.rs`。
 - Python：`examples/python/{sync_example,async_example,pub_sub_retain,pub_sub_lwt,pub_sub_shared,pub_sub_mqtt31,pub_sub_mqttv5,pub_sub_tls}.py`。
 - 互操作：`examples/interop_paho.py`、`examples/cli/quickstart.sh`、`examples/bench_mpub.sh`。
 - 完整清单、前置条件和运行方式见仓库 `examples/README.md`。
-- [快速开始](../tutorial/getting-started.md)；各 crate 的 `lib.rs` Rustdoc 说明内部契约。
+- [快速开始](../quick-start.md)；各 crate 的 `lib.rs` Rustdoc 说明内部契约。
 
-## 首次增强认证
+### 首次增强认证
 
 broker 导出 `AuthReply` 与 `EnhancedAuthSession`，由可选的
 `Authenticator::begin_enhanced_auth` 工厂创建；已有认证与重认证回调签名保持不变。
@@ -52,7 +61,7 @@ client 导出 `EnhancedAuth` 和 `AuthSession`，其中 `initial_data`、`respon
 MQTT 3.1／3.1.1 组合在网络访问及工厂调用前拒绝增强认证；当前未暴露 Python／CLI
 回调或客户端主动重认证接口。
 
-## 报文长度 API 与源码兼容性
+### 报文长度 API 与源码兼容性
 
 `Publish::encoded_len(version)` 计算完整 PUBLISH 长度；`Properties::encoded_len(version)`
 包含 MQTT 5 属性长度前缀，MQTT 3 返回零，二者均不分配内存。编解码器通过实际序列化路径提供
@@ -72,7 +81,7 @@ Session 时须选择对应版本。`max_packet_size(max)` builder 和
 `SessionError` 和 `ClientError` 新增同名变体。下游穷举匹配和字段模式可能需要更新。
 CLI 与 Python 沿用已有错误／异常路径提供本地化诊断，行为见[资源上限与重连](../explanation/architecture.md#_5)。
 
-## 类型化错误详情与源码兼容性
+### 类型化错误详情与源码兼容性
 
 库错误通过 `thiserror` 保留类型变体和原始 `source()` 原因链。CLI 命令失败由独立的安全
 `miette` 展示对象呈现，运行时事件使用结构化 `tracing`。库 `Display` 保持确定性的英文；
@@ -93,7 +102,7 @@ CLI／Python 适配层翻译已知变体并对动态展示值和原因脱敏，�
 CLI 退出码、Python 异常类、MQTT 数据／原因码、持久化语义和 `no_std` 核心支持不变。
 `mqtt_i18n::sanitize_diagnostic` 是展示辅助函数，不修改原因链或应用数据。
 
-## 已文档化的公开声明
+### 已文档化的公开声明
 
 清单独立扫描项目自有的 crate 根级公开声明与重导出，检查对应的双语说明；错误变体也有对应中文说明。
 Rust 标准 `Display` 保持确定性的英文，由展示适配层提供本地化诊断。

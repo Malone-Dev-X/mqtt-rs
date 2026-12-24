@@ -70,7 +70,7 @@ SUBACK 后返回；broker 拒绝、断连或未收到 SUBACK 均抛出异常，S
 后台命令和回调日志使用该快照。异常类型、`__cause__`、回调签名及 MQTT 数据保持不变。
 Python／PyO3 转换错误、用户异常与系统／依赖详情不翻译。
 
-完整中文 API 说明位于仓库 `docs/zh-CN/reference/api-python.md`，签名构建时读取唯一 `.pyi` 来源。
+完整中文 API 说明位于仓库 `docs/zh-CN/api/python.md`，签名构建时读取唯一 `.pyi` 来源。
 
 ## 验证与发布范围
 

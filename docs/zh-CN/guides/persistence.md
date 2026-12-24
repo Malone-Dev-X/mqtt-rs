@@ -1,9 +1,18 @@
-# 持久化：redb 跨崩溃保留（How-To）
+---
+title: "持久化（redb）"
+lang: zh-CN
+description: "启用基于 redb 的 broker 持久化，保留会话、保留消息与崩溃恢复数据。"
+tags:
+  - docs
+status: new
+---
+
+## 持久化（redb）
 
 目标：broker 重启后恢复**已提交**数据（会话、离线消息、出站交换、入站持久化、保留消息）。
 默认后端是内存（无跨崩溃保留）；`redb-store` feature 提供嵌入式 KV 持久化（ADR-0012）。
 
-## 1. 启用
+### 1. 启用
 
 redb 是可选 feature，需构建时开启：
 
@@ -11,9 +20,9 @@ redb 是可选 feature，需构建时开启：
 cargo build -p rs-mqtt-cli --features redb-store
 ```
 
-> [!NOTE]
-> CLI 的 `redb-store` feature 启用 broker 后端。配置选择 `Redb` 而未编译该 feature 时，
-> 启动会在绑定任何 listener 之前失败。
+!!! note "redb-store feature"
+    CLI 的 `redb-store` feature 启用 broker 后端。配置选择 `Redb` 而未编译该 feature 时，
+    启动会在绑定任何 listener 之前失败。
 
 程序化（Rust，`BrokerConfig`）：
 
@@ -34,9 +43,9 @@ CLI 配置文件（`--config broker.toml`，serde 外部标记）：
 store_backend = { redb = "data.mqtt.redb" }
 ```
 
-完整的 broker TOML 字段、默认值及 CLI 覆盖规则见[配置文件](../reference/configuration.md)。
+完整的 broker TOML 字段、默认值及 CLI 覆盖规则见[配置文件](configuration.md)。
 
-## 2. 语义
+### 2. 语义
 
 - **会话**：保存主体和完整订阅选项，包括 QoS、No Local、RAP、Retain Handling 和 Subscription Identifier。
   过滤器保留空层级和共享前缀；订阅变化在 SUBACK／UNSUBACK 前提交。启动恢复经过 ACL 检查的路由，
@@ -71,7 +80,7 @@ store_backend = { redb = "data.mqtt.redb" }
   超限时 RETAIN=1 的 PUBLISH 被拒绝：QoS 1 返回 PUBACK `0x97`，QoS 2 返回 PUBREC `0x97`；
   已有保留值保持不变。
 
-## 3. 验证与限制
+### 3. 验证与限制
 
 - `redb_stores_survive_restart`：写 → drop → 重开断言 4 类数据在（跨重启保留）。
 - `tests/persistence.rs`：重开 redb 后通过真实连接完成 QoS 1／2 交换，覆盖 PUBREL 阶段、入站 QoS 2、
@@ -102,7 +111,7 @@ store_backend = { redb = "data.mqtt.redb" }
 - 这些检查不证明多接收者扇出的整体原子性、所有指令点的崩溃行为、真实文件系统写满或 SLO 级持久化吞吐。
   存储调用仍在 Actor 中同步执行，其延迟影响需要测量。
 
-## 相关
+### 相关
 
-- [架构（Explanation）](../explanation/architecture.md)：存储 trait（`SessionStore`/`MessageStore`/`RetainedStore`）。
-- [协议合规（Explanation）](../explanation/conformance.md)：ADR-0012 持久化 + 崩溃重放测试。
+- [架构](../explanation/architecture.md)：存储 trait（`SessionStore`/`MessageStore`/`RetainedStore`）。
+- [协议合规](../explanation/conformance.md)：ADR-0012 持久化 + 崩溃重放测试。

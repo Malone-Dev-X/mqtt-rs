@@ -1,10 +1,18 @@
-# Authentication and TLS / mTLS
+---
+title: "Authentication & TLS"
+description: "Configure username/password authentication, TLS, and mutual TLS for mqtt-rs broker and clients."
+tags:
+  - docs
+status: new
+---
+
+## Authentication & TLS
 
 Reject anonymous clients and encrypt/verify production connections using TLS,
 including mutual TLS. Build `mqtt` first. Test-only CA/server/client fixtures live
 in `crates/mqtt-py/tests/certs/`.
 
-## 1. Username/password file (`--auth-file`)
+### 1. Username/password file (`--auth-file`)
 
 The file authenticator matches users against a stored **salted, iterated
 SHA-256 hash** — never plaintext. Each entry carries `salt`, `iterations` and
@@ -29,13 +37,13 @@ A legacy entry with a plaintext `password` field is rejected at load time
 - Supply credentials through `mqtt pub -u mqtt://user:pass@127.0.0.1:1883 ...`
   or Python `pyrs_mqtt.Client(uri, username="alice", password="secret1")`.
 
-> [!NOTE]
-> `Authenticator` is pluggable; default `AllowAllAuth` is for development.
-> Its unimplemented v5 AUTH `auth_challenge` defaults to `Reject`.
-> Authentication only verifies credentials; it does not authorize topic access.
-> The CLI loads topic grants from `--acl-file`; custom Rust brokers can use `DenyAllAcl`.
+!!! note "Authentication boundary"
+    `Authenticator` is pluggable; default `AllowAllAuth` is for development.
+    Its unimplemented v5 AUTH `auth_challenge` defaults to `Reject`.
+    Authentication only verifies credentials; it does not authorize topic access.
+    The CLI loads topic grants from `--acl-file`; custom Rust brokers can use `DenyAllAcl`.
 
-### Initial MQTT 5 enhanced authentication (Rust)
+#### Initial MQTT 5 enhanced authentication (Rust)
 
 Implement `Authenticator::begin_enhanced_auth(&Connect)` to return a fresh
 `Box<dyn EnhancedAuthSession>` for a supported Authentication Method. Its
@@ -107,7 +115,7 @@ they are not a production credential algorithm. No authentication algorithm
 or Python/CLI callback bridge is supplied. The [Mosquitto check](../explanation/interop.md)
 uses `interop_auth` to verify initial enhanced authentication with an external broker.
 
-### Reauthentication on an established connection
+#### Reauthentication on an established connection
 
 An accepted MQTT 5 CONNECT containing an Authentication Method permits later
 reauthentication. A successful CONNACK echoes that method. The peer starts with
@@ -121,7 +129,7 @@ keeps its signature and does not return server challenge data. Initial exchange
 objects are discarded before normal operation and are not reused here. The Rust
 client has no command to initiate reauthentication.
 
-### Public production listener: authentication + ACL + TLS
+#### Public production listener: authentication + ACL + TLS
 
 Use all three controls for a public listener. ACL principals match the authenticated
 username exactly; publish entries are MQTT topic filters, while subscribe entries
@@ -155,7 +163,7 @@ credentials, and only the topic operations granted above. `--production` rejects
 missing auth/ACL sources, an empty listener set, external plaintext listeners, or
 TLS listeners without configured certificate/key paths.
 
-## 2. Server-authenticated TLS (`mqtts://`)
+### 2. Server-authenticated TLS (`mqtts://`)
 
 Configure the server certificate/key for rustls:
 
@@ -189,7 +197,7 @@ c.connect()
     containing zero parseable certificates fails securely rather than silently
     falling back.
 
-## 3. Mutual TLS
+### 3. Mutual TLS
 
 `WebPkiClientVerifier` requires a client certificate validated by the configured CA;
 anonymous clients are denied.
@@ -237,7 +245,7 @@ delivery; a valid certificate supports round trips. Historical evidence is
 `crates/mqtt-py/tests/test_tls.py`: 4 cases for one-way TLS, no-CA zero delivery,
 mTLS round trip, and missing-client-certificate zero delivery.
 
-## 4. Production checklist
+### 4. Production checklist
 
 `--production` makes the CLI fail before binding listeners unless `require_auth`
 and both auth/ACL file paths are configured, at least one listener exists, and
@@ -248,7 +256,7 @@ and keeps its safety warnings. These declarative checks do not validate custom
 Rust `Authenticator` or `Acl` implementations; protect files and review custom
 policies independently.
 
-## Related
+### Related
 
 - [Security posture](../explanation/security-posture.md): checked defenses and deployment limits.
 - [Conformance](../explanation/conformance.md): TLS/mTLS, CA parsing, and connection tests.

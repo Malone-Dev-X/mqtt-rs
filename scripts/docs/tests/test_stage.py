@@ -20,6 +20,7 @@ class StageContracts(unittest.TestCase):
             copied = target / 'docs/records/adr/README.md.txt'
             self.assertTrue(copied.is_file(), 'original-language evidence must be a known static asset')
             self.assertEqual(copied.read_bytes(), (ROOT / 'docs/adr/README.md').read_bytes())
+            self.assertTrue((target / 'docs/assets/stylesheets/extra.css').is_file())
 
     def test_historical_links_to_current_language_pages_are_rewritten(self):
         with tempfile.TemporaryDirectory() as tmp:

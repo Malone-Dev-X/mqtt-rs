@@ -1,4 +1,12 @@
-# Rust API reference
+---
+title: "Rust API"
+description: "Rust API reference for mqtt-rs: crate matrix, source-backed public declarations, typed errors, and examples."
+tags:
+  - docs
+status: new
+---
+
+## Rust API
 
 Generate complete canonical Rustdoc with `cargo doc --workspace --no-deps`
 (`target/doc/<target>/index.html`). The matrix identifies package names, library
@@ -6,7 +14,7 @@ targets, and roles; the declarations below are extracted from actual Rust defini
 at documentation build time. Private implementation details in a declaration do not
 make them public APIs. Rustdoc remains the comprehensive member-level reference.
 
-## Package matrix
+### Package matrix
 
 | Cargo package | Rust target | Role |
 | --- | --- | --- |
@@ -18,32 +26,32 @@ make them public APIs. Rustdoc remains the comprehensive member-level reference.
 | `rs-mqtt-broker` | `mqtt_broker` | Actors, registry, storage, authentication/ACL |
 | `rs-mqtt-client` | `mqtt_client` | Reconnection, bounded offline buffering, events |
 | `rs-mqtt-py-core` | `mqtt_py_core` | Internal pure Python-binding logic, not a separate Python API |
-| `rs-mqtt-cli` | `mqtt` binary | broker/pub/sub/bench/config/auth-hash/completions; [CLI reference](cli.md) |
-| `rs-mqtt-py` | `pyrs_mqtt` | PyO3 sync/asyncio bindings; [Python reference](api-python.md) |
+| `rs-mqtt-cli` | `mqtt` binary | broker/pub/sub/bench/config/auth-hash/completions; [CLI reference](../guides/cli.md) |
+| `rs-mqtt-py` | `pyrs_mqtt` | PyO3 sync/asyncio bindings; [Python reference](python.md) |
 | `rs-mqtt-i18n` | `mqtt_i18n` | Shared std-only embedded localization catalogs and immutable contexts |
 
-## Python boundary
+### Python boundary
 
 `Client` supports connect/publish/subscribe/subscribe_many/unsubscribe/disconnect,
 Paho-style loop methods, callback setters, TLS, timeout/backoff, credentials, and
 Will configuration. `AsyncClient` methods remain synchronous; `Events.next()` is
 blocking. One-shot helpers are available as `pyrs_mqtt.publish.single/multiple`.
 The authoritative signatures and every
-member's paired description are in the [Python reference](api-python.md).
+member's paired description are in the [Python reference](python.md).
 
 Build with `maturin build -m crates/mqtt-py/Cargo.toml`, then install the compatible
 wheel with `uv pip install target/wheels/pyrs_mqtt-*.whl`.
 
-## Examples
+### Examples
 
 - Rust: `crates/mqtt-client/examples/{basic_pubsub,event_pump,mqtt31}.rs` and
   `crates/mqtt-broker/examples/{soak,retained_perf,enhanced_auth}.rs`.
 - Python: `examples/python/{sync_example,async_example,pub_sub_retain,pub_sub_lwt,pub_sub_shared,pub_sub_mqtt31,pub_sub_mqttv5,pub_sub_tls}.py`.
 - Interop: `examples/interop_paho.py`, `examples/cli/quickstart.sh`, `examples/bench_mpub.sh`.
 - Complete example inventory and prerequisites: repository `examples/README.md`.
-- [Tutorial](../tutorial/getting-started.md); crate `lib.rs` Rustdoc explains internal contracts.
+- [Quick Start](../quick-start.md); crate `lib.rs` Rustdoc explains internal contracts.
 
-## Initial enhanced authentication
+### Initial enhanced authentication
 
 The broker exports `AuthReply` and `EnhancedAuthSession`, created by the optional
 `Authenticator::begin_enhanced_auth` factory; existing authentication and
@@ -59,7 +67,7 @@ must add the field. MQTT 3.1/3.1.1 configurations reject enhanced authentication
 before network access or factory invocation. Python/CLI callbacks and client
 reauthentication initiation are not exposed.
 
-## Packet-size APIs and source compatibility
+### Packet-size APIs and source compatibility
 
 `Publish::encoded_len(version)` measures a complete PUBLISH;
 `Properties::encoded_len(version)` includes the MQTT 5 property-length prefix and
@@ -84,7 +92,7 @@ matches and field patterns may require updates. CLI and Python render localized
 diagnostics through their existing error/exception paths. See
 [limits and reconnect behavior](../explanation/architecture.md#backpressure-and-limits).
 
-## Typed error details and source compatibility
+### Typed error details and source compatibility
 
 Library errors use `thiserror` for typed variants and original `source()` chains.
 CLI command failures use a separate, safe `miette` presentation object; runtime
@@ -110,7 +118,7 @@ classes, MQTT data/reason codes, persistence semantics, and `no_std` core suppor
 remain unchanged. `mqtt_i18n::sanitize_diagnostic` is a presentation helper, not
 a mutation of the source chain or application data.
 
-## Documented public declarations
+### Documented public declarations
 
 The inventory independently checks project-owned crate-root declarations and re-exports for paired descriptions.
 Error variants have paired explanations. Standard Rust `Display` remains

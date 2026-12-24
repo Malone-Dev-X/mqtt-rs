@@ -1,4 +1,12 @@
-# Architecture :lucide-network:
+---
+title: "Architecture"
+description: "Dependency graph, purity boundaries, connection actors, pluggable storage, backpressure, observability, and extension points."
+tags:
+  - docs
+status: new
+---
+
+## Architecture :lucide-network:
 
 > Protocol types, codec, session, and routing are independent components.
 > Broker/client engines orchestrate them; transports provide byte streams.
@@ -11,9 +19,9 @@ $$
 $$
 
 `fanout` is delivery targets per message and `published` is publication count;
-see the [benchmark report](bench-report.md).
+see the [benchmark report](../performance/report.md).
 
-## Acyclic dependency graph :lucide-sitemap:
+### Acyclic dependency graph :lucide-sitemap:
 
 The diagram uses source component names. Cargo packages are `rs-mqtt-*`; library
 targets retain names such as `mqtt_proto`, the executable is `mqtt`, and the Python
@@ -46,7 +54,7 @@ graph LR
     i18n --> pyr
 ```
 
-## Purity boundaries
+### Purity boundaries
 
 | Component | Purity | Reason |
 | --- | --- | --- |
@@ -59,7 +67,7 @@ graph LR
 contexts format embedded catalogs for CLI/Python. Domain errors and `no_std`
 state machines do not depend on ambient language state.
 
-## Connection actors
+### Connection actors
 
 Each connection actor polls inbound packets and a **bounded** delivery channel
 (default 1024 entries). Shutdown and takeover use a separate control signal.
@@ -96,7 +104,7 @@ Each connection actor polls inbound packets and a **bounded** delivery channel
   and **`disconnect` (default)**; the stored queue evicts the oldest under `drop_old`.
 - Slow consumers: full queues disconnect/count according to policy via `slow_consumer_disconnects`.
 
-## Pluggable storage
+### Pluggable storage
 
 `SessionStore`, `MessageStore`, and `RetainedStore` default to memory; optional
 `redb-store` enables redb persistence. Inbound QoS 1 persists before PUBACK;
@@ -117,7 +125,7 @@ must add both state methods; the built-in memory and redb backends already imple
 them. redb continues to read legacy PUBLISH-only records using their original
 compatibility rules.
 
-## Backpressure and limits
+### Backpressure and limits
 
 The broker's receive limit is a fixed 1 MiB via `MqttCodec::with_default_limit`,
 not a `BrokerConfig` knob, and MQTT 5 CONNACK advertises it. Clients configure
@@ -175,7 +183,7 @@ dynamic property values, excluding allocator overhead and spare capacity.
 `retained_max_entries/bytes` (retained-topic budget; 0 disables that dimension),
 `will_outbox_max_entries/bytes`, worker and publish-rate-limit fields, plus
 authentication, TLS, and storage settings. See
-[configuration files](../reference/configuration.md) for the complete field list and defaults.
+[configuration files](../guides/configuration.md) for the complete field list and defaults.
 
 Up to 128 transport/MQTT handshakes share a ten-second accept-to-admission budget.
 Active capacity is acquired after authentication; an authorized takeover can
@@ -184,7 +192,7 @@ and waits for owned connection tasks. Per-connection budgets multiply by
 `max_clients`; offline sessions have separate budgets and expiry. These limits
 do not constitute a global process RSS ceiling.
 
-## Client engine
+### Client engine
 
 The private engine modules separate the public handle, staged commands,
 CONNECT negotiation, online connection loop, action execution, and reconnect
@@ -225,7 +233,7 @@ failures return the transport error and end the connection for reconnection.
 Explicit shutdown bypasses the command queue,
 writes DISCONNECT for every supported protocol version, and awaits driver exit.
 Python owns its Tokio runtime on a dedicated background thread; see
-[Python waiting and callback limits](../reference/api-python.md#connection-and-waiting-semantics).
+[Python waiting and callback limits](../api/python.md#connection-and-waiting-semantics).
 
 Both Python facades own a `ConnectionOptions` value that applies protocol,
 credentials, Will, MQTT 5 capabilities, reconnect delays, and TLS settings through
@@ -271,7 +279,7 @@ when absent. Clients require the server to select `mqtt`. Reads skip empty binar
 frames, reject text messages, and immediately complete an empty read buffer;
 writes accept bytes only after the underlying sink is ready.
 
-## Observability
+### Observability
 
 Tracing creates per-connection spans (`client_id`, `remote_addr`); payloads and
 credentials are not logged by default. Broker metrics use the `mqtt_` prefix:
@@ -317,7 +325,7 @@ Metrics assume one broker per recorder. Store snapshots can lag one sweep interv
 live gauges exclude disconnected durable exchanges. Offline eviction/expiry have
 separate storage behavior and are not inferred from the online refusal counter.
 
-## Extension points
+### Extension points
 
 - Clustering/cross-node routing/rules: `Router`'s `Recipient` abstraction and storage traits.
 - QUIC: reserved transport extension point; not implemented.

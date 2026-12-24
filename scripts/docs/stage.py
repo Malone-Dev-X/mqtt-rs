@@ -34,6 +34,8 @@ def prepare(root, stage, common, pages, language, base):
     docs = stage / 'docs'
     shutil.copytree(root / 'docs' / language, docs)
     shutil.copytree(root / 'docs/javascripts', docs / 'javascripts')
+    if (root / 'docs' / 'assets').is_dir():
+        shutil.copytree(root / 'docs' / 'assets', docs / 'assets')
     for folder in ('adr', 'releases'):
         for original in (root / 'docs' / folder).rglob('*'):
             if original.is_file():
@@ -59,6 +61,7 @@ def prepare(root, stage, common, pages, language, base):
         else '单机 MQTT 引擎：Broker、Client、CLI 与 Python 绑定。'
     )
     project.setdefault('theme', {})['language'] = 'en' if language == 'en' else 'zh'
+    project['edit_uri'] = f'edit/main/docs/{language}/'
     project.setdefault('plugins', {})['search'] = {'lang': ['en' if language == 'en' else 'zh']}
     return config
 

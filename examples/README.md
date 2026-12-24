@@ -23,7 +23,7 @@
 
 CodSpeed 微基准位于各 crate 的 `benches/`（Divan + `codspeed-divan-compat`）；
 `crates/mqtt-py/benchmarks/` 承载 `pytest-codspeed`。手工负载、浸泡和磁盘诊断继续使用现有 Rust 工具
-（见 `docs/en/guides/bench.md` / `docs/zh-CN/guides/bench.md`）。
+（见 `docs/en/performance/benchmarks.md` / `docs/zh-CN/performance/benchmarks.md`）。
 
 ## 约定（crate 目录结构对齐）
 

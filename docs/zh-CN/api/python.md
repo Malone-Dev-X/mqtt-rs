@@ -1,10 +1,19 @@
-# Python API 参考
+---
+title: "Python API"
+lang: zh-CN
+description: "pyrs_mqtt Python API 参考：Client、AsyncClient、Events、Message、SubscribeOptions、发布辅助函数与错误语义。"
+tags:
+  - docs
+status: new
+---
+
+## Python API
 
 下方签名在构建时读取 `crates/mqtt-py/pyrs_mqtt.pyi`，wheel 中同一类型面为
 `pyrs_mqtt/__init__.pyi`。英文与中文共用限定符号清单和唯一签名来源；
 本页中文说明独立于规范英文的运行时文档字符串维护。Rust 端见[架构](../explanation/architecture.md)。
 
-## 连接与等待语义
+### 连接与等待语义
 
 `Client.connect()` 与 `AsyncClient.connect()` 等待后台运行时和引擎初始化，返回时不保证
 已收到 broker 的成功 CONNACK。应用可通过 `on_connect` 回调确认连接成功。
@@ -58,7 +67,7 @@ QoS 2 PUBCOMP 后才关闭；其 `connect_timeout` 参数限制整个连接与�
 `SubscribeOptions` 字典的全部键均可省略。两种客户端均支持仅指定 CA 的
 `tls_set(ca_pem=...)`，`cert_pem`、`key_pem` 默认为 `None`。
 
-## 语言与错误边界
+### 语言与错误边界
 
 构造器及一次性辅助函数接受仅关键字参数 `language="en"`；`"zh-CN"` 选择中文，
 `"auto"` 显式采用环境／平台发现。只读 `client.language` 返回已解析且不可变的语言标签；
@@ -68,6 +77,6 @@ QoS 2 PUBCOMP 后才关闭；其 `connect_timeout` 参数限制整个连接与�
 异常转换时。Python／PyO3 转换错误和用户回调异常保持原有行为。客户端实际使用的主题、载荷字节、
 属性和凭据不变，增强认证回调内部详情保持私密。详见[本地化](localization.md)。
 
-## 公开符号
+### 公开符号
 
 <!-- API:PYTHON -->
