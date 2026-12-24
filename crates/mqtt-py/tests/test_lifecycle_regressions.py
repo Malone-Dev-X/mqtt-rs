@@ -36,6 +36,9 @@ def callback_reentry(kind, callback_kind):
         assert header == 0xA2
         conn.sendall(b'\xb0\x04' + body[:2] + b'\x00\x00')
         assert finished.wait(2), 'callback command stalled'
+        if callback_kind == 'log':
+            # Disconnect emits another log; don't let command run after the client is closed.
+            client.set_on_log(None)
 
 
 def connect_callback_reentry(kind):
