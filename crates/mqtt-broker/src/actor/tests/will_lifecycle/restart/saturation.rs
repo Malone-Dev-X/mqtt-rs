@@ -77,7 +77,10 @@ async fn dispatcher_uses_weak_broker_ownership_and_stops_on_shutdown() {
     crate::actor::will::recover(&shared).await.unwrap();
     tokio::task::yield_now().await;
     shared.request_shutdown();
-    tokio::task::yield_now().await;
+    for _ in 0..8 {
+        tokio::task::yield_now().await;
+    }
+    super::super::quiesce(&shared).await;
     let weak = Arc::downgrade(&shared);
     drop(shared);
     assert!(weak.upgrade().is_none());

@@ -5,6 +5,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[path = "persistence/offline.rs"]
@@ -19,12 +20,8 @@ struct Fixture {
 
 impl Fixture {
     fn start(&self, resumed: bool) -> (Broker, TcpStream) {
-        let address = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap();
-        let broker = Broker::start(&self.config, &format!("mqtt://{address}"));
-        (broker, peer(&address.to_string(), false, resumed))
+        let (broker, socket) = start_ready(&self.config);
+        (broker, peer(&socket, false, resumed))
     }
 
     fn new() -> Self {
@@ -74,6 +71,29 @@ impl Drop for Broker {
     }
 }
 
+/// Serialize port allocation through the broker bind so parallel tests cannot steal the
+/// probed ephemeral port before the child process binds it.
+static START_LOCK: Mutex<()> = Mutex::new(());
+
+fn start_ready(config: &std::path::Path) -> (Broker, String) {
+    let _guard = START_LOCK
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let socket = listener.local_addr().unwrap().to_string();
+    drop(listener);
+    let broker = Broker::start(config, &format!("mqtt://{socket}"));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Ok(stream) = TcpStream::connect(&socket) {
+            drop(stream);
+            return (broker, socket);
+        }
+        assert!(Instant::now() < deadline, "CLI broker did not start");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 fn peer(address: &str, clean: bool, resumed: bool) -> TcpStream {
     connect(address, b"cli", clean, resumed)
 }
@@ -110,20 +130,13 @@ fn packet(stream: &mut TcpStream) -> (u8, Vec<u8>) {
 #[test]
 fn cli_redb_retained_survives_process_termination_and_restart() {
     let fixture = Fixture::new();
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let socket = format!("127.0.0.1:{port}");
-    let uri = format!("mqtt://{socket}");
-    let first = Broker::start(&fixture.config, &uri);
+    let (first, socket) = start_ready(&fixture.config);
     let mut stream = peer(&socket, true, false);
     stream.write_all(b"\x33\x0e\0\x04disk\0\x01stored").unwrap();
     assert_eq!(packet(&mut stream), (0x40, vec![0, 1]));
     drop(stream);
     drop(first);
-    let _second = Broker::start(&fixture.config, &uri);
+    let (_second, socket) = start_ready(&fixture.config);
     let mut stream = peer(&socket, true, false);
     stream.write_all(b"\x82\x09\0\x02\0\x04disk\x01").unwrap();
     let first = packet(&mut stream);

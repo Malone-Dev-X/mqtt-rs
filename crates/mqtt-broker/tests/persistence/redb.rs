@@ -99,7 +99,9 @@ async fn reopened_database_restores_inbound_qos2_without_duplicate_delivery() ->
 #[tokio::test]
 async fn pubrel_survives_connection_abort_before_disconnect_snapshot() -> TestResult {
     let file = DatabaseFile::new();
-    receive_pubrel(file.shared()?).await?.crash().await?;
+    let shared = file.shared()?;
+    receive_pubrel(shared.clone()).await?.crash().await?;
+    release_broker(shared).await;
     finish_qos2(file.shared()?).await?;
     let shared = file.shared()?;
     assert!(shared.messages.list_outbound_state("saved")?.is_empty());
@@ -109,13 +111,15 @@ async fn pubrel_survives_connection_abort_before_disconnect_snapshot() -> TestRe
 #[tokio::test]
 async fn pubrec_survives_connection_abort_before_disconnect_snapshot() -> TestResult {
     let file = DatabaseFile::new();
-    let mut peer = Peer::connect(file.shared()?, true, false).await?;
+    let shared = file.shared()?;
+    let mut peer = Peer::connect(shared.clone(), true, false).await?;
     peer.io
         .send(Packet::Publish(publish(42, QoS::ExactlyOnce)?.retain(true)))
         .await?;
     assert!(matches!(peer.next().await?, Packet::Pubrec(p)
         if p.packet_id == PacketId(42) && p.reason == ReasonCode::Success));
     peer.crash().await?;
+    release_broker(shared).await;
 
     let shared = file.shared()?;
     let topic = mqtt_proto::TopicName::new("saved/topic")?;
@@ -182,6 +186,7 @@ async fn clean_start_commits_new_session_metadata_before_exchange_recovery() -> 
         packet_id = outbound.ok_or("outbound publication missing")?;
         peer.crash().await?;
         assert_eq!(shared.messages.list_outbound("saved")?.len(), 1);
+        release_broker(shared).await;
     }
     let shared = file.shared()?;
     assert!(

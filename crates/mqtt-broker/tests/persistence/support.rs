@@ -93,6 +93,19 @@ impl Peer {
     }
 }
 
+/// Stop background broker tasks and release the last test handle before reopening a redb file.
+pub async fn release_broker(shared: Arc<BrokerShared>) {
+    shared.request_shutdown();
+    for _ in 0..500 {
+        if Arc::strong_count(&shared) == 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+    drop(shared);
+}
+
 pub fn seed(shared: &BrokerShared, count: u16) -> TestResult {
     shared
         .sessions

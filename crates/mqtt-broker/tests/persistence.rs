@@ -15,7 +15,7 @@ mod retained;
 mod snapshots;
 #[path = "persistence/support.rs"]
 mod support;
-use support::{Peer, TestResult, publish, seed};
+use support::{Peer, TestResult, publish, release_broker, seed};
 #[cfg(feature = "redb-store")]
 #[path = "persistence/redb.rs"]
 mod redb;

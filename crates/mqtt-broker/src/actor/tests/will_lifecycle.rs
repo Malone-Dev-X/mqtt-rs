@@ -90,12 +90,15 @@ async fn settle(shared: &BrokerShared) {
 /// (a broker restart in the test). The dedicated store thread and the will/dispatch timers only
 /// free their strong refs when the last `BrokerShared` reference is dropped, but under a paused
 /// virtual clock those timers hold transient strong refs and are not quiesced by `advance`.
-/// Signal a graceful stop so the timers return and the thread winds down, then give them real
-/// time to observe it and drop their references before the caller releases its own.
+/// Signal a graceful stop and wait for transient task references to the broker to drop before
+/// the caller releases its own handle and re-opens the same redb file.
 #[cfg(feature = "redb-store")]
-async fn quiesce(shared: &BrokerShared) {
+async fn quiesce(shared: &Arc<BrokerShared>) {
     shared.request_shutdown();
-    for _ in 0..32 {
+    for _ in 0..500 {
+        if Arc::strong_count(shared) == 1 {
+            return;
+        }
         tokio::task::yield_now().await;
         std::thread::sleep(Duration::from_millis(2));
     }

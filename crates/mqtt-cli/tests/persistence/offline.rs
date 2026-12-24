@@ -9,12 +9,8 @@ fn offline_queue_survives_crash_before_and_after_partial_ack() {
     drop(first);
 
     // Start without reconnecting the subscriber. Only the disk snapshot knows its filter.
-    let address = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    let second = Broker::start(&fixture.config, &format!("mqtt://{address}"));
-    let mut writer = connect(&address.to_string(), b"pub", true, false);
+    let (second, socket) = start_ready(&fixture.config);
+    let mut writer = connect(&socket, b"pub", true, false);
     for id in [1, 2] {
         let mut publish = *b"\x32\x09\0\x04disk\0\0\0";
         publish[9] = id;
