@@ -18,8 +18,13 @@ def callback_reentry(kind, callback_kind):
     with connected(kind) as (client, conn, _callbacks, _logs):
         finished = threading.Event()
 
-        def command(*_args):
+        def command(*args):
+            if callback_kind == 'log' and args[0] != 'ERROR':
+                return
             client.unsubscribe('callback/reentry')
+            if callback_kind == 'log':
+                # Disconnect also emits a log; detach before the client closes.
+                client.set_on_log(None)
             finished.set()
 
         if callback_kind == 'message':
@@ -36,9 +41,6 @@ def callback_reentry(kind, callback_kind):
         assert header == 0xA2
         conn.sendall(b'\xb0\x04' + body[:2] + b'\x00\x00')
         assert finished.wait(2), 'callback command stalled'
-        if callback_kind == 'log':
-            # Disconnect emits another log; don't let command run after the client is closed.
-            client.set_on_log(None)
 
 
 def connect_callback_reentry(kind):
