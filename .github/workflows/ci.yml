@@ -134,7 +134,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runners are temporarily excluded: GitHub-hosted capacity has
+        # repeatedly cancelled queued macOS jobs before runner assignment.
+        os: [ubuntu-latest, windows-latest]
         python: ['3.9', '3.15t']
     defaults:
       run:
@@ -263,7 +265,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Temporarily matching the Python test matrix; see the macOS note there.
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -325,7 +328,6 @@ jobs:
             --input target/release-shared \
             --input target/release-platforms \
             --expected-target x86_64-unknown-linux-gnu \
-            --expected-target aarch64-apple-darwin \
             --expected-target x86_64-pc-windows-msvc
       - name: sign SHA256SUMS and release-manifest.json (ed25519)
         env:
