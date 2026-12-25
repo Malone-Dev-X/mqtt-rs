@@ -57,8 +57,9 @@ status: new
 ### 5. 配置档案（类 SSH config，TOML）
 
 `mqtt config add|list|remove|use <profile>` 管理每用户 TOML 档案文件；`--profile` 按
-类 SSH config 方式选择档案。当前 CLI 客户端命令只应用档案中的 `uri`；可选 TLS 与用户名字段
-仅作为元数据保存。详见[配置文件](../guides/configuration.md)。
+类 SSH config 方式选择档案。CLI 客户端命令（`pub`、`sub`、`bench`）会应用档案 `uri` 以及
+可选 `ca`、`cert`、`key` 与 `username` 字段（路径按当前工作目录解析）；命令行选项按字段
+覆盖档案。详见[配置文件](../guides/configuration.md)。
 
 ### 6. Python 绑定 API 直觉（Paho 对齐）
 

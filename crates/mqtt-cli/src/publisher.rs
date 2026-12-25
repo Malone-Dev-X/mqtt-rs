@@ -1,10 +1,10 @@
 //! Publish a single message.
 
-use mqtt_client::{Client, ClientConfig, PublishResult};
+use mqtt_client::{Client, PublishResult};
 use mqtt_proto::ProtocolVersion;
 use mqtt_proto::qos::QoS;
 
-use crate::conn::wait_connected;
+use crate::conn::{ClientConnection, wait_connected};
 use crate::error::{CliError, from_client};
 use crate::format::Format;
 use crate::topic::{parse_qos, parse_topic};
@@ -22,10 +22,11 @@ use input::{build_properties, read_payload};
 ///
 /// # Errors
 /// Return [`CliError`] for invalid payloads, connection failures, or publication errors.
-pub async fn run(args: &PubArgs, global_uri: &Option<String>, quiet: bool) -> Result<(), CliError> {
-    let uri = global_uri
-        .clone()
-        .unwrap_or_else(|| "mqtt://127.0.0.1:1883".to_string());
+pub async fn run(
+    args: &PubArgs,
+    connection: &ClientConnection,
+    quiet: bool,
+) -> Result<(), CliError> {
     let qos = parse_qos(&args.qos.to_string())?;
     if args.ack_timeout.is_some() && qos == QoS::AtMostOnce {
         return Err(CliError::Usage(crate::i18n::t("cli-ack-timeout-qos")));
@@ -51,7 +52,9 @@ pub async fn run(args: &PubArgs, global_uri: &Option<String>, quiet: bool) -> Re
     // Publication topics must not contain wildcards.
     parse_topic(&args.topic)?;
 
-    let cfg = ClientConfig::new(uri, args.client_id.clone()).protocol_version(protocol_version);
+    let cfg = connection
+        .client_config(args.client_id.clone())
+        .protocol_version(protocol_version);
     let (client, mut events) = Client::connect(cfg).await.map_err(from_client)?;
     wait_connected(&mut events, args.connect_timeout).await?;
     let submission =

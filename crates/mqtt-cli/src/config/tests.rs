@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn profile_uri_resolves_named_profiles_only() {
+fn profile_lookup_resolves_named_profiles_only() {
     let mut cfg = ConfigFile::default();
     cfg.add(ProfileSpec {
         name: "dev".into(),
@@ -13,10 +13,10 @@ fn profile_uri_resolves_named_profiles_only() {
     });
 
     assert_eq!(
-        cfg.profile_uri("dev").ok().as_deref(),
+        cfg.profile("dev").ok().map(|p| p.uri.as_str()),
         Some("mqtt://example:1883")
     );
-    assert!(cfg.profile_uri("missing").is_err());
+    assert!(cfg.profile("missing").is_err());
 }
 
 #[test]

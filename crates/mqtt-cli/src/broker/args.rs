@@ -34,6 +34,9 @@ pub struct BrokerArgs {
     /// Maximum concurrent clients.
     #[arg(long)]
     pub max_clients: Option<usize>,
+    /// Maximum complete inbound MQTT packet size in bytes.
+    #[arg(long, value_name = "BYTES")]
+    pub max_packet_size: Option<u32>,
     /// Runtime worker threads; 0 uses Tokio's system default.
     #[arg(long)]
     pub workers: Option<usize>,

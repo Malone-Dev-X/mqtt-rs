@@ -15,12 +15,6 @@ canonical_sources = [
 # Each invariant entry below requires a literal, a precise category, and a reason.
 # Project-owned human diagnostics must use the catalogs instead of an exclusion.
 [[invariants]]
-path = "crates/mqtt-cli/src/bench/publisher.rs"
-value = "bench-w{worker}-pub-{conn_index}"
-kind = "protocol-token"
-reason = "Generated MQTT client identifier used to keep benchmark publishers distinct."
-
-[[invariants]]
 path = "crates/mqtt-cli/src/i18n/metadata.rs"
 value = "cli-color-{v}"
 kind = "binding-metadata"

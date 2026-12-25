@@ -9,6 +9,15 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::super::subscriber::real_divergence_ms;
 use super::super::{Counters, bench_subscriber, drain_subscribers};
+use crate::conn::{ClientConnection, ClientOptions};
+
+fn connection(uri: &str) -> Result<Arc<ClientConnection>, Box<dyn std::error::Error>> {
+    Ok(Arc::new(ClientConnection::resolve(
+        Some(uri.to_string()),
+        None,
+        &ClientOptions::default(),
+    )?))
+}
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -67,7 +76,7 @@ async fn subscriber_deadline_bounds_a_missing_reconnect_suback() -> TestResult {
     let counters = Arc::new(Counters::new());
     let mut subscribers = tokio::task::JoinSet::new();
     subscribers.spawn(bench_subscriber(
-        format!("mqtt://{}", listener.local_addr()?),
+        connection(&format!("mqtt://{}", listener.local_addr()?))?,
         "suback-deadline".into(),
         QoS::AtMostOnce,
         counters.clone(),
@@ -108,7 +117,7 @@ async fn subscriber_restores_subscription_after_server_disconnect() -> TestResul
     let broker = tokio::spawn(mqtt_broker::accept_loop(listener, shared.clone()));
     let counters = Arc::new(Counters::new());
     let subscriber = tokio::spawn(bench_subscriber(
-        uri.clone(),
+        connection(&uri)?,
         "reconnecting-subscriber".into(),
         QoS::AtMostOnce,
         counters.clone(),

@@ -38,24 +38,24 @@ pub fn init_tracing(verbose: u8, quiet: bool) {
 /// Execute the CLI and map the result to an exit code.
 pub fn run(cli: Cli) -> ExitCode {
     let quiet = cli.quiet;
-    // Client commands honor -p/--profile (and the configured default profile)
-    // when no explicit -u/--uri is given. Management commands never resolve one.
-    let uri = if matches!(
-        &cli.command,
-        Command::Pub(_) | Command::Sub(_) | Command::Bench(_)
-    ) {
-        match resolve_uri(cli.uri.clone(), cli.profile.as_deref()) {
-            Ok(uri) => uri,
-            Err(error) => return ExitCode::from(error.report()),
-        }
-    } else {
-        cli.uri.clone()
-    };
+    // Client commands resolve connection fields from options, -u, -p, and the
+    // configured default profile. Management commands never resolve a profile.
+    let uri = cli.uri.clone();
+    let profile = cli.profile.clone();
     let code = match cli.command {
         Command::Broker(a) => run_broker_cmd(a, &uri),
-        Command::Pub(a) => run_pub_cmd(a, &uri, quiet),
-        Command::Sub(a) => run_sub_cmd(a, &uri),
-        Command::Bench(a) => run_bench_cmd(a, &uri, quiet),
+        Command::Pub(a) => match resolve_connection(uri, profile.as_deref(), &a.client) {
+            Ok(connection) => run_pub_cmd(a, &connection, quiet),
+            Err(error) => error.report(),
+        },
+        Command::Sub(a) => match resolve_connection(uri, profile.as_deref(), &a.client) {
+            Ok(connection) => run_sub_cmd(a, &connection),
+            Err(error) => error.report(),
+        },
+        Command::Bench(a) => match resolve_connection(uri, profile.as_deref(), &a.client) {
+            Ok(connection) => run_bench_cmd(a, &connection, quiet),
+            Err(error) => error.report(),
+        },
         Command::Config(a) => {
             let path = default_config_path();
             match crate::config::run(&a, &path) {
@@ -101,9 +101,13 @@ fn report_client(e: crate::error::CliError) -> u8 {
     e.report()
 }
 
-fn run_pub_cmd(a: crate::publisher::PubArgs, uri: &Option<String>, quiet: bool) -> u8 {
+fn run_pub_cmd(
+    a: crate::publisher::PubArgs,
+    connection: &crate::conn::ClientConnection,
+    quiet: bool,
+) -> u8 {
     let inner: Result<(), crate::error::CliError> =
-        match block_on(crate::publisher::run(&a, uri, quiet), 0) {
+        match block_on(crate::publisher::run(&a, connection, quiet), 0) {
             Ok(r) => r,
             Err(e) => return io_exit(e),
         };
@@ -113,20 +117,25 @@ fn run_pub_cmd(a: crate::publisher::PubArgs, uri: &Option<String>, quiet: bool) 
     }
 }
 
-fn run_sub_cmd(a: crate::sub::SubArgs, uri: &Option<String>) -> u8 {
-    let inner: Result<(), crate::error::CliError> = match block_on(crate::sub::run(&a, uri), 0) {
-        Ok(r) => r,
-        Err(e) => return io_exit(e),
-    };
+fn run_sub_cmd(a: crate::sub::SubArgs, connection: &crate::conn::ClientConnection) -> u8 {
+    let inner: Result<(), crate::error::CliError> =
+        match block_on(crate::sub::run(&a, connection), 0) {
+            Ok(r) => r,
+            Err(e) => return io_exit(e),
+        };
     match inner {
         Ok(()) => OK,
         Err(e) => report_client(e),
     }
 }
 
-fn run_bench_cmd(a: crate::bench::BenchArgs, uri: &Option<String>, quiet: bool) -> u8 {
+fn run_bench_cmd(
+    a: crate::bench::BenchArgs,
+    connection: &crate::conn::ClientConnection,
+    quiet: bool,
+) -> u8 {
     let inner: Result<(), crate::error::CliError> =
-        match block_on(crate::bench::run(&a, uri, quiet), 0) {
+        match block_on(crate::bench::run(&a, connection, quiet), 0) {
             Ok(r) => r,
             Err(e) => return io_exit(e),
         };
@@ -155,20 +164,27 @@ fn block_on<F: std::future::Future>(
     Ok(runtime.block_on(fut))
 }
 
-/// Resolve the default connection-profile configuration path.
-/// Explicit URI wins; otherwise the named profile, then the configured default.
-fn resolve_uri(
-    uri: Option<String>,
-    profile: Option<&str>,
-) -> Result<Option<String>, crate::error::CliError> {
-    if uri.is_some() {
-        return Ok(uri);
+/// Resolve client connection settings from options, explicit URI, and profiles.
+///
+/// An explicit `-u` without `-p` skips profile loading; an explicit `-p` must
+/// exist even when `-u` overrides its URI.
+fn resolve_connection(
+    explicit_uri: Option<String>,
+    profile_name: Option<&str>,
+    options: &crate::conn::ClientOptions,
+) -> Result<crate::conn::ClientConnection, crate::error::CliError> {
+    let mut profile = None;
+    if profile_name.is_some() || explicit_uri.is_none() {
+        let config = crate::config::ConfigFile::load(&default_config_path())?;
+        let selected = match profile_name {
+            Some(name) => Some(name.to_owned()),
+            None => config.default.clone(),
+        };
+        if let Some(name) = selected {
+            profile = Some(config.profile(&name)?.clone());
+        }
     }
-    let config = crate::config::ConfigFile::load(&default_config_path())?;
-    let Some(name) = profile.or(config.default.as_deref()) else {
-        return Ok(None);
-    };
-    config.profile_uri(name).map(Some)
+    crate::conn::ClientConnection::resolve(explicit_uri, profile.as_ref(), options)
 }
 
 fn default_config_path() -> std::path::PathBuf {

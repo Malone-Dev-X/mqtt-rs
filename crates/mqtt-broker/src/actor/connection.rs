@@ -43,10 +43,15 @@ pub(super) async fn run_pending(
     let (mut read, connect) = tokio::select! {
         biased;
         _ = shared.stopping() => return Ok(()),
-        result = read_connect(rd, shared.config.connect_timeout, &remote) => result?,
+        result = read_connect(
+            rd,
+            shared.config.connect_timeout,
+            &remote,
+            shared.config.max_packet_size,
+        ) => result?,
     };
     let version = connect.protocol_version;
-    let mut write = FramedWrite::new(wr, MqttCodec::with_default_limit(version));
+    let mut write = FramedWrite::new(wr, MqttCodec::new(version, shared.config.max_packet_size));
     let Admission {
         identity,
         lease,

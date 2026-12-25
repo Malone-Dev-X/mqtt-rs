@@ -28,6 +28,117 @@ async fn connack_advertises_the_independent_decoder_limit() {
 }
 
 #[tokio::test]
+async fn connack_advertises_configured_packet_limit_and_rejects_oversize_inbound() {
+    let shared = default_shared(BrokerConfig {
+        max_packet_size: 64,
+        ..BrokerConfig::default()
+    })
+    .unwrap();
+    let (mut peer, task) = open(&shared, Connect::new(ProtocolVersion::V5, "custom-size")).await;
+    let packet = next(&mut peer).await;
+    assert!(
+        matches!(packet, Some(Packet::Connack(_))),
+        "expected CONNACK"
+    );
+    let Some(Packet::Connack(ack)) = packet else {
+        return;
+    };
+    assert_eq!(ack.reason, ReasonCode::Success);
+    assert_eq!(
+        ack.props.get(PropertyId::MaximumPacketSize),
+        Some(&Property::MaximumPacketSize(64))
+    );
+
+    // Bounded by 64 bytes of complete V5 PUBLISH; 58-byte payload fits exactly and keeps the connection usable.
+    let exact = Publish::new(
+        TopicName::new("t").unwrap(),
+        Bytes::from(vec![0; 58]),
+        QoS::AtMostOnce,
+    );
+    assert_eq!(
+        mqtt_codec::encoded_packet_len(&Packet::Publish(exact.clone()), ProtocolVersion::V5)
+            .unwrap(),
+        64
+    );
+    peer.send(Packet::Publish(exact)).await.unwrap();
+    peer.send(Packet::Pingreq).await.unwrap();
+    assert!(matches!(next(&mut peer).await, Some(Packet::Pingresp)));
+
+    peer.send(Packet::Publish(Publish::new(
+        TopicName::new("t").unwrap(),
+        Bytes::from(vec![0; 60]),
+        QoS::AtMostOnce,
+    )))
+    .await
+    .unwrap();
+    assert!(
+        matches!(next(&mut peer).await, Some(Packet::Disconnect(d)) if d.reason == ReasonCode::PacketTooLarge)
+    );
+    drop(peer);
+    task.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn configured_packet_limit_closes_mqtt3_oversize_without_disconnect() {
+    let shared = default_shared(BrokerConfig {
+        max_packet_size: 64,
+        ..BrokerConfig::default()
+    })
+    .unwrap();
+    for version in [ProtocolVersion::V31, ProtocolVersion::V311] {
+        let (mut peer, task) = open(&shared, Connect::new(version, "custom-size-v3")).await;
+        next(&mut peer).await.unwrap();
+        peer.send(Packet::Publish(Publish::new(
+            TopicName::new("t").unwrap(),
+            Bytes::from(vec![0; 80]),
+            QoS::AtMostOnce,
+        )))
+        .await
+        .unwrap();
+        assert!(next(&mut peer).await.is_none());
+        task.await.unwrap().unwrap();
+    }
+}
+
+#[tokio::test]
+async fn configured_packet_limit_applies_to_initial_connect() {
+    let shared = default_shared(BrokerConfig {
+        max_packet_size: 8,
+        ..BrokerConfig::default()
+    })
+    .unwrap();
+    let (mut peer, task) = open(&shared, Connect::new(ProtocolVersion::V5, "tiny-limit")).await;
+    assert!(next(&mut peer).await.is_none());
+    assert!(matches!(
+        task.await.unwrap(),
+        Err(BrokerError::Protocol(
+            crate::error::BrokerProtocolError::ConnectFrameTooLarge
+        ))
+    ));
+}
+
+#[tokio::test]
+async fn default_packet_limit_allows_large_connect_frames() {
+    let shared = default_shared(BrokerConfig::default()).unwrap();
+    let connect = Connect::new(ProtocolVersion::V5, "large-connect").props(
+        [
+            Property::UserProp(
+                mqtt_proto::UserProperty::new("padding-a", "x".repeat(40_000)).unwrap(),
+            ),
+            Property::UserProp(
+                mqtt_proto::UserProperty::new("padding-b", "y".repeat(40_000)).unwrap(),
+            ),
+        ]
+        .into_iter()
+        .collect(),
+    );
+    let (mut peer, task) = open(&shared, connect).await;
+    assert!(matches!(next(&mut peer).await, Some(Packet::Connack(_))));
+    drop(peer);
+    task.await.unwrap().unwrap();
+}
+
+#[tokio::test]
 async fn zero_connect_limit_is_rejected_before_admission() {
     let shared = default_shared(BrokerConfig::default()).unwrap();
     let (mut peer, task) = open(&shared, request("zero", 0)).await;

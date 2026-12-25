@@ -6,10 +6,10 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use mqtt_client::{Client, ClientConfig};
 use mqtt_proto::qos::QoS;
 use tokio::task::JoinSet;
 
+use crate::conn::ClientConnection;
 use crate::error::CliError;
 use crate::topic::parse_qos;
 
@@ -62,7 +62,7 @@ impl Xorshift {
 
 /// Publisher task configuration, including random-stream settings and shared counters.
 struct PublisherCfg {
-    uri: String,
+    connection: std::sync::Arc<ClientConnection>,
     rate: u32,
     duration: u64,
     payload: Vec<u8>,
@@ -113,41 +113,56 @@ fn fixed_topic(worker: usize) -> String {
     }
 }
 
+/// Resolve the effective subscriber count; every subscriber receives each publication.
+fn resolve_subscribers(args: &BenchArgs) -> Result<usize, CliError> {
+    if args.subscribers > 0 && args.fanout > 0 && args.subscribers != args.fanout {
+        let subscribers = args.subscribers.to_string();
+        let fanout = args.fanout.to_string();
+        return Err(CliError::Usage(crate::i18n::f(
+            "cli-bench-fanout-mismatch",
+            &[
+                ("subscribers", mqtt_i18n::Value::Text(&subscribers)),
+                ("fanout", mqtt_i18n::Value::Text(&fanout)),
+            ],
+        )));
+    }
+    Ok(if args.subscribers > 0 {
+        args.subscribers
+    } else if args.fanout > 0 {
+        args.fanout
+    } else {
+        args.connections.max(1)
+    })
+}
+
 /// Run the benchmark; quiet mode suppresses stderr metadata and progress.
 ///
 /// # Errors
 /// Return [`CliError`] for invalid arguments or connection failures.
 pub async fn run(
     args: &BenchArgs,
-    global_uri: &Option<String>,
+    connection: &ClientConnection,
     quiet: bool,
 ) -> Result<(), CliError> {
     let qos = parse_qos(&args.qos.to_string())?;
     if args.rate == 0 {
         return Err(CliError::Usage(crate::i18n::t("cli-invalid-rate")));
     }
+    let conns = args.connections.max(1);
+    let subs = resolve_subscribers(args)?;
     // Spawn single-process workers and merge their stdout reports.
     if args.processes.max(1) > 1 {
-        return run_multi(args, global_uri);
+        return run_multi(args, connection, subs);
     }
-    let uri = global_uri
-        .clone()
-        .unwrap_or_else(|| "mqtt://127.0.0.1:1883".to_string());
+    let connection = std::sync::Arc::new(connection.clone());
     let payload = vec![0x41u8; args.payload_size];
     let counters = std::sync::Arc::new(Counters::new());
     let started = Instant::now();
     progress::write(args.progress_file.as_deref(), &counters, started)?;
-    let conns = args.connections.max(1);
-    let subs = if args.subscribers == 0 {
-        conns
-    } else {
-        args.subscribers
-    };
     // Honor the actual subscriber count independently of publisher connections.
     let mut sub_tasks = JoinSet::new();
     for i in 0..subs {
         let counters = counters.clone();
-        let uri = uri.to_string();
         let client_id = format!("bench-w{}-sub-{i}", args.worker);
         let filter = if args.generate {
             format!("bench/w{}/+", args.worker)
@@ -158,7 +173,7 @@ pub async fn run(
         // gates keep stderr empty.
         let report_stalls = args.progress_file.is_some();
         sub_tasks.spawn(bench_subscriber(
-            uri,
+            connection.clone(),
             client_id,
             qos,
             counters,
@@ -172,7 +187,7 @@ pub async fn run(
     let mut pub_tasks = JoinSet::new();
     for i in 0..conns {
         pub_tasks.spawn(bench_publisher(PublisherCfg {
-            uri: uri.to_string(),
+            connection: connection.clone(),
             rate: publisher_rate(args.rate, conns, i),
             duration: args.duration,
             payload: payload.clone(),

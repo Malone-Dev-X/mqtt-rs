@@ -17,6 +17,7 @@ impl Drop for ChildGuard {
 
 fn report(
     subscribers: Option<&str>,
+    fanout: Option<&str>,
     progress: Option<&std::path::Path>,
     rate: &str,
     duration: &str,
@@ -53,6 +54,9 @@ fn report(
     ]);
     if let Some(count) = subscribers {
         command.args(["--subscribers", count]);
+    }
+    if let Some(count) = fanout {
+        command.args(["--fanout", count]);
     }
     if let Some(path) = progress {
         command.arg("--progress-file").arg(path);
@@ -153,7 +157,7 @@ async fn late_publisher_keeps_subscriber_alive_until_its_last_delivery() -> Test
 
 #[test]
 fn explicit_subscriber_count_controls_actual_benchmark_topology() -> TestResult {
-    let output = report(Some("1"), None, "60", "1")?;
+    let output = report(Some("1"), None, None, "60", "1")?;
     assert_eq!(
         field(&output, "subscribers:")?,
         ["subscribers:", "1", "(actual:", "1)"]
@@ -164,7 +168,7 @@ fn explicit_subscriber_count_controls_actual_benchmark_topology() -> TestResult 
 
 #[test]
 fn omitted_subscriber_count_and_fanout_default_to_publisher_count() -> TestResult {
-    let output = report(None, None, "60", "1")?;
+    let output = report(None, None, None, "60", "1")?;
     assert_eq!(
         field(&output, "subscribers:")?,
         ["subscribers:", "2", "(actual:", "2)"]
@@ -177,7 +181,7 @@ fn omitted_subscriber_count_and_fanout_default_to_publisher_count() -> TestResul
 fn progress_snapshot_preserves_ready_topology_and_live_counters() -> TestResult {
     let path =
         std::env::temp_dir().join(format!("mqtt-bench-progress-{}.json", std::process::id()));
-    let output = report(Some("1"), Some(&path), "1", "2")?;
+    let output = report(Some("1"), None, Some(&path), "1", "2")?;
     let progress: serde_json::Value = serde_json::from_slice(&std::fs::read(&path)?)?;
     std::fs::remove_file(path)?;
     assert_eq!(progress["publishers_ready"], 2);
@@ -200,5 +204,61 @@ fn progress_snapshot_preserves_ready_topology_and_live_counters() -> TestResult 
         progress["delivered"].to_string(),
         field(&output, "delivered:")?[1]
     );
+    Ok(())
+}
+
+#[test]
+fn fanout_only_selects_subscriber_count_and_reports_matching_expected() -> TestResult {
+    let output = report(None, Some("1"), None, "20", "1")?;
+    assert_eq!(
+        field(&output, "subscribers:")?,
+        ["subscribers:", "1", "(actual:", "1)"]
+    );
+    assert_eq!(field(&output, "fanout:")?, ["fanout:", "1"]);
+    let published: u64 = field(&output, "published:")?[1].parse()?;
+    let delivered_line = output
+        .lines()
+        .find(|line| line.starts_with("delivered:"))
+        .ok_or("delivered line missing")?;
+    assert!(
+        delivered_line.contains(&format!("of {published} expected")),
+        "expected must use one subscriber: {delivered_line}"
+    );
+    Ok(())
+}
+
+#[test]
+fn mismatched_subscribers_and_fanout_are_rejected_before_connecting() -> TestResult {
+    for processes in ["1", "2"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_mqtt"))
+            .env("MQTT_LANG", "en")
+            .env("NO_COLOR", "1")
+            .args([
+                "bench",
+                "--quiet",
+                "-u",
+                "mqtt://127.0.0.1:1",
+                "--connections",
+                "2",
+                "--subscribers",
+                "2",
+                "--fanout",
+                "3",
+                "--processes",
+                processes,
+                "--duration",
+                "1",
+                "--rate",
+                "1",
+            ])
+            .output()?;
+        assert_eq!(out.status.code(), Some(2), "processes {processes}");
+        assert!(out.stdout.is_empty(), "stdout must stay empty");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("--fanout") && stderr.contains("--subscribers"),
+            "diagnostic names both options: {stderr}"
+        );
+    }
     Ok(())
 }

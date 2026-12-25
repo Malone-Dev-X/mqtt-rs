@@ -19,6 +19,7 @@ pub(super) async fn read_connect<R: AsyncRead + Unpin>(
     mut rd: R,
     connect_timeout: Duration,
     remote: &str,
+    max_packet_size: u32,
 ) -> Result<(FramedRead<R, MqttCodec>, Connect), BrokerError> {
     // The CONNECT variable header includes a Properties section in v5 but not v3, so one codec cannot decode an unknown version.
     // Buffer the first CONNECT frame as raw bytes, detect its protocol level, then decode it with the matching codec (protocol negotiation).
@@ -36,12 +37,17 @@ pub(super) async fn read_connect<R: AsyncRead + Unpin>(
                 Err(_) => return Err(BrokerError::Protocol(BrokerProtocolError::PeerReadFailed)),
             }
             // Detect a partial packet by checking its full length after reading the fixed header and variable-byte integer.
-            if let Some(total) = mqtt_codec::frame_len(&buf)
-                && buf.len() >= total
-            {
-                return Ok(total);
+            if let Some(total) = mqtt_codec::frame_len(&buf) {
+                if total as u64 > u64::from(max_packet_size) {
+                    return Err(BrokerError::Protocol(
+                        BrokerProtocolError::ConnectFrameTooLarge,
+                    ));
+                }
+                if buf.len() >= total {
+                    return Ok(total);
+                }
             }
-            if buf.len() > 65536 {
+            if buf.len() as u64 > u64::from(max_packet_size) {
                 return Err(BrokerError::Protocol(
                     BrokerProtocolError::ConnectFrameTooLarge,
                 ));
@@ -51,7 +57,14 @@ pub(super) async fn read_connect<R: AsyncRead + Unpin>(
     .await
     {
         Ok(Ok(n)) => n,
-        _ => {
+        Ok(Err(error)) => {
+            warn!(
+                i18n_id = "cli-log-handshake-read",
+                remote, "handshake read failed"
+            );
+            return Err(error);
+        }
+        Err(_) => {
             warn!(
                 i18n_id = "cli-log-handshake-read",
                 remote, "handshake read failed"
@@ -81,7 +94,7 @@ pub(super) async fn read_connect<R: AsyncRead + Unpin>(
     tracing::debug!(i18n_id = "cli-log-connect-decoded", remote, version=?version, "decoded CONNECT");
 
     // Return remaining bytes to the read buffer; decode subsequent packets with the negotiated codec.
-    let read_codec = MqttCodec::with_default_limit(version);
+    let read_codec = MqttCodec::new(version, max_packet_size);
     let mut read = FramedRead::new(rd, read_codec);
     if !buf.is_empty() {
         read.read_buffer_mut().unsplit(buf);
@@ -98,9 +111,7 @@ pub(super) fn connack_properties(
     // In MQTT 5, advertise the local Receive Maximum (bidirectional flow control) and Topic Alias Maximum (ADR-0017) in CONNACK.
     if connect.protocol_version == ProtocolVersion::V5 {
         let mut p = Properties::new();
-        let _ = p.insert(Property::MaximumPacketSize(
-            mqtt_proto::DEFAULT_MAX_PACKET_SIZE,
-        ));
+        let _ = p.insert(Property::MaximumPacketSize(shared.config.max_packet_size));
         if p.insert(Property::ReceiveMaximum(shared.config.receive_maximum))
             .is_err()
         {

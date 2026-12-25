@@ -3,8 +3,9 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::acl_file::{FileAcl, load_acl_file};
+use crate::acl_file::{FileAcl, filter_covers, load_acl_file};
 use crate::{Acl, AclDecision, Identity};
+use mqtt_proto::topic::{TopicFilter, TopicName};
 
 static NEXT_FILE_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -143,4 +144,147 @@ fn load_acl_file_rejects_duplicate_principals() {
     );
 
     assert!(load_acl_file(&file.0).is_err());
+}
+
+fn allows(grant: &str, request: &str) -> bool {
+    let policy = format!(
+        r#"{{"principals":[{{"principal":"alice","publish":[],"subscribe":["{grant}"]}}]}}"#
+    );
+    load_policy(&policy).allow_subscribe(&alice(), request) == AclDecision::Allow
+}
+
+#[test]
+fn subscription_grants_cover_narrower_filters() {
+    for (grant, request, expected) in [
+        ("sensors/#", "sensors/#", true),
+        ("sensors/#", "sensors/+", true),
+        ("sensors/#", "sensors/room1", true),
+        ("sensors/#", "sensors/room1/#", true),
+        ("sensors/#", "sensors/+/temp", true),
+        ("sensors/#", "#", false),
+        ("sensors/#", "+/+", false),
+        ("sensors/#", "other/#", false),
+        ("sensors/+", "sensors/room1", true),
+        ("sensors/+", "sensors/#", false),
+        ("sensors/+", "sensors/room1/temp", false),
+        ("#", "$SYS/#", false),
+        ("#", "$SYS/+", false),
+        ("$SYS/#", "$SYS/+", true),
+        ("$SYS/#", "$SYS/sys/load", true),
+        ("$SYS/#", "other/#", false),
+        ("sensors/room1", "sensors/room1", true),
+        ("sensors/room1", "sensors/room1/temp", false),
+        ("sensors/room1", "sensors/+", false),
+        ("+/#", "#", true),
+        ("/+/#", "/#", true),
+        ("/#", "/+/#", true),
+        ("/#", "/+", true),
+        ("sensors/+/temp", "sensors/room1/temp", true),
+        ("sensors/+/temp", "sensors/+/temp", true),
+        ("sensors/+/temp", "sensors/+/#", false),
+    ] {
+        assert_eq!(
+            allows(grant, request),
+            expected,
+            "grant {grant:?} -> request {request:?}"
+        );
+    }
+}
+
+#[test]
+fn subscription_grants_handle_shared_subscriptions() {
+    let acl = load_policy(
+        r#"{"principals":[{"principal":"alice","publish":[],"subscribe":["sensors/#"]}]}"#,
+    );
+    assert_eq!(
+        acl.allow_subscribe(&alice(), "$share/workers/sensors/+"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_subscribe(&alice(), "$share/workers/other/+"),
+        AclDecision::Deny
+    );
+
+    let legacy = load_policy(
+        r#"{"principals":[{"principal":"alice","publish":[],"subscribe":["$share/workers/sensors/#"]}]}"#,
+    );
+    assert_eq!(
+        legacy.allow_subscribe(&alice(), "$share/workers/sensors/#"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        legacy.allow_subscribe(&alice(), "$share/other/sensors/#"),
+        AclDecision::Deny
+    );
+}
+
+fn filter(text: &str) -> TopicFilter {
+    TopicFilter::new(text).unwrap()
+}
+
+fn candidate_topics() -> Vec<TopicName> {
+    let levels = ["a", "b", "$s", ""];
+    let mut topics = Vec::new();
+    for first in levels {
+        let one = [first];
+        if let Ok(topic) = TopicName::new(one.join("/")) {
+            topics.push(topic);
+        }
+        for second in levels {
+            let two = [first, second];
+            if let Ok(topic) = TopicName::new(two.join("/")) {
+                topics.push(topic);
+            }
+            for third in levels {
+                let three = [first, second, third];
+                if let Ok(topic) = TopicName::new(three.join("/")) {
+                    topics.push(topic);
+                }
+            }
+        }
+    }
+    topics
+}
+
+#[test]
+fn filter_coverage_never_accepts_a_counterexample_topic() {
+    let filters = [
+        "#", "+", "+/+", "+/#", "a", "a/+", "a/#", "a/+/b", "a//#", "/+", "/#", "/+/#", "$s",
+        "$s/+", "$s/#", "+/b", "+/+/b",
+    ];
+    let topics = candidate_topics();
+    for grant in filters {
+        for request in filters {
+            if filter_covers(&filter(grant), &filter(request)) {
+                for topic in &topics {
+                    if filter(request).matches(topic) {
+                        assert!(
+                            filter(grant).matches(topic),
+                            "grant {grant:?} claimed to cover {request:?} but topic {topic:?} escaped"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn filter_coverage_respects_topic_depth_limit() {
+    let prefix = vec!["a"; 63].join("/");
+    let grant = filter(&format!("{prefix}/#"));
+    let request = filter(&vec!["a"; 64].join("/"));
+    assert!(filter_covers(&grant, &request));
+
+    let too_wide = filter("/+");
+    let empty_root = filter("/#");
+    assert!(!filter_covers(&too_wide, &empty_root));
+}
+
+#[test]
+fn filter_coverage_accepts_equivalent_root_wildcards() {
+    assert!(filter_covers(&filter("#"), &filter("+/#")));
+    assert!(filter_covers(&filter("+/#"), &filter("#")));
+    assert!(filter_covers(&filter("/#"), &filter("/+/#")));
+    assert!(filter_covers(&filter("/+/#"), &filter("/#")));
 }

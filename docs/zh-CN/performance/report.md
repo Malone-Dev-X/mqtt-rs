@@ -127,7 +127,7 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output /tmp/ack-ru
 | SLO 指标 | 目标（8C/16G, 1KiB） | 本环境 | 状态 |
 |---|---|---|---|
 | 并发连接 ≥ 50,000 稳定 30 min | 50k × 30min | 实测 5–20 连接（debug） | **未验证**（无参考硬件） |
-| QoS0 吞吐 ≥ 100,000 msg/s | 100k | 本机实测：`target/release/mqtt.exe bench -u mqtt://127.0.0.1:18845 --connections 20 --rate 25000 --duration 5 --qos 0 --payload-size 1024 --fanout 1`（release 构建）：published 124,980、throughput **24,996.0 msg/s**、delivered 1,288,007（expected 124,980 的 1030.6%）、dropped 0（2026-12-25） | **未达 SLO**（本机边界，需按下方 release 构建提示在参考硬件复现） |
+| QoS0 吞吐 ≥ 100,000 msg/s | 100k | 本机实测：`target/release/mqtt.exe bench -u mqtt://127.0.0.1:18845 --connections 20 --subscribers 20 --fanout 20 --rate 25000 --duration 5 --qos 0 --payload-size 1024`（release 构建，2026-12-25，显式记录 20 个订阅者拓扑）：published 124,980、throughput **24,996.0 msg/s**、20 个订阅副本 delivered 1,288,007（published × 20 = 2,499,600 expected 的 51.5%）、dropped 0；当前 CLI 省略 `--fanout` 或令其等于 `--subscribers` 时使用同一期望，单独指定 `--fanout 1` 则选择一个订阅者并按 `published × 1` 计算 | **未达 SLO**（本机边界，需按下方 release 构建提示在参考硬件复现） |
 | QoS1 端到端 ≥ 20,000 msg/s，P99 ≤ 50ms @ 10k | 20k / 50ms | 发布端 p99 0.26ms（2026-12-25 debug 实测，非端到端）；本次 release 的 QoS0 本机实测 24,996.0 msg/s 也不构成 QoS1 端到端 SLO 测量 | **未验证**（需参考硬件复现） |
 | 24h 浸泡 RSS 漂移 < 5%，fd 泄漏 = 0 | — | 未运行 24h | **未验证** |
 

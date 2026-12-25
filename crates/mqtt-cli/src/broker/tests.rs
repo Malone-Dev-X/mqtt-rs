@@ -15,6 +15,7 @@ fn empty_args() -> BrokerArgs {
         production: false,
         config: None,
         max_clients: None,
+        max_packet_size: None,
         workers: None,
         metrics: false,
         metrics_interval: 30,
@@ -116,6 +117,50 @@ fn cli_security_paths_override_toml_and_enable_authentication() {
     assert!(config.require_auth);
     assert_eq!(config.tls_cert.as_deref(), Some("toml-cert.pem"));
     assert_eq!(config.tls_key.as_deref(), Some("toml-key.pem"));
+}
+
+#[test]
+fn max_packet_size_cli_overrides_toml_and_zero_is_rejected() {
+    let cli = crate::Cli::try_parse_from(["mqtt", "broker", "--max-packet-size", "65536"]).unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    let mut config = BrokerConfig {
+        max_packet_size: 4096,
+        ..BrokerConfig::default()
+    };
+    apply_cli_overrides(&mut config, &args);
+    assert_eq!(config.max_packet_size, 65_536);
+    assert!(config.validate().is_ok());
+
+    let cli = crate::Cli::try_parse_from(["mqtt", "broker", "--max-packet-size", "0"]).unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    let mut config = BrokerConfig::default();
+    apply_cli_overrides(&mut config, &args);
+    assert_eq!(
+        config.validate(),
+        Err(mqtt_broker::BrokerConfigError::MaxPacketSize)
+    );
+}
+
+#[test]
+fn toml_max_packet_size_is_loaded_and_cli_override_wins() {
+    let path =
+        std::env::temp_dir().join(format!("mqtt-cli-max-packet-{}.toml", std::process::id()));
+    std::fs::write(&path, "max_packet_size = 2048\n").unwrap();
+    let cfg = super::load_base_config(&Some(path.clone())).unwrap();
+    assert_eq!(cfg.max_packet_size, 2048);
+
+    let cli = crate::Cli::try_parse_from(["mqtt", "broker", "--max-packet-size", "4096"]).unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    let mut cfg = cfg;
+    apply_cli_overrides(&mut cfg, &args);
+    assert_eq!(cfg.max_packet_size, 4096);
+    let _ = std::fs::remove_file(path);
 }
 
 #[test]

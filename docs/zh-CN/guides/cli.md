@@ -31,6 +31,26 @@ Commands: broker  pub  sub  bench  config  auth-hash  completions
 退出码：`0` 成功 / `1` 一般错误 / `2` 参数错误 / `3` 连接失败 / `4` 协议错误。
 broker TOML 字段与 CLI 连接档案见[配置文件](configuration.md)。
 
+### 客户端连接选项
+
+除全局 `-u`/`-p` 外，`pub`、`sub`、`bench` 还接受 `--ca <FILE>`、`--cert <FILE>`、
+`--key <FILE>` 与 `--username <NAME>`。`--ca` 为 `mqtts://`/`wss://` 提供自定义信任根；
+`--cert` 与 `--key` 启用双向 TLS，必须同时提供（缺少配对时在连接前以参数错误 2 退出）。
+TLS 材料不可读会在连接前失败；stdout 保持为空，诊断输出到 stderr。
+
+连接档案解析规则：
+
+- 显式 `-p NAME` 加载该档案（必须存在）；`-u URI` 仅覆盖档案 URI，其 `ca`、`cert`、
+  `key` 与 `username` 仍作为默认值应用。
+- 显式 `-u URI` 且无 `-p` 时跳过档案加载（包括默认档案）。
+- 既无 `-u` 也无 `-p` 时，若配置了默认档案则应用它；否则使用
+  `mqtt://127.0.0.1:1883` 且无档案元数据。
+- 命令行 TLS／用户名参数按字段覆盖档案字段；档案中的 TLS 路径按当前工作目录解析。
+- 生效 URI 含 userinfo 时，URI 凭据优先于档案 `username`；仅当 URI 无 userinfo 时，
+  档案 `username` 才作为无密码显式用户名应用。显式 `--username` 遵循客户端“显式凭据
+  覆盖整个 URI 凭据对”的规则。
+- `bench --processes > 1` 将解析后的 URI、TLS 路径与用户名传给工作进程。
+
 ### 诊断显示
 
 项目拥有的已知错误按 Rust 类型变体选择消息，并在 CLI 边界本地化；编解码、会话、传输、TLS、
@@ -55,6 +75,7 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 | `--production` | 绑定前拒绝缺少认证/ACL 来源或监听不安全的配置 |
 | `--config <TOML>` | 配置文件（`BrokerConfig`）；CLI 认证/ACL 路径覆盖 TOML |
 | `--max-clients <N>` | 最大并发客户端数 |
+| `--max-packet-size <BYTES>` | 入站完整 MQTT 报文的最大字节数（默认 1048576）；覆盖 TOML；0 在绑定前拒绝 |
 | `--workers <N>` | Tokio 工作线程数；默认取配置 `worker_threads`，0 使用系统默认值 |
 | `--metrics` | 安装 metrics 记录器，使 `mqtt_*` 计数与量表可观测 |
 | `--metrics-interval <SECONDS>` | metrics 快照日志间隔秒数（需配合 `--metrics`） |
@@ -81,6 +102,7 @@ QoS 1 未指定 `--wait` 时，消息仅进入内存离线队列会以 3 退出�
 mqtt pub <TOPIC> [PAYLOAD] [--qos N] [--retain] [--stdin|--file F]
            [--format raw|json|hex|base64] [--prop K=V] [--wait]
            [--ack-timeout S] [--protocol-version 3.1|3.1.1|5.0]
+           [--ca F] [--cert F] [--key F] [--username NAME]
 ```
 
 ### `sub`
@@ -92,6 +114,7 @@ mqtt pub <TOPIC> [PAYLOAD] [--qos N] [--retain] [--stdin|--file F]
 
 ```text
 mqtt sub [FILTERS]... [--qos N] [--count N] [--timeout S] [--shared GROUP] [--format FMT]
+         [--ca F] [--cert F] [--key F] [--username NAME]
 ```
 
 ### `bench`
@@ -101,7 +124,12 @@ mqtt sub [FILTERS]... [--qos N] [--count N] [--timeout S] [--shared GROUP] [--fo
 ```text
 mqtt bench [--connections N] [--subscribers N] [--fanout N] [--rate N] [--duration S]
             [--qos N] [--payload-size N] [--processes N] [--generate]
+            [--ca F] [--cert F] [--key F] [--username NAME]
 ```
+
+正的 `--subscribers` 设置订阅者数；否则正的 `--fanout` 设置订阅者数；否则取
+`--connections`。每个订阅者都会收到每条发布，因此有效 fanout 等于订阅者数；同时指定
+不等的正 `--subscribers` 与 `--fanout` 时，命令在连接或派发工作进程前以退出码 2 拒绝。
 
 ### `config`
 
@@ -113,8 +141,8 @@ mqtt config list | remove <profile> | use <profile>
 ```
 
 `add` 新增／更新档案，`list` 输出配置，`remove` 删除，`use` 设为默认；`add` 还接受可选的
-`--ca`、`--cert`、`--key` 与 `--username` 字段并写入档案。档案键及 TOML 输出不翻译。
-路径与字段见[配置文件](configuration.md)。
+`--ca`、`--cert`、`--key` 与 `--username` 字段并写入档案，选择该档案时由 `pub`、`sub`、
+`bench` 自动应用。档案键及 TOML 输出不翻译。路径、字段优先级与 TLS 行为见[配置文件](configuration.md)。
 
 ### `auth-hash`
 

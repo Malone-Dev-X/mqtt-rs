@@ -24,8 +24,13 @@ cargo build -p rs-mqtt-cli
 
 `--connections` is publisher connections; `--rate` is messages/second;
 `--duration` is seconds. Other controls are `--qos`, `--payload-size`,
-`--fanout` (delivery targets per publication), and `--subscribers` (subscriber
-connections, defaulting to connections). Expected delivery is `published × fanout`.
+`--subscribers` (subscriber connections), and `--fanout` (delivery targets per
+publication). Every subscriber receives each publication, so effective fanout equals
+the effective subscriber count: positive `--subscribers` wins; otherwise positive
+`--fanout` sets the subscriber count; otherwise subscribers default to `connections`.
+Expected delivery is `published × subscribers`. Supplying positive `--subscribers`
+and `--fanout` values that differ is a usage error (exit code 2) before connecting or
+spawning workers.
 
 Each worker waits for all its initial SUBACKs before connecting publishers.
 Worker 0 publishes to `bench/x`. Other workers use `bench/w{worker}/x` in fixed-topic mode.
@@ -54,7 +59,7 @@ published: 1498   delivered: 7490   dropped: 0
 throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
 ```
 
-- Compare `delivered` with `published × fanout` using the raw counts. The percentage
+- Compare `delivered` with `published × subscribers` using the raw counts. The percentage
   rounds to one decimal place. `dropped` counts failed publish calls, so a zero value
   alone cannot establish that every QoS 0 message reached a subscriber.
 - p99 measures successful `publish()` call duration. The timer ends before waiting for a broker acknowledgment or subscriber delivery.
@@ -63,7 +68,8 @@ throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
 ??? note "Parameter reminder"
 
     Set `--connections`, `--rate`, `--duration`, `--qos`, `--payload-size`,
-    `--fanout`, and `--subscribers` explicitly when comparing runs.
+    `--fanout`, and `--subscribers` explicitly when comparing runs. If both
+    `--subscribers` and `--fanout` are positive, they must be equal.
 
 ### 2.–3. Random and multi-process workloads
 

@@ -115,7 +115,12 @@ files and listener settings, not arbitrary custom Rust trait implementations.
   secrets in shell history because `auth-hash` accepts the password as an argument.
 - `--acl-file <json>` uses `{ "principals": [{ "principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"] }] }`.
   Principal names match the authenticated username exactly; publish uses MQTT filter
-  matching and subscribe requires exact filter equality. Missing grants are denied.
+  matching and subscribe grants are MQTT filters that cover the requested filter
+  (every topic matched by the request must be matched by the grant; exact equality
+  remains allowed). For example, `sensors/#` permits subscribing to `sensors/+` or
+  `sensors/room1/#` but not to `#`; first-level wildcards do not cover `$` topics, and
+  valid `$share/<group>/<filter>` requests are checked against `<filter>`. Missing or
+  uncovered grants are denied.
   Authentication alone does not authorize topics; protect ACL files from unauthorized edits.
 - `--tls-client-ca <pem>` requires a client certificate validated by the CA;
   `WebPkiClientVerifier` denies anonymous clients. Missing/wrong certs fail the handshake.

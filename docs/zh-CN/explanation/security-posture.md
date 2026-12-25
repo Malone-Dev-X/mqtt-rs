@@ -107,8 +107,11 @@ CLI 对外监听应使用 `--auth-file`、`--acl-file` 和 TLS，并启用 `--pr
   无凭据/错凭据 → v5 `NotAuthorized` / v3 `BadUserNamePassword`。认证档案须 `chmod 600` 并勿入仓库/日志；
   `auth-hash` 以命令行参数接收密码，避免将生产密钥留在 shell 历史中。
 - `--acl-file <json>`：格式为 `{ "principals": [{ "principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"] }] }`。
-  principal 与认证用户名精确匹配；发布按 MQTT 过滤器匹配，订阅要求过滤器完全相同；未授权操作默认拒绝。
-  认证本身不授予主题权限；ACL 文件也应防止未授权修改。
+  principal 与认证用户名精确匹配；发布按 MQTT 过滤器匹配；订阅授权也是 MQTT 过滤器，
+  按覆盖关系判定：请求匹配的主题必须全部被授权过滤器匹配，字符串相等仍允许。例如
+  `sensors/#` 允许订阅 `sensors/+` 或 `sensors/room1/#`，不允许订阅 `#`；首层通配符不覆盖
+  `$` 主题；有效的 `$share/<group>/<filter>` 请求按 `<filter>` 检查。缺少或未覆盖的授权
+  默认拒绝。认证本身不授予主题权限；ACL 文件也应防止未授权修改。
 - `--tls-client-ca <pem>`：mTLS——broker 要求客户端出示由该 CA 签发且校验通过的证书
   （rustls `WebPkiClientVerifier` 默认 Deny 匿名客户端）；无/错证书在 TLS 握手阶段被拒。
 - 证据：`crates/mqtt-broker/tests/integration.rs::auth_file_accepts_valid_credentials` /

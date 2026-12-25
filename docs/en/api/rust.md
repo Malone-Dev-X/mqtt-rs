@@ -80,6 +80,12 @@ receive limits only. `set_outbound_max_packet_size(max)` configures the independ
 writer limit; `outbound_max_packet_size()` reads it. Its default is `u32::MAX`.
 Oversized encoding leaves the destination buffer unchanged.
 
+`BrokerConfig.max_packet_size` configures the broker's own receive limit (default
+1,048,576 bytes; zero is rejected before listeners bind), enforced on the initial
+CONNECT/authentication frames and all subsequent MQTT packets and advertised in
+MQTT 5 CONNACK. It remains independent of the peer CONNECT limit used for broker
+outbound writes.
+
 `SessionConfig` adds `max_packet_size: u32` (outbound, default `u32::MAX`) and
 `protocol_version: ProtocolVersion` (default V5). Complete struct literals must add
 both fields; MQTT 3 Session users must select the matching version. The

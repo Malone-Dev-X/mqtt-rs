@@ -143,7 +143,7 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output /tmp/ack-ru
 | SLO | Target (8C/16G, 1KiB) | Local historical measurement | Status |
 | --- | --- | --- | --- |
 | ≥50,000 connections stable for 30min | 50k × 30min | 5–20 connections (debug) | **Unverified**, no reference hardware |
-| QoS 0 ≥100,000 msg/s | 100k | `target/release/mqtt.exe bench -u mqtt://127.0.0.1:18845 --connections 20 --rate 25000 --duration 5 --qos 0 --payload-size 1024 --fanout 1`: published 124,980; **24,996.0 msg/s**; delivered 1,288,007 (1030.6% of 124,980 expected); dropped 0 (2026-12-25) | **Not met locally**; reproduce on reference hardware |
+| QoS 0 ≥100,000 msg/s | 100k | `target/release/mqtt.exe bench -u mqtt://127.0.0.1:18845 --connections 20 --subscribers 20 --fanout 20 --rate 25000 --duration 5 --qos 0 --payload-size 1024`: published 124,980; **24,996.0 msg/s**; 20 subscriber copies: delivered 1,288,007 (51.5% of 2,499,600 = published × 20 expected); dropped 0 (2026-12-25; explicit topology for the recorded run). With the current CLI, omitting `--fanout` or setting it equal to `--subscribers` uses the same expectation; `--fanout 1` alone selects one subscriber and expects `published × 1`. | **Not met locally**; reproduce on reference hardware |
 | QoS 1 end-to-end ≥20,000 msg/s, P99 ≤50ms @10k | 20k / 50ms | Publisher p99 0.26ms (2026-12-25 debug), not end-to-end. The 24,996.0 msg/s QoS 0 release figure is also not the QoS 1 end-to-end SLO measurement | **Unverified**, requires reference hardware |
 | 24h RSS drift <5%, fd leaks=0 | — | No 24h run | **Unverified** |
 

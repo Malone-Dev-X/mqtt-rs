@@ -63,9 +63,10 @@ Historical local verification (pre-public baseline):
 ### 5. TOML configuration profiles
 
 `mqtt config add|list|remove|use <profile>` manages a per-user TOML profile file;
-`--profile` selects one in the style of SSH config. Current CLI client commands apply only
-the profile `uri`; optional TLS and username fields are stored metadata. See
-[configuration files](../guides/configuration.md).
+`--profile` selects one in the style of SSH config. CLI client commands (`pub`, `sub`,
+`bench`) apply the profile `uri` plus optional `ca`, `cert`, `key`, and `username` fields
+(paths relative to the current working directory); command-line options override
+individual fields. See [configuration files](../guides/configuration.md).
 
 ### 6. Python API expectations
 
