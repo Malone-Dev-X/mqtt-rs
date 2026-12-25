@@ -301,3 +301,4 @@ cli-arg-password = Password to hash; used only to derive the stored salted hash,
 cli-arg-iterations = Key-schedule iterations for the credential hash.
 cli-arg-metrics = Install the metrics recorder so mqtt_* counters and gauges are observable.
 cli-arg-metrics-interval = Seconds between logged metrics snapshots (requires --metrics).
+cli-arg-ops-listen = Optional HTTP operations listen address for /metrics, /healthz, and /readyz (for example 127.0.0.1:9090).

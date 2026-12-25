@@ -2030,11 +2030,11 @@
       "id": "mqtt::BrokerArgs",
       "name": "BrokerArgs",
       "source": "crates/mqtt-cli/src/broker/args.rs",
-      "en": "Broker CLI arguments for listeners, TLS, auth/ACL files, strict production mode, configuration, client limits, and the configurable inbound max_packet_size.",
-      "zh-CN": "broker CLI 参数，包括监听地址、TLS、认证/ACL 文件、严格生产模式、配置、客户端上限及可配置入站 max_packet_size。",
-      "signature_sha256": "7c9737d654327663a402ef0fbc5e7d1bd8cb8fc74c051d9b975fc7af61e70a2b",
-      "source_sha256": "16ff6c13146931421bbe1e8df39eac355524e8ed175a1c8e6b0d3cfb2337fb33",
-      "translation_sha256": "9355882d2989e5165e187cd764887df1ab623201685bd472c87165663d4cc7d4"
+      "en": "Broker CLI arguments for listeners, TLS, auth/ACL files, strict production mode, configuration, client limits, configurable inbound max_packet_size, metrics snapshots, and the optional HTTP operations listener (ops_listen).",
+      "zh-CN": "broker CLI 参数，包括监听地址、TLS、认证/ACL 文件、严格生产模式、配置、客户端上限、可配置入站 max_packet_size、metrics 快照及可选 HTTP 运维监听（ops_listen）。",
+      "signature_sha256": "aa9032a821527f3b9dafefa52db6244cd2f15fa9fd938037930f14fdef17dcd0",
+      "source_sha256": "fbebfedf8b481ec5ea2186074afded8884792c56ffaf27bdc077c2116f61aa7f",
+      "translation_sha256": "18479e99af1e08ba4e4eff8edc6169769ab34784d9085f93c9d2c85790645ed5"
     },
     {
       "id": "mqtt_broker::SweepCounts",
