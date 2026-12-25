@@ -52,8 +52,28 @@ async fn send_publish(
     Ok(publish_status(status))
 }
 
+async fn send_command(
+    client: Py<AsyncClient>,
+    command: impl FnOnce(Reply<()>) -> PycCommand,
+) -> PyResult<()> {
+    let (state, localizer) = capture(&client, |c| (Arc::clone(&c.state), c.localizer.clone()))?;
+    drop(client);
+    let tx = command_tx(&state, &localizer)?;
+    let (rt, rr) = tokio::sync::oneshot::channel();
+    tx.try_send(command(Reply::Async(rt)))
+        .map_err(|error| command_err(&localizer, error))?;
+    let result = rr.await.map_err(|_| publish_err(&localizer))?;
+    result.map_err(|error| to_runtime_err(&localizer, error))
+}
+
 #[pymethods]
 impl AsyncClient {
+    /// Await MQTT 5 reauthentication with a ten-second exchange deadline. Cancellation only stops waiting.
+    /// A missing or closed command channel raises `ConnectionError`; engine failures raise `RuntimeError`.
+    async fn reauthenticate(slf: Py<Self>) -> PyResult<()> {
+        send_command(slf, |reply| PycCommand::Reauthenticate { reply }).await
+    }
+
     /// Await command acceptance: 0 online or 1 queued offline; completion uses `on_publish`.
     #[pyo3(signature = (topic, payload, qos = 0, retain = false))]
     async fn publish(
@@ -169,18 +189,10 @@ impl AsyncClient {
 
     /// Await successful UNSUBACK; rejection, disconnect, or a ten-second wait timeout raises.
     async fn unsubscribe(slf: Py<Self>, filter: String) -> PyResult<()> {
-        let (state, localizer) = capture(&slf, |client| {
-            (Arc::clone(&client.state), client.localizer.clone())
-        })?;
-        drop(slf);
-        let tx = command_tx(&state, &localizer)?;
-        let (rt, rr) = tokio::sync::oneshot::channel();
-        tx.try_send(PycCommand::Unsubscribe {
+        send_command(slf, |reply| PycCommand::Unsubscribe {
             filter,
-            reply: Some(Reply::Async(rt)),
+            reply: Some(reply),
         })
-        .map_err(|error| command_err(&localizer, error))?;
-        let result = rr.await.map_err(|_| publish_err(&localizer))?;
-        result.map_err(|error| to_runtime_err(&localizer, error))
+        .await
     }
 }

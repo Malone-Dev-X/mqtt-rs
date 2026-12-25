@@ -182,6 +182,20 @@
       "source_sha256": "2ffa5265167545013b3b79a7f18bdf76dd2739effdac06b2ea97f098c2221d56",
       "translation_sha256": "8669f9b4163b3702f8fbec34cc290e4c0f647ff04e150d514358a0b13993ff3e"
     },
+    "pyrs_mqtt.Client.set_enhanced_auth": {
+      "en": "Configure MQTT 5 authentication before connecting. The synchronous factory creates a fresh session with initial_data, respond and finish for each connection attempt and reauthentication. Callbacks must return promptly and avoid reentering this client.",
+      "zh-CN": "连接前配置 MQTT 5 增强认证。同步工厂为每次连接尝试或重认证创建实现 initial_data、respond 和 finish 的新会话。回调须快速返回且不得重入本客户端。",
+      "signature_sha256": "ea54c3059bf7ad301035b44c76732e32920c0e9e6b5f78c7a5e4fbaf9fb34963",
+      "source_sha256": "9dae6e39ef94e5d14b83cf5230073d693b4874bb81a03886fc20ea41ebb69a81",
+      "translation_sha256": "c6e8455cbdc131cca951f04a33c4700207ee548602b799faa97539d719c271fb"
+    },
+    "pyrs_mqtt.Client.reauthenticate": {
+      "en": "Release the GIL while waiting for MQTT 5 reauthentication. The exchange has a 10-second deadline. Callback failures omit private details.",
+      "zh-CN": "释放 GIL 并阻塞等待 MQTT 5 重认证，交换时限为 10 秒。回调失败时隐藏私有详情。",
+      "signature_sha256": "baf07919b6f215b18ec1b74e828e17a75422b665e81250a4936e549b157a9db9",
+      "source_sha256": "3f2b78f5c0d9d5d96aefb02b63bf828f8231fb90497ca1e7c02c04e2cbdeb5ec",
+      "translation_sha256": "989b5f66f5f86d05ae9b37fc67757eaa79468325d341cbae4a5ab2807bcd73e7"
+    },
     "pyrs_mqtt.Client.set_protocol_version": {
       "en": "Before connecting select 3/3.1, 4/3.1.1 (default), or 5/5.0. Invalid values raise ValueError.",
       "zh-CN": "连接前选择 3／3.1、4／3.1.1（默认）或 5／5.0；非法值抛出 ValueError。",
@@ -419,6 +433,20 @@
       "signature_sha256": "41e85003529bc6bd3fc27422f1a06afda8f35cbcc1d10c355077a5398cecb1ad",
       "source_sha256": "2ffa5265167545013b3b79a7f18bdf76dd2739effdac06b2ea97f098c2221d56",
       "translation_sha256": "8669f9b4163b3702f8fbec34cc290e4c0f647ff04e150d514358a0b13993ff3e"
+    },
+    "pyrs_mqtt.AsyncClient.set_enhanced_auth": {
+      "en": "Synchronously configure MQTT 5 authentication before connecting. The factory creates a fresh session with initial_data, respond and finish for each connection attempt and reauthentication. Callbacks must return promptly and avoid reentering this client.",
+      "zh-CN": "连接前同步配置 MQTT 5 增强认证。工厂为每次连接尝试或重认证创建实现 initial_data、respond 和 finish 的新会话。回调须快速返回且不得重入本客户端。",
+      "signature_sha256": "ea54c3059bf7ad301035b44c76732e32920c0e9e6b5f78c7a5e4fbaf9fb34963",
+      "source_sha256": "5fe233c6d68fbcc974b6f0367697c1bea84996470c9e469239310be80ae21b79",
+      "translation_sha256": "6f269dd1e9bdd67e6c5a990dd696d89011e6472351e5f74fb456e5e46c1d59a2"
+    },
+    "pyrs_mqtt.AsyncClient.reauthenticate": {
+      "en": "Await MQTT 5 reauthentication without blocking the event loop. The exchange has a 10-second deadline and continues after cancellation of the waiter. Callback failures omit private details.",
+      "zh-CN": "异步等待 MQTT 5 重认证，事件循环继续运行。交换时限为 10 秒，取消等待后已提交的交换继续进行。回调失败时隐藏私有详情。",
+      "signature_sha256": "fba42003994e99687bd580b8b42a39bb45b9a6a3d8ed6cdac81599f131807a5a",
+      "source_sha256": "e7c71e97af769b0ce7f6f324e81783976d8da92d61557c52744d10225820a706",
+      "translation_sha256": "50017ee352613f7e76dde33f19c2c2410d41cceb50c477cfab29e05ad3170414"
     },
     "pyrs_mqtt.AsyncClient.set_protocol_version": {
       "en": "Before connecting select 3/3.1, 4/3.1.1 (default), or 5/5.0. Invalid values raise ValueError.",
@@ -1771,11 +1799,11 @@
       "id": "mqtt_broker::Authenticator",
       "name": "Authenticator",
       "source": "crates/mqtt-broker/src/auth.rs",
-      "en": "CONNECT authentication, an optional per-connection initial enhanced-auth factory, and the existing reauthentication callback. A None factory preserves authenticate behavior; unimplemented reauthentication challenges reject.",
-      "zh-CN": "CONNECT 认证、可选的逐连接首次增强认证工厂及原有重认证回调。工厂返回 None 时沿用 authenticate 行为，未实现的重认证挑战默认拒绝。",
-      "signature_sha256": "5f3591fc5e3fbe2c55231bb0cb4a8fca749a9d08720fa8ca8f3641c85b92c0f5",
-      "source_sha256": "b0149f72f7ffb6e4202c04ef4c43d6cc119a0ed2c6f3798738b9f9423aeecd0f",
-      "translation_sha256": "2ad0420164ea195d78a698f8a67caa74832ca76aa588cebd56dd68115908382b"
+      "en": "CONNECT authentication and an optional initial enhanced-auth factory. A None factory preserves authenticate behavior. For reauthentication, auth_challenge now returns AuthReply instead of AuthResult and rejects by default.",
+      "zh-CN": "CONNECT 认证及可选的首次增强认证工厂。工厂返回 None 时沿用 authenticate 行为。重认证回调 auth_challenge 的返回类型从 AuthResult 改为 AuthReply，默认拒绝。",
+      "signature_sha256": "4506216c34047dd1c97e8f54a73455cced6ec03f07358cbd35664ea8aa116cf8",
+      "source_sha256": "b04c2226224b35a4c7460ddcfc363233c9cc443f03419eec182a4746ae21f848",
+      "translation_sha256": "71f9709f27261c8253cf58d7abdbf401d2a95c1617edbb15f95812e7d3bf1cde"
     },
     {
       "id": "mqtt_broker::Acl",
@@ -1861,11 +1889,11 @@
       "id": "mqtt_client::Client",
       "name": "Client",
       "source": "crates/mqtt-client/src/engine/handle.rs",
-      "en": "Rust client handle with byte-bounded command staging; connect returns the handle and EventReceiver before handshake completion.",
-      "zh-CN": "命令暂存按字节设限的 Rust 客户端句柄；connect 在握手完成前返回句柄与 EventReceiver。",
-      "signature_sha256": "1dd28e947b7ddbb79c890e62e63702a25705031a7e26b13b82e7401103b5d636",
-      "source_sha256": "7c6b864a016a1e7b467d7a0dcbdc6183739af459e54ac571beb06e78c073d3a8",
-      "translation_sha256": "4031f1f007cc6baccd7bd0c4583c1a83613b548789bf7dc7e93b172ef40b77d4"
+      "en": "Client handle with byte-bounded command staging. connect returns the handle and EventReceiver before the handshake completes. After Connected, await reauthenticate() to start a fresh MQTT 5 exchange with a 10-second deadline. Dropping the waiter leaves the submitted exchange running.",
+      "zh-CN": "命令暂存按字节设限的客户端句柄。connect 在握手完成前返回句柄与 EventReceiver。收到 Connected 后可等待 reauthenticate() 发起新的 MQTT 5 重认证，时限为 10 秒。取消等待后已提交的交换继续进行。",
+      "signature_sha256": "ce940daacc5b03cb5a46ec14d7e8e47ad1d5c829251b115852ac06358677cbec",
+      "source_sha256": "d5d8fadaa3b5f60d530cf43b9dbe1746845c689fd82168fe503b21a9e557e563",
+      "translation_sha256": "1a9bf1c525a210e1744a992baf80d6b17e8535670c257633ec654a0e7fc98848"
     },
     {
       "id": "mqtt_client::ClientConfig",
@@ -1913,7 +1941,7 @@
       "source": "crates/mqtt-client/src/error.rs",
       "en": "Typed client failure for connection, capabilities, controls, queues, transport and protocol. Nested codec/session details preserve typed causes; inspect variants rather than localized strings.",
       "zh-CN": "类型化客户端错误，覆盖连接、能力、控制请求、队列、传输与协议。嵌套编解码／会话详情保留类型化原因；应检查变体而非本地化字符串。",
-      "signature_sha256": "369051242c9082f1fc6b02c428f55270148ba34bdee8efb4e382566e53b9a297",
+      "signature_sha256": "eaa88a74424556d14558a5135fc7c0bb473555ae7d6622baca21afbf15f37b6e",
       "error": true,
       "variants": {
         "Connect": {
@@ -1927,6 +1955,26 @@
         "UnsupportedByServer": {
           "en": "Current CONNACK capabilities forbid the requested publish or subscription feature; the command is rejected locally with a standard reason code and the connection stays usable.",
           "zh-CN": "当前 CONNACK 能力禁止请求的发布或订阅功能；本地以标准原因码拒绝命令，连接继续可用。"
+        },
+        "ReauthenticationUnavailable": {
+          "en": "The connection requires MQTT 5 and a configured enhanced authentication method to reauthenticate.",
+          "zh-CN": "重认证要求使用 MQTT 5 并配置增强认证方法。"
+        },
+        "ReauthenticationInProgress": {
+          "en": "Another reauthentication exchange is still active on this connection.",
+          "zh-CN": "当前连接已有重认证正在进行。"
+        },
+        "ReauthenticationTimeout": {
+          "en": "The exchange exceeded the 10-second deadline.",
+          "zh-CN": "重认证交换超过 10 秒时限。"
+        },
+        "ReauthenticationRejected": {
+          "en": "The broker disconnected during reauthentication with the supplied reason code.",
+          "zh-CN": "消息代理在重认证期间断开连接，错误携带断开原因码。"
+        },
+        "ReauthenticationFailed": {
+          "en": "Local reauthentication failed. Callback details and authentication data are withheld.",
+          "zh-CN": "本地重认证失败，隐藏回调详情与认证数据。"
         },
         "SubscriptionRejected": {
           "en": "Broker rejected the subscription with a reason code.",
@@ -2104,11 +2152,11 @@
       "id": "mqtt_broker::AuthReply",
       "name": "AuthReply",
       "source": "crates/mqtt-broker/src/auth.rs",
-      "en": "Initial authentication decision with up to 65535 bytes of challenge data on Continue or final server data on Allow. Reject discards data; Debug hides it.",
-      "zh-CN": "首次认证决策，Continue 附带挑战数据，Allow 附带最终服务端数据，最多 65535 字节；Reject 丢弃数据，Debug 隐去数据。",
+      "en": "Initial authentication or reauthentication decision with up to 65535 bytes of challenge data on Continue or final server data on Allow. Reject discards data; Debug hides it.",
+      "zh-CN": "首次认证或重认证决策，Continue 附带挑战数据，Allow 附带最终服务端数据，最多 65535 字节；Reject 丢弃数据，Debug 隐去数据。",
       "signature_sha256": "69a289e92e13eae59914659fe8e70906cc6e1b822ab48d124f8c74d5230e6ee8",
-      "source_sha256": "f43692d1f425f80a6bdade19d4911db87b040bf71386f16060d8560591f42e00",
-      "translation_sha256": "6c384920a92599eafa865db53ca711581d97833cc159369847f415349e58fe82"
+      "source_sha256": "647f7fe736954e7be0ce6991d8b8a04aa4004e49214ea4d9351f0c21ccbad39c",
+      "translation_sha256": "f0e0fff41c4b54ed65f5537645493512065ecf40877f987706cede61138af9ac"
     },
     {
       "id": "mqtt_broker::EnhancedAuthSession",
@@ -2134,11 +2182,11 @@
       "id": "mqtt_client::AuthSession",
       "name": "AuthSession",
       "source": "crates/mqtt-client/src/auth.rs",
-      "en": "One attempt's Send algorithm state with required initial_data, respond and finish callbacks. Data is at most 65535 bytes; finish explicitly verifies final server data before Connected or Session recovery. Callbacks must return promptly; engine errors hide callback contents.",
-      "zh-CN": "单次尝试的 Send 算法状态，须实现 initial_data、respond、finish；数据最多 65535 字节，finish 在 Connected 或 Session 恢复前显式校验最终服务端数据。回调须快速返回，引擎错误隐藏回调内容。",
+      "en": "Fresh Send state for each connection attempt or reauthentication with required initial_data, respond and finish callbacks. Data is at most 65535 bytes; finish verifies final server data before Connected, Session recovery or reauthentication success. Callbacks must return promptly; engine errors hide callback contents.",
+      "zh-CN": "每次连接尝试或重认证使用新的 Send 状态，须实现 initial_data、respond、finish；数据最多 65535 字节，finish 在 Connected、Session 恢复或重认证成功前校验最终服务端数据。回调须快速返回，引擎错误隐藏回调内容。",
       "signature_sha256": "669594481572e7d9833a76a96303345e9042cf89c00715306230e9500a7551ef",
-      "source_sha256": "b09af51f4c975ad3f973b81373a0df39be20b51ba27175471ac8505485dd9a32",
-      "translation_sha256": "12a0c267a8d475c7b860c1cf462e85d4b3a0ee8f892ac27d6862e2837045a46d"
+      "source_sha256": "dce214a2b567c7db8cd38313ef7e550025907af0d3d089860f52e1cdfef092a2",
+      "translation_sha256": "9c1462056769614e05546fd4cd86a1c69c17107b00deaa82821cf24e4f33ae40"
     },
     {
       "id": "mqtt_broker::Identity",

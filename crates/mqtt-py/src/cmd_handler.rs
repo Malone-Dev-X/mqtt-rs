@@ -9,6 +9,13 @@ use mqtt_py_core::build_props;
 /// Handle one command without rendering domain errors.
 pub(crate) async fn handle_cmd(engine: &EngineClient, cmd: PycCommand) {
     match cmd {
+        PycCommand::Reauthenticate { reply } => {
+            // Keep servicing commands and events even if the Python waiter is cancelled.
+            let engine = engine.clone();
+            tokio::spawn(async move {
+                reply.send(engine.reauthenticate().await.map_err(Into::into));
+            });
+        }
         PycCommand::Subscribe {
             filter,
             options,

@@ -109,6 +109,11 @@ fn client_error_variants_are_localized_in_both_languages() -> Result<(), Box<dyn
         E::UnsupportedByServer { reason },
         E::SubscriptionRejected { reason },
         E::SubscriptionTimeout,
+        E::ReauthenticationUnavailable,
+        E::ReauthenticationInProgress,
+        E::ReauthenticationTimeout,
+        E::ReauthenticationRejected { reason },
+        E::ReauthenticationFailed,
         E::UnsubscriptionRejected { reason },
         E::UnsubscriptionTimeout,
         E::NotConnected,
@@ -129,5 +134,10 @@ fn client_error_variants_are_localized_in_both_languages() -> Result<(), Box<dyn
     bilingual(&E::OfflineQueueFull { max: 16 }, "16", "16");
     bilingual(&E::PacketTooLarge { size: 10, max: 5 }, "10/5", "10/5");
     bilingual(&E::NotConnected, "Not connected", "尚未连接");
+    bilingual(
+        &E::ReauthenticationRejected { reason },
+        "NotAuthorized",
+        "NotAuthorized",
+    );
     Ok(())
 }

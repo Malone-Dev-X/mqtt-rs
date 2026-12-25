@@ -5,6 +5,62 @@ struct InvalidData {
     fail: bool,
 }
 
+#[tokio::test]
+async fn reauthentication_empty_data_and_invalid_callback_output() {
+    for (initial, fail, challenge_sent) in [
+        (false, false, false),
+        (false, false, true),
+        (true, false, false),
+        (false, true, false),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let count = AtomicUsize::new(0);
+        let cfg = configured(&listener, &Arc::new(Trace::default())).enhanced_auth(
+            EnhancedAuth::new(METHOD, move || {
+                let again = count.fetch_add(1, Ordering::SeqCst) > 0;
+                Box::new(InvalidData {
+                    initial: again && initial,
+                    fail: again && fail,
+                })
+            }),
+        );
+        let (client, mut events) = Client::connect(cfg).await.unwrap();
+        let (mut peer, _) = accept(&listener).await;
+        peer.send(connack(Some(METHOD), None)).await.unwrap();
+        assert!(matches!(events.recv().await, Some(ClientEvent::Connected)));
+        let sender = client.clone();
+        let pending = tokio::spawn(async move { sender.reauthenticate().await });
+        if !initial && !fail {
+            assert!(
+                matches!(packet(&mut peer).await, Packet::Auth(a) if a.reason == ReasonCode::Reauthenticate && a.data.is_empty())
+            );
+            let reason = if challenge_sent {
+                ReasonCode::ContinueAuthentication
+            } else {
+                ReasonCode::Success
+            };
+            peer.send(challenge(reason, Some(METHOD), b""))
+                .await
+                .unwrap();
+        }
+        let result = pending.await.unwrap();
+        if initial || fail || challenge_sent {
+            let err = result.unwrap_err();
+            assert!(matches!(err, ClientError::ReauthenticationFailed));
+            assert!(!format!("{err} {err:?}").contains("private"));
+            assert!(
+                timeout(Duration::from_secs(2), peer.next())
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        } else {
+            result.unwrap();
+        }
+        client.disconnect().await;
+    }
+}
+
 impl AuthSession for InvalidData {
     fn initial_data(&mut self) -> Result<Bytes, ClientError> {
         if self.fail {

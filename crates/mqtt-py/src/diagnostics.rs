@@ -92,6 +92,15 @@ fn client(localizer: &Localizer, error: &ClientError) -> String {
             &format!("{reason:?}"),
         ),
         E::UnsubscriptionTimeout => localizer.text("py-unsubscription-timeout"),
+        E::ReauthenticationUnavailable => localizer.text("py-reauthentication-unavailable"),
+        E::ReauthenticationInProgress => localizer.text("py-reauthentication-in-progress"),
+        E::ReauthenticationTimeout => localizer.text("py-reauthentication-timeout"),
+        E::ReauthenticationRejected { reason } => detail_message(
+            localizer,
+            "py-reauthentication-rejected",
+            &format!("{reason:?}"),
+        ),
+        E::ReauthenticationFailed => localizer.text("py-reauthentication-failed"),
         E::NotConnected => localizer.text("py-not-connected"),
         E::OfflineQueueFull { max } => localizer.format(
             "py-offline-queue-full",

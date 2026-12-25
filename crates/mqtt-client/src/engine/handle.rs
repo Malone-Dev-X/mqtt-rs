@@ -10,6 +10,7 @@ use mqtt_proto::topic::{TopicFilter, TopicName};
 use tokio::sync::{Notify, mpsc, oneshot};
 
 use super::command::{Command, QueuedCommand};
+use super::connection::AuthRequests;
 use super::reconnect::run_driver;
 use super::subscriptions::{SUBACK_TIMEOUT, UNSUBACK_TIMEOUT};
 use crate::config::ClientConfig;
@@ -19,6 +20,7 @@ use crate::event::PublishResult;
 /// Client handle (Clone); communicates with the engine over a bounded channel.
 #[derive(Clone)]
 pub struct Client {
+    pub(super) auth: Option<tokio::sync::watch::Receiver<Option<AuthRequests>>>,
     pub(super) cmd_tx: mpsc::Sender<QueuedCommand>,
     pub(super) command_bytes: Arc<tokio::sync::Semaphore>,
     pub(super) shutdown: tokio::sync::watch::Sender<bool>,
@@ -46,14 +48,17 @@ impl Client {
         ));
         let notify = Arc::new(Notify::new());
         let (shutdown, shutdown_rx) = tokio::sync::watch::channel(false);
+        let (auth_tx, auth_rx) = tokio::sync::watch::channel(None);
+        let auth = config.enhanced_auth.as_ref().map(|_| auth_rx);
         let cfg = Arc::new(config);
 
         let driver_notify = notify.clone();
         tokio::spawn(async move {
-            run_driver(cfg, cmd_rx, event_tx, driver_notify, shutdown_rx).await;
+            run_driver(cfg, cmd_rx, event_tx, driver_notify, shutdown_rx, auth_tx).await;
         });
 
         let client = Client {
+            auth,
             cmd_tx,
             command_bytes,
             notify,
@@ -167,6 +172,23 @@ impl Client {
             .await
             .map_err(|_| ClientError::UnsubscriptionTimeout)?
             .map_err(|_| ClientError::NotConnected)?
+    }
+
+    /// Start a fresh MQTT 5 enhanced authentication exchange on the current connection.
+    /// The ten-second deadline covers all rounds. Dropping the future after submission
+    /// cancels only the wait. Synchronous callbacks must return promptly.
+    ///
+    /// # Errors
+    /// Missing configuration, an offline client, or an active exchange fails locally.
+    /// Rejection, timeout, protocol violations and callback failures end the connection
+    /// and allow the driver to reconnect. Callback error details are discarded.
+    pub async fn reauthenticate(&self) -> Result<(), ClientError> {
+        let auth = self
+            .auth
+            .as_ref()
+            .ok_or(ClientError::ReauthenticationUnavailable)?;
+        let requests = auth.borrow().clone().ok_or(ClientError::NotConnected)?;
+        requests.submit().await
     }
 
     /// Disconnect explicitly (send DISCONNECT and stop reconnecting).

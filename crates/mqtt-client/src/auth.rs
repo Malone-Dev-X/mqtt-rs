@@ -1,18 +1,18 @@
-//! Application-supplied initial MQTT 5 authentication algorithms.
+//! Application-supplied MQTT 5 enhanced authentication algorithms.
 
 use crate::ClientError;
 use bytes::Bytes;
 use std::sync::Arc;
 
-/// One connection attempt's algorithm state; never reused after reconnect.
+/// Algorithm state for one connection attempt or reauthentication exchange.
 /// Callbacks run synchronously and must return promptly without blocking I/O.
-/// Callback errors terminate the handshake; the engine hides their contents.
+/// Callback errors terminate the connection; the engine hides their contents.
 pub trait AuthSession: Send {
-    /// Initial CONNECT Authentication Data; at most 65535 bytes, empty bytes omit the property.
+    /// Initial CONNECT or AUTH data; at most 65535 bytes, empty bytes omit the property.
     fn initial_data(&mut self) -> Result<Bytes, ClientError>;
     /// Respond to a validated server AUTH challenge; response data is at most 65535 bytes.
     fn respond(&mut self, challenge: &[u8]) -> Result<Bytes, ClientError>;
-    /// Verify final CONNACK Authentication Data before Session recovery or Connected.
+    /// Verify final CONNACK or AUTH Success data before completing the exchange.
     /// Missing data is an empty slice; applications must explicitly validate it.
     fn finish(&mut self, data: &[u8]) -> Result<(), ClientError>;
 }
@@ -26,7 +26,7 @@ pub struct EnhancedAuth {
 
 impl EnhancedAuth {
     /// Create an enhanced-auth configuration with the given method name and
-    /// a factory producing fresh state for every connection attempt.
+    /// a factory producing fresh state for every connection attempt and reauthentication.
     pub fn new(
         method: impl Into<String>,
         factory: impl Fn() -> Box<dyn AuthSession> + Send + Sync + 'static,

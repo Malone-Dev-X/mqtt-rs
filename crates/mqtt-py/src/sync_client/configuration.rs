@@ -5,6 +5,16 @@ use pyo3::prelude::*;
 
 #[pymethods]
 impl Client {
+    /// Configure MQTT 5 enhanced authentication before connecting.
+    /// Each connection attempt and reauthentication calls `factory()` for a fresh session
+    /// with `initial_data() -> bytes`, `respond(challenge: bytes) -> bytes` and `finish(data: bytes) -> None`.
+    /// Return promptly on the engine thread and never reenter this client. Raise to reject
+    /// the final proof. Errors hide callback details and authentication data.
+    fn set_enhanced_auth(&mut self, method: String, factory: Bound<'_, PyAny>) -> PyResult<()> {
+        self.options
+            .set_enhanced_auth(&self.localizer, method, factory)
+    }
+
     /// MQTT 5 Session Expiry Interval; None omits the property.
     #[getter]
     fn session_expiry_interval(&self) -> Option<u32> {

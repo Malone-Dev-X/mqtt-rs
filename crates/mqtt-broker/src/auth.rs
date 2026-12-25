@@ -16,7 +16,7 @@ pub enum AuthResult {
     Continue,
 }
 
-/// An initial enhanced-authentication decision and optional server data.
+/// A decision and optional server data for initial MQTT 5 authentication or reauthentication.
 #[derive(Clone)]
 pub struct AuthReply {
     /// Authentication decision.
@@ -61,9 +61,14 @@ pub trait Authenticator: Send + Sync + 'static {
         None
     }
 
-    /// Validate a client reauthentication step after protocol checks; unsupported by default.
-    fn auth_challenge(&self, _identity: &Identity, _data: &[u8]) -> AuthResult {
-        AuthResult::Reject
+    /// Validate a reauthentication step after protocol checks; the default rejects it.
+    /// Implementations that previously returned `AuthResult` must now return `AuthReply`
+    /// with challenge or final data, using `Bytes::new()` for an empty response.
+    fn auth_challenge(&self, _identity: &Identity, _data: &[u8]) -> AuthReply {
+        AuthReply {
+            result: AuthResult::Reject,
+            data: Bytes::new(),
+        }
     }
 }
 

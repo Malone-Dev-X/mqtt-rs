@@ -14,5 +14,6 @@ mod invalid;
 mod lifecycle;
 mod limits;
 mod peer;
+mod reauthentication;
 
 use peer::*;

@@ -17,6 +17,7 @@ pub(crate) struct ConnectionOptions {
     pub topic_alias_max: Option<u16>,
     pub username: Option<String>,
     pub password: Option<String>,
+    pub enhanced_auth: Option<mqtt_client::EnhancedAuth>,
     pub will: Option<LastWill>,
     pub protocol_version: ProtocolVersion,
     pub connect_timeout: Option<u64>,
@@ -34,6 +35,7 @@ impl Default for ConnectionOptions {
             topic_alias_max: None,
             username: None,
             password: None,
+            enhanced_auth: None,
             will: None,
             protocol_version: ProtocolVersion::V311,
             connect_timeout: None,
@@ -57,6 +59,7 @@ impl ConnectionOptions {
         config.protocol_version = self.protocol_version;
         config.username = self.username.clone();
         config.password = self.password.clone();
+        config.enhanced_auth = self.enhanced_auth.clone();
         config.will = self.will.clone();
         if let Some(delay) = self.reconnect_initial {
             config.reconnect_initial = Duration::from_millis(delay);

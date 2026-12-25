@@ -22,9 +22,13 @@ use crate::event_queue::EventSender;
 mod commands;
 mod packets;
 mod publish;
+mod reauthentication;
 mod subscriptions;
 
 use commands::handle_command;
+use reauthentication::{Exchange, Reply};
+
+pub(super) use reauthentication::AuthRequests;
 
 /// State for one connection (read/write halves split from the transport abstraction's boxed stream).
 pub(super) struct Connection {
@@ -44,33 +48,47 @@ pub(super) async fn run_connection(
     cfg: &ClientConfig,
     notify: Arc<Notify>,
     offline: &mut reconnect::Offline,
+    mut requests: mpsc::Receiver<Reply>,
 ) -> bool {
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
+    let mut exchange = None;
     loop {
-        if offline.replay(conn, event_tx, cfg).await.is_err() {
+        let deadline = exchange.as_ref().map(Exchange::deadline);
+        let step = async {
+            if offline.replay(conn, event_tx, cfg).await.is_err() {
+                return false;
+            }
+            tokio::select! {
+                Some(reply) = requests.recv() => {
+                    if !reauthentication::start(conn, cfg, &mut exchange, reply).await {
+                        notify_disconnected(event_tx, None).await;
+                        return false;
+                    }
+                }
+                inbound = conn.read.next() => return handle_inbound(conn, inbound, event_tx, cfg, &mut exchange).await,
+                Some(cmd) = cmd_rx.recv() => return handle_command(conn, cmd.into_command(), event_tx, cfg, offline).await,
+                _ = tick.tick() => return handle_tick(conn, event_tx, cfg).await,
+                _ = notify.notified() => ()
+            }
+            true
+        };
+        if let Some(deadline) = deadline {
+            match tokio::time::timeout_at(deadline, step).await {
+                Ok(true) => (),
+                Ok(false) => return false,
+                Err(_) => {
+                    reauthentication::complete(
+                        &mut exchange,
+                        Err(ClientError::ReauthenticationTimeout),
+                    );
+                    notify_disconnected(event_tx, None).await;
+                    return false;
+                }
+            }
+        } else if !step.await {
             return false;
-        }
-        tokio::select! {
-            inbound = conn.read.next() => {
-                if !handle_inbound(conn, inbound, event_tx, cfg).await {
-                    return false;
-                }
-            }
-            Some(cmd) = cmd_rx.recv() => {
-                if !handle_command(conn, cmd.into_command(), event_tx, cfg, offline).await {
-                    return false;
-                }
-            }
-            _ = tick.tick() => {
-                if !handle_tick(conn, event_tx, cfg).await {
-                    return false;
-                }
-            }
-            _ = notify.notified() => {
-                // Wake the driver to handle this promptly (for example, to retry).
-            }
         }
     }
 }
@@ -80,13 +98,27 @@ async fn handle_inbound(
     inbound: Option<Result<Packet, mqtt_codec::CodecError>>,
     event_tx: &EventSender,
     cfg: &ClientConfig,
+    exchange: &mut Option<Exchange<'_>>,
 ) -> bool {
     match inbound {
         Some(Ok(packet)) => {
             conn.session.record_inbound(std::time::Instant::now());
             let now = std::time::Instant::now();
             let actions = match packet {
+                Packet::Auth(auth) => {
+                    if reauthentication::receive(conn, exchange, auth).await {
+                        return true;
+                    }
+                    notify_disconnected(event_tx, None).await;
+                    return false;
+                }
                 Packet::Disconnect(disconnect) if cfg.protocol_version == ProtocolVersion::V5 => {
+                    reauthentication::complete(
+                        exchange,
+                        Err(ClientError::ReauthenticationRejected {
+                            reason: disconnect.reason,
+                        }),
+                    );
                     notify_disconnected(event_tx, Some(disconnect.reason)).await;
                     return false;
                 }
@@ -110,6 +142,12 @@ async fn handle_inbound(
             apply_or_disconnect(conn, actions, event_tx, cfg).await
         }
         Some(Err(error)) => {
+            let failure = if matches!(error, mqtt_codec::CodecError::Io(_)) {
+                ClientError::NotConnected
+            } else {
+                ClientError::ProtocolViolation
+            };
+            reauthentication::complete(exchange, Err(failure));
             if matches!(error, mqtt_codec::CodecError::PacketTooLarge { .. })
                 && cfg.protocol_version == ProtocolVersion::V5
             {
@@ -124,6 +162,7 @@ async fn handle_inbound(
             false
         }
         None => {
+            reauthentication::complete(exchange, Err(ClientError::NotConnected));
             notify_disconnected(event_tx, None).await;
             false
         }

@@ -109,6 +109,7 @@ async fn assert_unsubscribe_failure(failure: Failure) {
             &cfg,
             Arc::new(Notify::new()),
             &mut reconnect::Offline::default(),
+            mpsc::channel(1).1,
         )
         .await
     });

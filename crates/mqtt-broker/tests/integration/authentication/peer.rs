@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
-use mqtt_broker::auth::{AllowAllAcl, AuthResult, Authenticator, Identity};
+use mqtt_broker::auth::{AllowAllAcl, AuthReply, AuthResult, Authenticator, Identity};
 use mqtt_broker::{BrokerConfig, BrokerShared};
 use mqtt_codec::MqttCodec;
 use mqtt_proto::packet::{Auth, Connect};
@@ -23,13 +23,19 @@ impl Authenticator for TestAuth {
         AuthResult::Allow
     }
 
-    fn auth_challenge(&self, _identity: &Identity, data: &[u8]) -> AuthResult {
+    fn auth_challenge(&self, _identity: &Identity, data: &[u8]) -> AuthReply {
         self.0.fetch_add(1, Ordering::SeqCst);
-        match data {
-            b"continue" => AuthResult::Continue,
-            b"allow" => AuthResult::Allow,
-            _ => AuthResult::Reject,
-        }
+        let (result, data) = match data {
+            b"continue" => (AuthResult::Continue, Bytes::from_static(b"challenge")),
+            b"allow" => (AuthResult::Allow, Bytes::from_static(b"proof")),
+            b"" => (AuthResult::Continue, Bytes::new()),
+            b"empty-final" => (AuthResult::Allow, Bytes::new()),
+            b"maximum" => (AuthResult::Allow, Bytes::from(vec![42; 65535])),
+            b"long-challenge" => (AuthResult::Continue, Bytes::from(vec![42; 65536])),
+            b"long-proof" => (AuthResult::Allow, Bytes::from(vec![42; 65536])),
+            _ => (AuthResult::Reject, Bytes::from_static(b"private")),
+        };
+        AuthReply { result, data }
     }
 }
 
@@ -71,13 +77,27 @@ impl TestBroker {
     }
 
     pub async fn connect(&self, client_id: &str, method: Option<&str>) -> Peer {
+        self.connect_with_limit(client_id, method, None).await
+    }
+
+    pub async fn connect_with_limit(
+        &self,
+        client_id: &str,
+        method: Option<&str>,
+        limit: Option<u32>,
+    ) -> Peer {
         let stream = TcpStream::connect(&self.addr).await.unwrap();
         let mut peer = Peer(Framed::new(
             stream,
             MqttCodec::with_default_limit(ProtocolVersion::V5),
         ));
+        let props = method
+            .map(|m| Property::AuthenticationMethod(m.into()))
+            .into_iter()
+            .chain(limit.map(Property::MaximumPacketSize))
+            .collect();
         peer.send(Packet::Connect(
-            Connect::new(ProtocolVersion::V5, client_id).props(method_props(method)),
+            Connect::new(ProtocolVersion::V5, client_id).props(props),
         ))
         .await;
         let Packet::Connack(connack) = peer.recv().await else {
@@ -125,9 +145,19 @@ impl Peer {
     }
 
     pub async fn expect_auth(&mut self, reason: ReasonCode) {
+        let data: &[u8] = match reason {
+            ReasonCode::ContinueAuthentication => b"challenge",
+            ReasonCode::Success => b"proof",
+            _ => panic!("unexpected server AUTH reason"),
+        };
+        self.expect_auth_data(reason, data).await;
+    }
+
+    pub async fn expect_auth_data(&mut self, reason: ReasonCode, data: &[u8]) {
         match self.recv().await {
             Packet::Auth(auth) => {
                 assert_eq!(auth.reason, reason);
+                assert!(auth.data.as_ref() == data, "unexpected AUTH data");
                 assert!(matches!(auth.props.get(PropertyId::AuthenticationMethod),
                     Some(Property::AuthenticationMethod(method)) if method == METHOD));
             }
@@ -136,7 +166,13 @@ impl Peer {
     }
 
     pub async fn expect_closed(&mut self, reason: ReasonCode) {
-        assert!(matches!(self.recv().await, Packet::Disconnect(d) if d.reason == reason));
+        assert!(
+            matches!(self.recv().await, Packet::Disconnect(d) if d.reason == reason && d.props.is_empty())
+        );
+        self.expect_eof().await;
+    }
+
+    pub async fn expect_eof(&mut self) {
         assert!(
             tokio::time::timeout(Duration::from_secs(2), self.0.next())
                 .await

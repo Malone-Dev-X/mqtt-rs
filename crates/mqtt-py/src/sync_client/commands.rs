@@ -10,6 +10,24 @@ use std::sync::mpsc;
 
 #[pymethods]
 impl Client {
+    /// Release Python while waiting for MQTT 5 reauthentication with a ten-second exchange deadline.
+    /// A missing or closed command channel raises `ConnectionError`; engine failures raise `RuntimeError`.
+    fn reauthenticate(slf: Py<Self>, py: Python<'_>) -> PyResult<()> {
+        let (tx, localizer) = {
+            let client = slf.try_borrow(py)?;
+            (client.cmd_tx.clone(), client.localizer.clone())
+        };
+        let tx = tx.ok_or_else(|| publish_err(&localizer))?;
+        let (rt, rr) = mpsc::channel();
+        tx.try_send(PycCommand::Reauthenticate {
+            reply: Reply::Sync(rt),
+        })
+        .map_err(|error| command_err(&localizer, error))?;
+        py.detach(move || rr.recv())
+            .map_err(|_| publish_err(&localizer))?
+            .map_err(|error| to_runtime_err(&localizer, error))
+    }
+
     /// Accept a publication: 0 online or 1 queued offline; completion uses `on_publish`.
     #[pyo3(signature = (topic, payload, qos = 0, retain = false))]
     fn publish(
