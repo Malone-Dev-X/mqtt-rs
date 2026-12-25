@@ -126,19 +126,21 @@ c.publish("sensors/1", b"22.5", qos=1)
 # Historical callback result: [('sensors/1', b'22.5', 1)]
 ```
 
-`AsyncClient.connect/subscribe/publish` are synchronous. Consume blocking
-`Events.next()` through `asyncio.to_thread`; no `pyo3_async_runtimes` setup is required.
+`AsyncClient` exposes native asyncio coroutines for connection and I/O, and `Events`
+supports `await next()` or `async for`. No `pyo3_async_runtimes` setup is required.
 
 ```python title="Python with asyncio"
 import asyncio, pyrs_mqtt
 
 async def main():
     c = pyrs_mqtt.AsyncClient()
-    c.connect("mqtt://127.0.0.1:1883", "py-async")  # Initialize the background engine
-    c.subscribe("sensors/+", {"qos": 1})
-    c.publish("sensors/2", b"23.1", qos=1)
-    msg = await asyncio.to_thread(c.events().next)  # Keep blocking recv off the event loop
+    await c.connect("mqtt://127.0.0.1:1883", "py-async")  # Initialize the background engine
+    await c.subscribe("sensors/+", {"qos": 1})
+    await c.publish("sensors/2", b"23.1", qos=1)
+    events = c.events()
+    msg = await asyncio.wait_for(events.next(), timeout=5.0)
     print(msg.topic, msg.payload)
+    await c.disconnect()
 
 asyncio.run(main())
 ```

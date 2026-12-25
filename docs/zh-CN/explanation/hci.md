@@ -63,12 +63,14 @@ status: new
 
 ### 6. Python 绑定 API 直觉（Paho 对齐）
 
-`Client`（同步 `loop_start`/`loop_forever`/`on_message`）+ `AsyncClient`（asyncio）；
-`connect/publish/subscribe/unsubscribe/disconnect`；上下文管理器；
-`Message{topic,payload,qos,retain,properties}`。GIL 纪律（`py.detach` 阻塞等待、`attach` 回调）
-由 Python 桥接层实现。
-`connect()` 等待后台引擎初始化，网络握手成功由 `on_connect` 通知；订阅返回前等待对应的成功 SUBACK。
-仅关键字参数 `language="en"` 保存诊断语言快照，只读 `language` 返回解析后的选择。
+`Client`（同步 `loop_start`/`loop_forever`/`on_message`）+ `AsyncClient`（原生 asyncio 协程）；
+`connect/publish/subscribe/subscribe_many/unsubscribe/disconnect` 为可 await 协程，
+`Events` 提供 `await next()` 与 `async for`；配置与回调访问器保持同步。两者共享
+`Message{topic,payload,qos,retain,properties}`。同步桥接层用 `py.detach` 释放阻塞等待期间的 GIL，
+asyncio 协程不跨 await 持有 GIL，回调调用时再附加解释器。
+`await connect()` 等待后台引擎初始化，网络握手成功由 `on_connect` 通知；`await subscribe()`
+等待对应的成功 SUBACK。仅关键字参数 `language="en"` 保存诊断语言快照，只读 `language`
+返回解析后的选择。
 
 ### 7. 发现并修复的缺陷
 

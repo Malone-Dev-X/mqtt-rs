@@ -58,9 +58,11 @@ SUBACK 后返回；broker 拒绝、断连或未收到 SUBACK 均抛出异常，S
 
 ## asyncio 集成
 
-`AsyncClient` 提供后台驱动和 `Events` 消息流。`connect`、`subscribe`、`publish` 为同步方法；
-为保持事件循环响应，将阻塞调用及 `Events.next()` 放到 `asyncio.to_thread` 中。
-消息流关闭后 `Events.next()` 返回 `None`。
+`AsyncClient` 提供后台驱动、原生 asyncio 协程方法（`connect`、`publish`、`publish_properties`、
+`subscribe`、`subscribe_many`、`unsubscribe` 与 `disconnect`）以及异步 `Events` 消息流。
+配置与回调访问器保持同步。`Events.next()` 可 await，也可使用 `async for` 迭代；
+`await events.next()` 在消息流关闭后返回 `None`，后台断连返回空 `Message`。
+取消等待中的 `next()` 不会丢弃已入队事件。
 
 ## 诊断语言
 
