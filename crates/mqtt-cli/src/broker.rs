@@ -20,6 +20,7 @@ pub(crate) use config::load_base_config;
 use config::{apply_cli_overrides, validate_config, validate_security_mode};
 use listeners::{TlsMaterial, bind_listeners};
 use metrics::install_metrics_recorder;
+use tokio::net::TcpListener;
 
 /// Start the broker and run until SIGINT.
 ///
@@ -53,14 +54,43 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         client_ca: cfg.tls_client_ca.clone(),
     };
     let sweep_interval = cfg.expiry_sweep_interval;
-    install_metrics_recorder(args.metrics, args.metrics_interval);
+    let ops_listen = cfg.ops_listen;
+    let ops_recorder = if args.metrics || ops_listen.is_some() {
+        install_metrics_recorder(args.metrics, args.metrics_interval).unwrap_or_default()
+    } else {
+        mqtt_broker::metrics::SnapshotRecorder::new()
+    };
     // The CLI owns its own `--production` hard gate and development warning above; once it
     // reaches this point a non-production-safe configuration is an explicit dev choice, so it
     // opts out of the library-level listener guard (which otherwise refuses non-safe configs).
     cfg.allow_insecure_listener = true;
     let shared = shared_with_backend(cfg).map_err(CliError::BrokerStartup)?;
 
+    // Bind the optional operations endpoint before starting MQTT accept loops so a bind
+    // failure exits without a partially serving broker.
+    let ops_listener = if let Some(addr) = ops_listen {
+        let listener = TcpListener::bind(addr).await.map_err(|error| {
+            CliError::Connect(crate::i18n::detail(
+                "cli-bind-error",
+                &format!("{addr}: {error}"),
+            ))
+        })?;
+        Some((addr, listener))
+    } else {
+        None
+    };
     let listeners = bind_listeners(&listener_addrs, &tls, Arc::clone(&shared)).await?;
+    let ops = ops_listener.map(|(addr, listener)| {
+        crate::i18n::status(&crate::i18n::detail(
+            "cli-listening",
+            &format!("http://{addr} (ops)"),
+        ));
+        tokio::spawn(mqtt_broker::ops::serve(
+            listener,
+            Arc::clone(&shared),
+            ops_recorder,
+        ))
+    });
 
     // Periodically remove expired persistent sessions (ADR-0011).
     let sweep = tokio::spawn(expiry_sweep_loop(Arc::clone(&shared), sweep_interval));
@@ -75,7 +105,12 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
     let _ = sweep.await;
     sys.abort();
     let _ = sys.await;
-    stop_listeners(listeners, &shared).await
+    let result = stop_listeners(listeners, &shared).await;
+    if let Some(task) = ops {
+        task.abort();
+        let _ = task.await;
+    }
+    result
 }
 
 /// Request shutdown, then join every accept task and surface the first failure.

@@ -301,3 +301,4 @@ cli-arg-password = 要哈希的密码；仅用于推导存储的加盐哈希，�
 cli-arg-iterations = 凭据哈希的密钥调度迭代次数。
 cli-arg-metrics = 安装 metrics 记录器，使 mqtt_* 计数与量表可观测。
 cli-arg-metrics-interval = 记录 metrics 快照日志的间隔秒数（需配合 --metrics）。
+cli-arg-ops-listen = 可选 HTTP 运维监听地址，提供 /metrics、/healthz 与 /readyz（例如 127.0.0.1:9090）。

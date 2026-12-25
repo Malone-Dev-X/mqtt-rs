@@ -55,6 +55,9 @@ pub(crate) fn apply_cli_overrides(cfg: &mut BrokerConfig, args: &BrokerArgs) {
     if let Some(rate) = args.publish_rate_limit_global {
         cfg.publish_rate_limit_global = Some(rate);
     }
+    if let Some(addr) = args.ops_listen {
+        cfg.ops_listen = Some(addr);
+    }
 }
 
 /// Map the library's config validation failure to the specific CLI field.

@@ -1,5 +1,6 @@
 //! CLI argument model for the `broker` command.
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use clap::Args;
@@ -46,6 +47,9 @@ pub struct BrokerArgs {
     /// Seconds between logged metrics snapshots (requires --metrics).
     #[arg(long, default_value_t = 30, value_name = "SECONDS")]
     pub metrics_interval: u64,
+    /// Optional HTTP operations listener address (/metrics, /healthz, /readyz).
+    #[arg(long, value_name = "ADDR")]
+    pub ops_listen: Option<SocketAddr>,
     /// Per-connection ingress PUBLISH rate limit (messages/second; 0 or omitted = off).
     #[arg(long, value_name = "RATE")]
     pub publish_rate_limit_per_conn: Option<u32>,

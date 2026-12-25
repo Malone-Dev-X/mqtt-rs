@@ -19,6 +19,7 @@ fn empty_args() -> BrokerArgs {
         workers: None,
         metrics: false,
         metrics_interval: 30,
+        ops_listen: None,
         publish_rate_limit_per_conn: None,
         publish_rate_limit_global: None,
     }
@@ -161,6 +162,40 @@ fn toml_max_packet_size_is_loaded_and_cli_override_wins() {
     apply_cli_overrides(&mut cfg, &args);
     assert_eq!(cfg.max_packet_size, 4096);
     let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn ops_listen_cli_overrides_toml_and_invalid_value_is_usage_error() {
+    let path =
+        std::env::temp_dir().join(format!("mqtt-cli-ops-listen-{}.toml", std::process::id()));
+    std::fs::write(&path, "ops_listen = \"127.0.0.1:9100\"\n").unwrap();
+    let mut config = super::load_base_config(&Some(path.clone())).unwrap();
+    assert_eq!(config.ops_listen, Some("127.0.0.1:9100".parse().unwrap()));
+
+    let cli =
+        crate::Cli::try_parse_from(["mqtt", "broker", "--ops-listen", "127.0.0.1:9090"]).unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    apply_cli_overrides(&mut config, &args);
+    assert_eq!(config.ops_listen, Some("127.0.0.1:9090".parse().unwrap()));
+
+    let err = crate::Cli::try_parse_from(["mqtt", "broker", "--ops-listen", "not-an-addr"])
+        .expect_err("invalid ops listen address must be rejected");
+    assert_eq!(err.exit_code(), 2);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn metrics_flag_alone_does_not_enable_ops_listen() {
+    let cli = crate::Cli::try_parse_from(["mqtt", "broker", "--metrics"]).unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    let mut config = BrokerConfig::default();
+    apply_cli_overrides(&mut config, &args);
+    assert!(args.metrics);
+    assert_eq!(config.ops_listen, None);
 }
 
 #[test]
