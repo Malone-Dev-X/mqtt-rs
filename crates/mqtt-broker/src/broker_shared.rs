@@ -110,6 +110,12 @@ impl BrokerShared {
         self.registry.shutdown_all();
     }
 
+    /// Whether shutdown has been requested.
+    #[must_use]
+    pub fn is_shutting_down(&self) -> bool {
+        *self.shutdown.borrow()
+    }
+
     pub(crate) async fn stopping(&self) {
         let mut shutdown = self.shutdown.subscribe();
         while !*shutdown.borrow_and_update() {

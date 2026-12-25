@@ -82,7 +82,7 @@ async fn global_metrics_recorder_captures_a_real_publish() {
 
     let snapshot = recorder.snapshot();
     let received = snapshot
-        .get("mqtt_publish_recv_total")
+        .get("mqtt_publish_recv_total{qos=\"0\"}")
         .map(|m| m.counter)
         .unwrap_or(0);
     let active = snapshot
