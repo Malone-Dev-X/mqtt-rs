@@ -97,17 +97,35 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PySubscribeOptions {
     }
 }
 
+/// Completion reply for a command; the blocking and coroutine bridges use separate channels.
+pub(crate) enum Reply<T> {
+    Sync(mpsc::Sender<Result<T, AnyError>>),
+    Async(tokio::sync::oneshot::Sender<Result<T, AnyError>>),
+}
+
+impl<T> Reply<T> {
+    pub(crate) fn send(self, result: Result<T, AnyError>) {
+        match self {
+            Self::Sync(sender) => {
+                let _ = sender.send(result);
+            }
+            Self::Async(sender) => {
+                let _ = sender.send(result);
+            }
+        }
+    }
+}
+
 /// Typed commands sent from Python to the background engine.
-#[derive(Debug)]
 pub(crate) enum PycCommand {
     Subscribe {
         filter: String,
         options: ProtoSubscribeOptions,
-        reply: Option<mpsc::Sender<Result<(), AnyError>>>,
+        reply: Option<Reply<()>>,
     },
     Unsubscribe {
         filter: String,
-        reply: Option<mpsc::Sender<Result<(), AnyError>>>,
+        reply: Option<Reply<()>>,
     },
     Publish {
         topic: String,
@@ -115,6 +133,6 @@ pub(crate) enum PycCommand {
         qos: u8,
         retain: bool,
         props: Vec<(String, String)>,
-        reply: Option<mpsc::Sender<Result<PublishResult, AnyError>>>,
+        reply: Option<Reply<PublishResult>>,
     },
 }

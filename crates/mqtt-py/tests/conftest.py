@@ -12,10 +12,11 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import AsyncIterator, Generator
 from pathlib import Path
-from typing import Generator
 
 import pytest
+import pytest_asyncio
 import pyrs_mqtt
 
 # Loopback port 18830 avoids Windows restrictions observed on 0.0.0.0 and 1883.
@@ -76,13 +77,13 @@ def sync_client(broker: None) -> Generator[pyrs_mqtt.Client, None, None]:
     c.disconnect()
 
 
-@pytest.fixture
-def async_client(broker: None) -> Generator[pyrs_mqtt.AsyncClient, None, None]:
+@pytest_asyncio.fixture
+async def async_client(broker: None) -> AsyncIterator[pyrs_mqtt.AsyncClient]:
     """Connect an AsyncClient and disconnect after the test."""
     c = pyrs_mqtt.AsyncClient(
         session_expiry_interval=None, receive_maximum=None, max_packet_size=None, topic_alias_max=None
     )
     c.set_protocol_version('5.0')
-    c.connect(BROKER_URI, 'pytest-async')
+    await c.connect(BROKER_URI, 'pytest-async')
     yield c
-    c.disconnect()
+    await c.disconnect()

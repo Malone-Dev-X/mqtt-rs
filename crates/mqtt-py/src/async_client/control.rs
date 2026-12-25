@@ -1,22 +1,32 @@
-//! Disconnect and transfer the blocking event stream to Python.
+//! Disconnect and transfer the async event stream to Python.
 
-use super::AsyncClient;
+use super::{AsyncClient, capture};
+use mqtt_py_core::lock_or_recover;
 use pyo3::prelude::*;
+use std::sync::Arc;
 
 #[pymethods]
 impl AsyncClient {
-    /// Disconnect and release the event stream.
-    fn disconnect(slf: Py<Self>, py: Python) -> PyResult<()> {
-        let (control, localizer, on_disconnect, on_log) = {
-            let client = slf.try_borrow(py)?;
+    /// Await shutdown (up to three seconds), close the event stream, and invoke disconnect callbacks.
+    async fn disconnect(slf: Py<Self>) -> PyResult<()> {
+        let (state, localizer, on_disconnect, on_log) = capture(&slf, |client| {
             (
-                client.driver.clone(),
+                Arc::clone(&client.state),
                 client.localizer.clone(),
-                client.on_disconnect.clone(),
-                client.on_log.clone(),
+                Arc::clone(&client.on_disconnect),
+                Arc::clone(&client.on_log),
             )
+        })?;
+        drop(slf);
+        let control = {
+            let current = lock_or_recover(&state);
+            current.driver.clone()
         };
-        if !py.detach(move || control.is_none_or(|driver| driver.stop())) {
+        let stopped = match control {
+            Some(control) => control.stop_async().await,
+            None => true,
+        };
+        if !stopped {
             return Err(pyo3::exceptions::PyTimeoutError::new_err(
                 localizer.text("py-shutdown-timeout"),
             ));
@@ -26,13 +36,14 @@ impl AsyncClient {
         Ok(())
     }
 
-    /// Take the event stream, consumed with its blocking `next()` method.
-    fn events(&mut self) -> PyResult<crate::events::Events> {
-        if let Some(rx) = self.events_rx.take() {
+    /// Take the event stream, consumed with `await next()` or `async for`.
+    fn events(&self) -> PyResult<crate::events::Events> {
+        let mut state = lock_or_recover(&self.state);
+        if let Some(rx) = state.events_rx.take() {
             return Ok(crate::events::Events { rx });
         }
         // Distinguish a second call on a live client from never having connected.
-        if self.cmd_tx.as_ref().is_some_and(|tx| !tx.is_closed()) {
+        if state.cmd_tx.as_ref().is_some_and(|tx| !tx.is_closed()) {
             return Err(pyo3::exceptions::PyRuntimeError::new_err(
                 self.localizer.text("py-events-taken"),
             ));

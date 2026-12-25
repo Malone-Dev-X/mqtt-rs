@@ -11,6 +11,7 @@ from pathlib import Path
 import pyrs_mqtt
 import pytest
 
+from async_support import run_call
 from control_peer import recv_packet
 
 
@@ -78,10 +79,10 @@ def exercise_backpressure(kind: str, rejected: bool) -> None:
         if kind == 'sync':
             client.connect()
         else:
-            client.connect(uri, 'backpressure-async')
+            run_call(client.connect, uri, 'backpressure-async')
         try:
             for index in range(count - 2):
-                assert client.publish(f'backpressure/{index}', f'message-{index}'.encode(), 1) == 0
+                assert run_call(client.publish, f'backpressure/{index}', f'message-{index}'.encode(), 1) == 0
             queued.set()
             assert callback_entered.wait(5), 'rejection callback did not run'
             assert buffer_full.wait(5), 'broker did not fill the completion buffer'
@@ -89,7 +90,7 @@ def exercise_backpressure(kind: str, rejected: bool) -> None:
             def publish():
                 try:
                     for index in (count - 2, count - 1):
-                        assert client.publish(f'backpressure/{index}', f'message-{index}'.encode(), 1) == 0
+                        assert run_call(client.publish, f'backpressure/{index}', f'message-{index}'.encode(), 1) == 0
                     completed.set()
                 except Exception as error:
                     errors.append(error)
@@ -107,7 +108,10 @@ def exercise_backpressure(kind: str, rejected: bool) -> None:
             release_callback.set()
             stop.set()
             peer.join(timeout=6)
-        client.disconnect()
+        if kind == 'sync':
+            client.disconnect()
+        else:
+            run_call(client.disconnect)
         assert not peer.is_alive(), 'controlled MQTT peer did not stop'
         assert not errors, errors
 

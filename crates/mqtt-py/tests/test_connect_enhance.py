@@ -6,6 +6,7 @@ local broker using its allow-all authentication configuration.
 
 from __future__ import annotations
 
+import pytest
 import pyrs_mqtt
 
 from conftest import BROKER_URI
@@ -33,8 +34,9 @@ def test_username_pw_set_and_set_will_methods(broker: None) -> None:
     c.disconnect()
 
 
-def test_async_client_construct_with_username_password_will(broker: None) -> None:
+@pytest.mark.asyncio
+async def test_async_client_construct_with_username_password_will(broker: None) -> None:
     """AsyncClient constructor credentials and Last Will permit initialization."""
     ac = pyrs_mqtt.AsyncClient(username='user', password='pass', will=('will/t', b'w', 0, False))
-    ac.connect(BROKER_URI, 'py-enhance-async')
-    ac.disconnect()
+    await ac.connect(BROKER_URI, 'py-enhance-async')
+    await ac.disconnect()

@@ -2,6 +2,7 @@
 
 import pytest
 
+from async_support import run_call
 from publish_support import ack, complete, connected, no_callback, publication
 from control_peer import recv_packet
 
@@ -11,7 +12,7 @@ from control_peer import recv_packet
 def test_publish_callback_waits_for_final_ack(kind, qos):
     with connected(kind) as (client, conn, callbacks, _logs):
         properties = [('trace', 'first'), ('trace', 'second')]
-        assert client.publish_properties('complete/original', b'\x00\xffpayload', qos, True, properties) == 0
+        assert run_call(client.publish_properties, 'complete/original', b'\x00\xffpayload', qos, True, properties) == 0
         packet_id = publication(conn, qos)
         no_callback(callbacks)
         if qos == 2:
@@ -30,7 +31,7 @@ def test_publish_callback_waits_for_final_ack(kind, qos):
 def test_rejected_publish_logs_without_success_callback(kind, stage):
     qos = 1 if stage == 'puback' else 2
     with connected(kind) as (client, conn, callbacks, logs):
-        assert client.publish('rejected', b'denied', qos) == 0
+        assert run_call(client.publish, 'rejected', b'denied', qos) == 0
         packet_id = publication(conn, qos)
         if stage == 'pubcomp':
             ack(conn, 0x50, packet_id)
@@ -54,7 +55,7 @@ def test_reordered_acks_keep_each_original_message(kind, qos):
         ids = []
         for index in range(3):
             topic, payload = f'order/{index}', bytes([index, 255])
-            assert client.publish(topic, payload, qos, bool(index % 2)) == 0
+            assert run_call(client.publish, topic, payload, qos, bool(index % 2)) == 0
             ids.append(publication(conn, qos))
             expected.append((topic, payload, qos, bool(index % 2), []))
         no_callback(callbacks)
@@ -67,7 +68,7 @@ def test_reordered_acks_keep_each_original_message(kind, qos):
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 def test_qos0_callback_follows_successful_write(kind):
     with connected(kind) as (client, conn, callbacks, _logs):
-        assert client.publish('qos0', b'written', 0, True) == 0
+        assert run_call(client.publish, 'qos0', b'written', 0, True) == 0
         publication(conn, 0)
         assert callbacks.get(timeout=3) == ('qos0', b'written', 0, True, [])
         no_callback(callbacks)

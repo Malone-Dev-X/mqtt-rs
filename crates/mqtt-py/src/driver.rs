@@ -7,12 +7,14 @@ use crate::driver_control::DriverControl;
 use crate::events::PyEvent;
 use mqtt_client::{Client as EngineClient, ClientConfig, ClientEvent};
 use mqtt_i18n::Localizer;
+use mqtt_py_core::lock_or_recover;
 use pyo3::{PyResult, Python};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
+use std::time::{Duration, Instant};
 use tokio::sync::{mpsc as tokio_mpsc, watch};
 
 pub(crate) struct Context {
-    pub(crate) events: Option<crate::queue::Sender<PyEvent>>,
+    pub(crate) events: Option<crate::queue::AsyncSender<PyEvent>>,
     pub(crate) on_message: Option<Slot>,
     pub(crate) on_connect: Slot,
     pub(crate) on_publish: Slot,
@@ -24,19 +26,122 @@ pub(crate) struct Context {
     pub(crate) worker: Arc<Worker>,
 }
 
+/// One-shot initialization result awaited by either the sync or async bridge.
+pub(crate) struct Initialization {
+    state: Mutex<InitState>,
+    done: watch::Sender<bool>,
+    cv: Condvar,
+}
+
+struct InitState {
+    result: Option<Result<(), AnyError>>,
+    closed: bool,
+}
+
+impl Initialization {
+    pub(crate) fn new() -> Arc<Self> {
+        let (done, _) = watch::channel(false);
+        Arc::new(Self {
+            state: Mutex::new(InitState {
+                result: None,
+                closed: false,
+            }),
+            done,
+            cv: Condvar::new(),
+        })
+    }
+
+    pub(crate) fn complete(&self, result: Result<(), AnyError>) {
+        lock_or_recover(&self.state).result = Some(result);
+        self.done.send_replace(true);
+        self.cv.notify_all();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn close(&self) {
+        lock_or_recover(&self.state).closed = true;
+        self.done.send_replace(true);
+        self.cv.notify_all();
+    }
+
+    fn take_result(&self) -> Result<Result<(), AnyError>, mpsc::RecvTimeoutError> {
+        let mut state = lock_or_recover(&self.state);
+        if let Some(result) = state.result.take() {
+            Ok(result)
+        } else {
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        }
+    }
+
+    fn wait_blocking(
+        &self,
+        timeout: Option<u64>,
+    ) -> Result<Result<(), AnyError>, mpsc::RecvTimeoutError> {
+        let deadline = timeout.map(|seconds| Instant::now() + Duration::from_secs(seconds));
+        let mut state = lock_or_recover(&self.state);
+        loop {
+            if state.result.is_some() || state.closed {
+                drop(state);
+                return self.take_result();
+            }
+            if let Some(deadline) = deadline {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return Err(mpsc::RecvTimeoutError::Timeout);
+                }
+                let (guard, waited) = self
+                    .cv
+                    .wait_timeout(state, remaining)
+                    .unwrap_or_else(|error| error.into_inner());
+                state = guard;
+                if state.result.is_none() && !state.closed && waited.timed_out() {
+                    return Err(mpsc::RecvTimeoutError::Timeout);
+                }
+            } else {
+                state = self
+                    .cv
+                    .wait(state)
+                    .unwrap_or_else(|error| error.into_inner());
+            }
+        }
+    }
+
+    pub(crate) async fn wait_async(
+        &self,
+        timeout: Option<u64>,
+    ) -> Result<Result<(), AnyError>, mpsc::RecvTimeoutError> {
+        if lock_or_recover(&self.state).result.is_some() || lock_or_recover(&self.state).closed {
+            return self.take_result();
+        }
+        let mut done = self.done.subscribe();
+        let wait = async {
+            loop {
+                if *done.borrow_and_update() {
+                    break;
+                }
+                if done.changed().await.is_err() {
+                    return Err(mpsc::RecvTimeoutError::Disconnected);
+                }
+            }
+            self.take_result()
+        };
+        match timeout {
+            Some(seconds) => crate::async_util::timeout(Duration::from_secs(seconds), wait)
+                .await
+                .ok_or(mpsc::RecvTimeoutError::Timeout)?,
+            None => wait.await,
+        }
+    }
+}
+
 pub(crate) fn wait_for_initialization(
     py: Python<'_>,
-    initialized: mpsc::Receiver<Result<(), AnyError>>,
+    initialized: Arc<Initialization>,
     timeout: Option<u64>,
     localizer: &Localizer,
     control: DriverControl,
 ) -> PyResult<()> {
-    let result = py.detach(move || match timeout {
-        Some(seconds) => initialized.recv_timeout(std::time::Duration::from_secs(seconds)),
-        None => initialized
-            .recv()
-            .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
-    });
+    let result = py.detach(move || initialized.wait_blocking(timeout));
     let result = crate::localization::initialization(localizer, result);
     if result.is_err() {
         py.detach(move || control.stop());
@@ -50,8 +155,9 @@ pub(crate) fn start(
     context: Context,
     control: DriverControl,
     mut shutdown: watch::Receiver<bool>,
-) -> std::io::Result<mpsc::Receiver<Result<(), AnyError>>> {
-    let (initialized, receiver) = mpsc::channel();
+) -> std::io::Result<Arc<Initialization>> {
+    let initialized = Initialization::new();
+    let driver_init = Arc::clone(&initialized);
     std::thread::Builder::new()
         .name("mqtt-rs-loop".into())
         .spawn(move || {
@@ -63,7 +169,7 @@ pub(crate) fn start(
                     runtime.block_on(async {
                         match EngineClient::connect(config).await {
                             Ok((engine, events)) => {
-                                let _ = initialized.send(Ok(()));
+                                driver_init.complete(Ok(()));
                                 tokio::select! {
                                     biased;
                                     _ = shutdown.changed() => {},
@@ -72,24 +178,24 @@ pub(crate) fn start(
                                 engine.disconnect().await;
                             }
                             Err(error) => {
-                                let _ = initialized.send(Err(error.into()));
+                                driver_init.complete(Err(error.into()));
                             }
                         }
                     });
-                    runtime.shutdown_timeout(std::time::Duration::from_secs(1));
+                    runtime.shutdown_timeout(Duration::from_secs(1));
                 }
                 Err(error) => {
-                    let _ = initialized.send(Err(error.into()));
+                    driver_init.complete(Err(error.into()));
                 }
             }
             if let Some(shared) = &context.shared {
-                *mqtt_py_core::lock_or_recover(&shared.stop) = true;
+                *lock_or_recover(&shared.stop) = true;
                 shared.stop_cv.notify_all();
             }
             drop(context);
             control.finish();
         })?;
-    Ok(receiver)
+    Ok(initialized)
 }
 
 async fn pump(

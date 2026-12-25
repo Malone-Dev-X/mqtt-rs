@@ -9,6 +9,8 @@ import threading
 import pytest
 import pyrs_mqtt
 
+from async_support import resolve
+
 
 @pytest.mark.parametrize('value', [None, 7])
 def test_sync_optional_properties_remain_read_only(value: int | None) -> None:
@@ -43,8 +45,9 @@ def _connect_frame(listener: socket.socket) -> bytes:
         return bytes(body)
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('explicit', [False, True])
-def test_facades_send_equivalent_connect_options(explicit: bool) -> None:
+async def test_facades_send_equivalent_connect_options(explicit: bool) -> None:
     options = (
         dict(
             session_expiry_interval=3600,
@@ -75,9 +78,9 @@ def test_facades_send_equivalent_connect_options(explicit: bool) -> None:
                 client.set_will('options/will', b'bye', 1, True)
                 client.reconnect_delay_set(10, 100)
             try:
-                client.connect() if sync else client.connect(uri, 'options')
+                await resolve(client.connect() if sync else client.connect(uri, 'options'))
                 assert connected.wait(5), 'CONNECT was not acknowledged'
             finally:
-                client.disconnect()
+                await resolve(client.disconnect())
             frames.append(received.result(timeout=5))
     assert frames[0] == frames[1]

@@ -5,6 +5,7 @@ Both clients expose callback slots and invoke them for the corresponding events.
 
 from __future__ import annotations
 
+import asyncio
 import time
 
 import pyrs_mqtt
@@ -20,6 +21,17 @@ def _wait_for(predicate, timeout=2.0, interval=0.05):
         if predicate():
             return True
         time.sleep(interval)
+        elapsed += interval
+    return False
+
+
+async def _async_wait_for(predicate, timeout=2.0, interval=0.05):
+    """Poll without blocking the asyncio event loop."""
+    elapsed = 0.0
+    while elapsed < timeout:
+        if predicate():
+            return True
+        await asyncio.sleep(interval)
         elapsed += interval
     return False
 
@@ -142,44 +154,48 @@ def test_async_callbacks_exist_and_settable() -> None:
     assert ac.on_log is not None
 
 
-def test_async_on_connect_triggered(broker: None) -> None:
+@pytest.mark.asyncio
+async def test_async_on_connect_triggered(broker: None) -> None:
     """AsyncClient invokes on_connect after connecting."""
     called: list[bool] = []
     ac = pyrs_mqtt.AsyncClient()
     ac.set_on_connect(lambda: called.append(True))
-    ac.connect(BROKER_URI, 'py-cb-async-connect')
-    assert _wait_for(lambda: called), f'async on_connect not triggered: {called}'
-    ac.disconnect()
+    await ac.connect(BROKER_URI, 'py-cb-async-connect')
+    assert await _async_wait_for(lambda: called), f'async on_connect not triggered: {called}'
+    await ac.disconnect()
 
 
-def test_async_on_subscribe_triggered(broker: None) -> None:
+@pytest.mark.asyncio
+async def test_async_on_subscribe_triggered(broker: None) -> None:
     """AsyncClient invokes on_subscribe after subscribing."""
     called: list[tuple[str, int]] = []
     ac = pyrs_mqtt.AsyncClient()
     ac.set_on_subscribe(lambda f, q: called.append((f, q)))
-    ac.connect(BROKER_URI, 'py-cb-async-sub')
-    ac.subscribe('pytest/cb/async/sub/+', {'qos': 1})
-    assert _wait_for(lambda: called), f'async on_subscribe not triggered: {called}'
+    await ac.connect(BROKER_URI, 'py-cb-async-sub')
+    await ac.subscribe('pytest/cb/async/sub/+', {'qos': 1})
+    assert await _async_wait_for(lambda: called), f'async on_subscribe not triggered: {called}'
     assert called == [('pytest/cb/async/sub/+', 1)]
-    ac.disconnect()
+    await ac.disconnect()
 
 
-def test_async_on_disconnect_triggered(broker: None) -> None:
+@pytest.mark.asyncio
+async def test_async_on_disconnect_triggered(broker: None) -> None:
     """AsyncClient invokes on_disconnect after disconnecting."""
     called: list[bool] = []
     ac = pyrs_mqtt.AsyncClient()
     ac.set_on_disconnect(lambda: called.append(True))
-    ac.connect(BROKER_URI, 'py-cb-async-disc')
-    ac.disconnect()
+    await ac.connect(BROKER_URI, 'py-cb-async-disc')
+    await ac.disconnect()
     assert called == [True], f'async on_disconnect not triggered: {called}'
 
 
-def test_async_on_log_triggered(broker: None) -> None:
+@pytest.mark.asyncio
+async def test_async_on_log_triggered(broker: None) -> None:
     """AsyncClient logs connection changes through on_log."""
     messages: list[tuple[str, str]] = []
     ac = pyrs_mqtt.AsyncClient()
     ac.set_on_log(lambda level, msg: messages.append((level, msg)))
-    ac.connect(BROKER_URI, 'py-cb-async-log')
-    time.sleep(0.3)
-    ac.disconnect()
-    assert _wait_for(lambda: len(messages) >= 2), f'async on_log not triggered enough: {messages}'
+    await ac.connect(BROKER_URI, 'py-cb-async-log')
+    await asyncio.sleep(0.3)
+    await ac.disconnect()
+    assert await _async_wait_for(lambda: len(messages) >= 2), f'async on_log not triggered enough: {messages}'

@@ -1,8 +1,10 @@
-//! MQTT client with blocking Python bridges and a background Tokio runtime.
+//! MQTT client with native asyncio awaitables and a background Tokio runtime.
 
 use crate::command::PycCommand;
 use crate::connection_options::ConnectionOptions;
+use crate::driver_control::DriverControl;
 use crate::events::PyEvent;
+use crate::queue::AsyncReceiver;
 use mqtt_i18n::Localizer;
 use pyo3::prelude::*;
 use std::sync::{Arc, Mutex};
@@ -14,28 +16,44 @@ mod configuration;
 mod connection;
 mod control;
 
-/// Background MQTT client with blocking command bridges and an event stream for asyncio hosts.
+/// Connection-owned async state mutated without holding a Python borrow across awaits.
+#[derive(Default)]
+pub(crate) struct AsyncState {
+    /// Background engine command bridge, populated on connection.
+    pub(crate) cmd_tx: Option<tokio_mpsc::Sender<PycCommand>>,
+    pub(crate) driver: Option<DriverControl>,
+    /// Async event receiver, protected for Send + Sync Python access.
+    pub(crate) events_rx: Option<Arc<tokio::sync::Mutex<AsyncReceiver<PyEvent>>>>,
+}
+
+/// Background MQTT engine exposing native awaitables for connection and I/O methods.
 ///
-/// Blocking methods can be wrapped with `asyncio.to_thread`. Keyword-only
+/// Configuration, callback, and property methods remain synchronous. Keyword-only
 /// `language` defaults to `en`; `auto` snapshots standard locale environment
 /// variables and the platform locale, excluding `MQTT_LANG`.
 #[pyclass]
 pub struct AsyncClient {
-    localizer: Localizer,
-    /// Background engine command bridge, populated on connection.
-    cmd_tx: Option<tokio_mpsc::Sender<PycCommand>>,
-    driver: Option<crate::driver_control::DriverControl>,
-    /// Blocking event receiver, protected for Send + Sync Python access.
-    events_rx: Option<Arc<Mutex<crate::queue::Receiver<PyEvent>>>>,
-    options: ConnectionOptions,
+    pub(crate) localizer: Localizer,
+    pub(crate) state: Arc<Mutex<AsyncState>>,
+    pub(crate) options: ConnectionOptions,
     /// Callback slots cloned into the background driver.
-    on_connect: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
-    on_publish: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
-    on_subscribe: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
-    on_disconnect: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
-    on_log: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
+    pub(crate) on_connect: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
+    pub(crate) on_publish: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
+    pub(crate) on_subscribe: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
+    pub(crate) on_disconnect: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
+    pub(crate) on_log: Arc<Mutex<Option<pyo3::Py<pyo3::PyAny>>>>,
     /// Serial callback worker shared by the driver and the command bridges.
-    worker: Arc<crate::callback_worker::Worker>,
+    pub(crate) worker: Arc<crate::callback_worker::Worker>,
+}
+
+pub(super) fn capture<T>(
+    client: &Py<AsyncClient>,
+    f: impl FnOnce(&AsyncClient) -> T,
+) -> PyResult<T> {
+    Python::attach(|py| {
+        let client = client.try_borrow(py)?;
+        Ok(f(&client))
+    })
 }
 
 #[pymethods]
@@ -63,9 +81,7 @@ impl AsyncClient {
             .transpose()?;
         Ok(Self {
             localizer,
-            cmd_tx: None,
-            driver: None,
-            events_rx: None,
+            state: Arc::new(Mutex::new(AsyncState::default())),
             options: ConnectionOptions {
                 session_expiry_interval,
                 receive_maximum,

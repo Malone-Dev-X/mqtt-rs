@@ -21,9 +21,12 @@ def inventory(text):
                     '__bytes__',
                     '__enter__',
                     '__exit__',
+                    '__aiter__',
+                    '__anext__',
                 }:
                     continue
-                signature = f'def {node.name}({ast.unparse(node.args)})'
+                keyword = 'async def' if isinstance(node, ast.AsyncFunctionDef) else 'def'
+                signature = f'{keyword} {node.name}({ast.unparse(node.args)})'
                 if node.returns:
                     signature += f' -> {ast.unparse(node.returns)}'
                 if any(isinstance(d, ast.Name) and d.id == 'property' for d in node.decorator_list):
@@ -53,6 +56,8 @@ def missing_docstrings(text):
                     '__bytes__',
                     '__enter__',
                     '__exit__',
+                    '__aiter__',
+                    '__anext__',
                 }:
                     continue
                 name = f'{prefix}.{node.name}'

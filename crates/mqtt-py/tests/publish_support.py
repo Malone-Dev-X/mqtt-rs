@@ -8,6 +8,7 @@ import threading
 import pyrs_mqtt
 import pytest
 
+from async_support import run_call
 from control_peer import recv_packet
 
 
@@ -59,7 +60,7 @@ def connected(kind):
         if kind == 'sync':
             client.connect()
         else:
-            client.connect(uri, 'publication-async')
+            run_call(client.connect, uri, 'publication-async')
         conn, _ = listener.accept()
         with conn:
             try:
@@ -69,4 +70,7 @@ def connected(kind):
                 assert ready.wait(3)
                 yield client, conn, callbacks, logs
             finally:
-                client.disconnect()
+                if kind == 'sync':
+                    client.disconnect()
+                else:
+                    run_call(client.disconnect)

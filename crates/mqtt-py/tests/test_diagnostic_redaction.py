@@ -6,6 +6,7 @@ import uuid
 import pytest
 import pyrs_mqtt
 
+from async_support import resolve
 from conftest import BROKER_URI
 
 
@@ -62,19 +63,17 @@ def test_will_validation_redacts_escaped_and_delimited_credentials(client, kind,
     assert_redacted(caught.value, fragments, language)
 
 
-def test_runtime_causes_redact_escaped_and_delimited_credentials(broker, client, kind, language, diagnostic_input):
+@pytest.mark.asyncio
+async def test_runtime_causes_redact_escaped_and_delimited_credentials(broker, client, kind, language, diagnostic_input):
     topic, fragments = diagnostic_input
     ready = threading.Event()
     client.set_on_connect(ready.set)
     try:
-        if kind == 'sync':
-            client.connect()
-        else:
-            client.connect(BROKER_URI, f'redaction-{uuid.uuid4().hex}')
+        await resolve(client.connect() if kind == 'sync' else client.connect(BROKER_URI, f'redaction-{uuid.uuid4().hex}'))
         assert ready.wait(5)
         with pytest.raises(RuntimeError) as caught:
-            client.publish(topic, b'unchanged-payload')
+            await resolve(client.publish(topic, b'unchanged-payload'))
         assert isinstance(caught.value.__cause__, RuntimeError)
         assert_redacted(caught.value, fragments, language)
     finally:
-        client.disconnect()
+        await resolve(client.disconnect())

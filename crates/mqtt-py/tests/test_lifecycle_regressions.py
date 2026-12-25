@@ -10,6 +10,7 @@ import threading
 import pyrs_mqtt
 import pytest
 
+from async_support import run_call
 from publish_support import connected
 from control_peer import recv_packet
 
@@ -21,7 +22,10 @@ def callback_reentry(kind, callback_kind):
         def command(*args):
             if callback_kind == 'log' and args[0] != 'ERROR':
                 return
-            client.unsubscribe('callback/reentry')
+            if kind == 'sync':
+                client.unsubscribe('callback/reentry')
+            else:
+                run_call(client.unsubscribe, 'callback/reentry')
             if callback_kind == 'log':
                 # Disconnect also emits a log; detach before the client closes.
                 client.set_on_log(None)
@@ -33,7 +37,10 @@ def callback_reentry(kind, callback_kind):
         else:
             client.set_on_log(command)
             # Trigger a log without closing the socket: reject an outbound QoS 1 publication.
-            client.publish('rejected', b'x', 1)
+            if kind == 'sync':
+                client.publish('rejected', b'x', 1)
+            else:
+                run_call(client.publish, 'rejected', b'x', 1)
             _header, body = recv_packet(conn)
             end = 2 + int.from_bytes(body[:2], 'big')
             conn.sendall(b'\x40\x04' + body[end : end + 2] + b'\x87\x00')
@@ -53,11 +60,17 @@ def connect_callback_reentry(kind):
         finished = threading.Event()
 
         def callback():
-            client.unsubscribe('from/connect')
+            if kind == 'sync':
+                client.unsubscribe('from/connect')
+            else:
+                run_call(client.unsubscribe, 'from/connect')
             finished.set()
 
         client.set_on_connect(callback)
-        client.connect() if kind == 'sync' else client.connect(uri, 'reentry')
+        if kind == 'sync':
+            client.connect()
+        else:
+            run_call(client.connect, uri, 'reentry')
         conn, _ = listener.accept()
         with conn:
             conn.settimeout(3)
@@ -67,7 +80,10 @@ def connect_callback_reentry(kind):
             assert header == 0xA2
             conn.sendall(b'\xb0\x02' + body[:2])
             assert finished.wait(2)
-        client.disconnect()
+        if kind == 'sync':
+            client.disconnect()
+        else:
+            run_call(client.disconnect)
 
 
 def loop_shutdown():
@@ -152,13 +168,16 @@ def test_async_event_waiter_wakes_when_disconnected():
         outcome = Queue()
 
         def consume():
-            while events.next() is not None:
-                pass
-            outcome.put(None)
+            try:
+                while run_call(events.next) is not None:
+                    pass
+                outcome.put(None)
+            except Exception as error:
+                outcome.put(error)
 
         waiter = threading.Thread(target=consume, daemon=True)
         waiter.start()
-        client.disconnect()
+        run_call(client.disconnect)
         waiter.join(2)
         assert not waiter.is_alive()
         assert outcome.get_nowait() is None
@@ -176,14 +195,20 @@ def test_disconnect_then_connect_restarts_the_same_client(kind):
         client.set_on_connect(ready.set)
         for _ in range(2):
             ready.clear()
-            client.connect() if kind == 'sync' else client.connect(uri, 'again')
+            if kind == 'sync':
+                client.connect()
+            else:
+                run_call(client.connect, uri, 'again')
             peer, _ = listener.accept()
             with peer:
                 peer.settimeout(2)
                 assert recv_packet(peer)[0] == 0x10
                 peer.sendall(b'\x20\x02\x00\x00')
                 assert ready.wait(2)
-                client.disconnect()
+                if kind == 'sync':
+                    client.disconnect()
+                else:
+                    run_call(client.disconnect)
                 assert recv_packet(peer)[0] == 0xE0
 
 
@@ -197,7 +222,10 @@ def test_disconnect_callback_can_replace_itself(kind):
             finished.set()
 
         client.set_on_disconnect(callback)
-        client.disconnect()
+        if kind == 'sync':
+            client.disconnect()
+        else:
+            run_call(client.disconnect)
         assert finished.is_set(), 'disconnect retained a Python borrow during the callback'
 
 
