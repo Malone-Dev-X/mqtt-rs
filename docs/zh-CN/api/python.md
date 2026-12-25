@@ -80,6 +80,28 @@ QoS 2 PUBCOMP 后才关闭；其 `connect_timeout` 参数限制整个连接与�
 `SubscribeOptions` 字典的全部键均可省略。两种客户端均支持仅指定 CA 的
 `tls_set(ca_pem=...)`，`cert_pem`、`key_pem` 默认为 `None`。
 
+### MQTT 5 增强认证
+
+连接前，在 `Client` 或 `AsyncClient` 上同步调用
+`set_enhanced_auth(method: str, factory: Callable[[], Any]) -> None`。重复调用替换配置，
+工厂不可调用时抛出 `TypeError`。每次连接尝试（含重连）和每次新发起的重认证交换中，
+`factory()` 都须返回一个新对象，实现以下同步方法：
+
+- `initial_data() -> bytes`：提供 CONNECT 或 AUTH Reauthenticate 数据，允许 `b""`。
+- `respond(challenge: bytes) -> bytes`：逐轮回答通过校验的挑战，允许零轮。
+- `finish(data: bytes) -> None`：校验 CONNACK 或 AUTH Success 数据（缺失时为 `b""`）。
+  校验失败须抛出异常，返回值会被忽略。
+
+工厂与回调在后台引擎线程执行，须快速返回，禁止重入同一客户端。回调抛出异常、
+响应类型不是 `bytes` 或数据超过 65,535 字节时，统一报告认证失败。
+错误、异常原因链和日志均不包含回调异常详情、挑战、应答或最终证明。
+
+`Client.reauthenticate()` 阻塞等待并释放 GIL；`await AsyncClient.reauthenticate()`
+不阻塞事件循环。两者成功时均返回 `None`。取消协程或 `asyncio.wait_for` 超时只会取消等待，
+不会撤回已发送的报文。引擎另有[整次交换的 10 秒期限](../guides/auth-tls.md)。
+未连接或命令通道关闭时抛出本地化 `ConnectionError`；队列已满或引擎失败时抛出本地化
+`RuntimeError`，引擎错误保留脱敏后的原因链。
+
 ### 语言与错误边界
 
 构造器及一次性辅助函数接受仅关键字参数 `language="en"`；`"zh-CN"` 选择中文，

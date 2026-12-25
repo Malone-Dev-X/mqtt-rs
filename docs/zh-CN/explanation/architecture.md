@@ -82,7 +82,10 @@ graph LR
   取消或失败释放算法状态，并保留上一次投递 Session。
 - **重认证**：连接 Actor 保存本次 CONNECT 的认证方法和就绪／等待应答阶段；成功 CONNACK
   回显原认证方法。先校验 AUTH 的方法、
-  方向和顺序，再调用 `auth_challenge`；成功与继续响应均携带原认证方法。重认证期间普通报文
+  方向和顺序，再调用 `auth_challenge`；响应携带原认证方法，`AuthReply.data` 提供下一轮挑战
+  或最终证明，拒绝时丢弃数据。Rust 与 Python 共用客户端引擎，每次交换创建新的 `AuthSession`，
+  各轮共用 10 秒期限。取消等待后交换继续。Python 工厂和回调在引擎线程同步执行，
+  禁止重入同一客户端。重认证期间普通报文
   继续流转；认证方法和阶段不写入 Session，重连时重新建立。
 - **会话接管**：同 client_id 新连接使旧连接以 v5 Reason 0x8E（Session Taken Over）关闭，
   并等待其存储与 Will 清理结束；注册表在清理完成后才移除旧实例。

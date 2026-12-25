@@ -102,6 +102,32 @@ Retain Handling accepts 0, 1 or 2. Shared subscriptions reject No Local.
 publication completion use callbacks. Closing the channel returns `None`; `async for`
 raises no error at closure and simply finishes iteration.
 
+### MQTT 5 enhanced authentication
+
+Before connecting, call `set_enhanced_auth(method: str, factory: Callable[[], Any]) -> None`
+synchronously on `Client` or `AsyncClient`. A second call replaces the configuration.
+A non-callable factory raises `TypeError`. For every connection attempt (including
+reconnects) and each new reauthentication exchange, `factory()` must return a fresh
+object with these synchronous methods:
+
+- `initial_data() -> bytes`: supply CONNECT or AUTH Reauthenticate data. `b""` is valid.
+- `respond(challenge: bytes) -> bytes`: answer each validated challenge, if any.
+- `finish(data: bytes) -> None`: verify CONNACK or AUTH Success data (`b""` if absent).
+  Raise on failure; the return value is ignored.
+
+The factory and callbacks run on the background engine thread. Return quickly and
+never re-enter the same client. Exceptions, non-`bytes` responses and data over
+65,535 bytes cause a generic authentication failure. Errors, cause chains and logs
+omit callback exceptions, challenges, responses and proofs.
+
+`Client.reauthenticate()` blocks with the GIL released. `await AsyncClient.reauthenticate()`
+keeps the event loop free. Both return `None` on success. Cancelling the coroutine
+or timing out with `asyncio.wait_for` stops waiting; sent packets remain in effect.
+The engine has a separate [10-second exchange deadline](../guides/auth-tls.md).
+An absent connection or closed command channel raises localized `ConnectionError`.
+A full queue or engine failure raises localized `RuntimeError`; engine errors retain
+their sanitized cause chain.
+
 ### Language and error boundaries
 
 Constructors and one-shot helpers accept keyword-only `language="en"`.
