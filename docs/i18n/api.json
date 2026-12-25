@@ -1634,11 +1634,11 @@
       "id": "mqtt_broker::BrokerConfig",
       "name": "BrokerConfig",
       "source": "crates/mqtt-broker/src/config.rs",
-      "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), authentication and ACL sources, persistence, timers, and production-safety checks.",
-      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、认证与 ACL 来源、持久化、定时器及生产安全检查配置。",
-      "signature_sha256": "94f3b271ecbd094d290da87e9a08750011d264dcc88a9b86dc813a10b8a7d196",
-      "source_sha256": "ef9e4b8dc79daa3bdba31136675030b37a54071a426d2ee12def39fd1f6dcc13",
-      "translation_sha256": "a6012661e1495a8272c9cc0be2c7678733918676d1851f099a7e426764de4fcc"
+      "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), optional HTTP operations listener (ops_listen), authentication and ACL sources, persistence, timers, and production-safety checks.",
+      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、可选 HTTP 运维监听（ops_listen）、认证与 ACL 来源、持久化、定时器及生产安全检查配置。",
+      "signature_sha256": "8643238fc4df60d35af0c332faa4b43e22171dbec5cfcf33d3592db207166e7a",
+      "source_sha256": "1d9f3e21e289424dcc795131596ce32168bf2b69ff35e5cfd370953c60c23fa0",
+      "translation_sha256": "fd94e35fcd20970f151b7972f94d5cd85f84fc23bcbdfa003606dcbafd20c30a"
     },
     {
       "id": "mqtt_broker::BrokerConfigError",

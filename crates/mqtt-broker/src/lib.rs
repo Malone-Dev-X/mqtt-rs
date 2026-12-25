@@ -19,7 +19,8 @@
 //!   [`UserListAuth`] exact credential matching via [`auth_file`]);
 //! - **Storage traits**: [`SessionStore`] / [`MessageStore`] / [`RetainedStore`] (default in-memory;
 //!   `store_redb` provides redb persistence with `redb-store`);
-//! - **System topics**: [`sys_topic`] (`$SYS/#` connection/message counts); **metrics**: [`metrics`].
+//! - **System topics**: [`sys_topic`] (`$SYS/#` connection/message counts); **metrics**: [`metrics`];
+//!   **operations HTTP**: [`ops`] (`/metrics`, `/healthz`, `/readyz`).
 //!
 //! Actors orchestrate protocol semantics (session takeover, Will, retained/shared messages, Topic Alias, etc.)
 //! via [`mqtt_session`] and [`mqtt_router`], without reimplementing protocol rules.
@@ -37,6 +38,7 @@ pub mod config;
 pub mod deliver;
 pub mod error;
 pub mod metrics;
+pub mod ops;
 mod rate_limit;
 pub mod registry;
 pub mod store;

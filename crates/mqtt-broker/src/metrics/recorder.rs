@@ -2,11 +2,11 @@
 //!
 //! The broker records `mqtt_*` counters and gauges through the `metrics` crate, but a
 //! process only reports them when a [`metrics::Recorder`] is installed — otherwise every
-//! record is a no-op. [`SnapshotRecorder`] is a lightweight default that accumulates values
-//! and exposes them via [`SnapshotRecorder::snapshot`], so `--metrics` makes the counters
-//! observable without pulling in a full exporter.
+//! record is a no-op. [`SnapshotRecorder`] accumulates values as labelled series and exposes
+//! them via [`SnapshotRecorder::snapshot`] or the broker operations HTTP endpoint.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -33,17 +33,31 @@ impl Default for SnapshotRecorder {
 }
 
 struct Inner {
-    values: Mutex<BTreeMap<String, Arc<Value>>>,
+    values: Mutex<BTreeMap<MetricKey, Arc<Value>>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct MetricKey {
+    name: String,
+    labels: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MetricKind {
+    Counter,
+    Gauge,
+    Histogram,
 }
 
 struct Value {
+    kind: MetricKind,
     counter: AtomicU64,
     gauge: Mutex<f64>,
     histogram_records: AtomicU64,
     histogram_sum: Mutex<f64>,
 }
 
-/// A single metric's observed state.
+/// A single metric series' observed state.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MetricSnapshot {
     /// Total of all `increment`/`absolute` calls.
@@ -75,14 +89,16 @@ impl SnapshotRecorder {
         Ok(self)
     }
 
-    /// All recorded values, keyed by metric name (labels included in the key).
+    /// All recorded series, keyed by the canonical `name{label="value",...}` identifier.
+    ///
+    /// Series with different labels remain distinct entries; labels are sorted by key.
     pub fn snapshot(&self) -> BTreeMap<String, MetricSnapshot> {
         let values = self.inner.values.lock();
         values
             .iter()
-            .map(|(name, value)| {
+            .map(|(key, value)| {
                 (
-                    name.clone(),
+                    key.canonical(),
                     MetricSnapshot {
                         counter: value.counter.load(Ordering::Relaxed),
                         gauge: *value.gauge.lock(),
@@ -93,31 +109,68 @@ impl SnapshotRecorder {
             })
             .collect()
     }
-}
 
-impl metrics::Recorder for SnapshotRecorder {
-    fn describe_counter(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}
-    fn describe_gauge(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}
-    fn describe_histogram(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}
-    fn register_counter(&self, key: &Key, _: &Metadata<'_>) -> Counter {
-        Counter::from_arc(self.value(key.name()))
+    /// Prometheus text exposition for all recorded series.
+    pub(crate) fn render_prometheus(&self) -> String {
+        let values = self.inner.values.lock();
+        let mut out = String::new();
+        let mut family: Option<&str> = None;
+        for (key, value) in values.iter() {
+            if family != Some(key.name.as_str()) {
+                family = Some(key.name.as_str());
+                let kind = match value.kind {
+                    MetricKind::Counter => "counter",
+                    MetricKind::Gauge => "gauge",
+                    MetricKind::Histogram => "summary",
+                };
+                let _ = writeln!(out, "# TYPE {} {kind}", key.name);
+            }
+            let labels = key.labels_text();
+            match value.kind {
+                MetricKind::Counter => {
+                    let _ = writeln!(
+                        out,
+                        "{}{labels} {}",
+                        key.name,
+                        value.counter.load(Ordering::Relaxed)
+                    );
+                }
+                MetricKind::Gauge => {
+                    let _ = writeln!(
+                        out,
+                        "{}{labels} {}",
+                        key.name,
+                        format_float(*value.gauge.lock())
+                    );
+                }
+                MetricKind::Histogram => {
+                    let _ = writeln!(
+                        out,
+                        "{}_count{labels} {}",
+                        key.name,
+                        value.histogram_records.load(Ordering::Relaxed)
+                    );
+                    let _ = writeln!(
+                        out,
+                        "{}_sum{labels} {}",
+                        key.name,
+                        format_float(*value.histogram_sum.lock())
+                    );
+                }
+            }
+        }
+        out
     }
-    fn register_gauge(&self, key: &Key, _: &Metadata<'_>) -> Gauge {
-        Gauge::from_arc(self.value(key.name()))
-    }
-    fn register_histogram(&self, key: &Key, _: &Metadata<'_>) -> Histogram {
-        Histogram::from_arc(self.value(key.name()))
-    }
-}
 
-impl SnapshotRecorder {
-    fn value(&self, name: &str) -> Arc<Value> {
+    fn value(&self, key: &Key, kind: MetricKind) -> Arc<Value> {
+        let key = MetricKey::from_key(key);
         self.inner
             .values
             .lock()
-            .entry(name.to_string())
+            .entry(key)
             .or_insert_with(|| {
                 Arc::new(Value {
+                    kind,
                     counter: AtomicU64::new(0),
                     gauge: Mutex::new(0.0),
                     histogram_records: AtomicU64::new(0),
@@ -125,6 +178,80 @@ impl SnapshotRecorder {
                 })
             })
             .clone()
+    }
+}
+
+impl MetricKey {
+    fn from_key(key: &Key) -> Self {
+        let mut labels: Vec<(String, String)> = key
+            .labels()
+            .map(|label| (label.key().to_owned(), label.value().to_owned()))
+            .collect();
+        labels.sort();
+        Self {
+            name: key.name().to_owned(),
+            labels,
+        }
+    }
+
+    fn canonical(&self) -> String {
+        format!("{}{}", self.name, self.labels_text())
+    }
+
+    fn labels_text(&self) -> String {
+        if self.labels.is_empty() {
+            return String::new();
+        }
+        let mut out = String::from("{");
+        for (index, (key, value)) in self.labels.iter().enumerate() {
+            if index > 0 {
+                out.push(',');
+            }
+            out.push_str(key);
+            out.push_str("=\"");
+            escape_label_value(&mut out, value);
+            out.push('"');
+        }
+        out.push('}');
+        out
+    }
+}
+
+fn escape_label_value(out: &mut String, value: &str) {
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            other => out.push(other),
+        }
+    }
+}
+
+fn format_float(value: f64) -> String {
+    if value.is_nan() {
+        "NaN".to_owned()
+    } else if value == f64::INFINITY {
+        "+Inf".to_owned()
+    } else if value == f64::NEG_INFINITY {
+        "-Inf".to_owned()
+    } else {
+        value.to_string()
+    }
+}
+
+impl metrics::Recorder for SnapshotRecorder {
+    fn describe_counter(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}
+    fn describe_gauge(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}
+    fn describe_histogram(&self, _: KeyName, _: Option<Unit>, _: SharedString) {}
+    fn register_counter(&self, key: &Key, _: &Metadata<'_>) -> Counter {
+        Counter::from_arc(self.value(key, MetricKind::Counter))
+    }
+    fn register_gauge(&self, key: &Key, _: &Metadata<'_>) -> Gauge {
+        Gauge::from_arc(self.value(key, MetricKind::Gauge))
+    }
+    fn register_histogram(&self, key: &Key, _: &Metadata<'_>) -> Histogram {
+        Histogram::from_arc(self.value(key, MetricKind::Histogram))
     }
 }
 
@@ -157,36 +284,4 @@ impl HistogramFn for Value {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn snapshot_reflects_recorded_values() {
-        let rec = SnapshotRecorder::new();
-        let counter = metrics::Counter::from_arc(rec.value("mqtt_publish_enqueued_total"));
-        counter.increment(3);
-        counter.absolute(5);
-        let gauge = metrics::Gauge::from_arc(rec.value("mqtt_queue_depth"));
-        gauge.set(42.0);
-        let hist = metrics::Histogram::from_arc(rec.value("mqtt_route_match_duration_seconds"));
-        hist.record(0.5);
-        hist.record(1.5);
-
-        let snap = rec.snapshot();
-        assert_eq!(
-            snap["mqtt_publish_enqueued_total"].counter, 5,
-            "absolute wins over the running increment"
-        );
-        assert_eq!(snap["mqtt_queue_depth"].gauge, 42.0);
-        assert_eq!(
-            snap["mqtt_route_match_duration_seconds"].histogram_records,
-            2
-        );
-        assert_eq!(snap["mqtt_route_match_duration_seconds"].histogram_sum, 2.0);
-    }
-
-    #[test]
-    fn fresh_recorder_is_empty() {
-        assert!(SnapshotRecorder::new().snapshot().is_empty());
-    }
-}
+mod tests;

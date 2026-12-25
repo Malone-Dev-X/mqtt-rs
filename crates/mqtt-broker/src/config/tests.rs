@@ -2,6 +2,11 @@
 use super::*;
 
 #[test]
+fn default_ops_listen_is_disabled() {
+    assert_eq!(BrokerConfig::default().ops_listen, None);
+}
+
+#[test]
 fn default_config_is_not_production_safe() {
     // Default require_auth=false (allow-all) is unsafe for production (ADR-0015 operations guard).
     assert!(!BrokerConfig::default().is_production_safe());

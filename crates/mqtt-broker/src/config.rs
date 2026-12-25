@@ -2,6 +2,7 @@
 //!
 //! Limits and overflow policies for connections, subscriptions, outbound queues, and offline buffers.
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -95,6 +96,8 @@ pub struct BrokerConfig {
     pub publish_rate_limit_per_conn: Option<u32>,
     /// Global ingress PUBLISH rate limit (messages/second). `None`/`0` disables it.
     pub publish_rate_limit_global: Option<u32>,
+    /// Optional HTTP operations listener (`/metrics`, `/healthz`, `/readyz`); `None` disables it.
+    pub ops_listen: Option<SocketAddr>,
     /// Explicit opt-out from the library-level production-safety guard on listeners (default `false`).
     ///
     /// When `false`, [`crate::actor::accept_loop`] and [`crate::actor::accept_loop_tls`] reject a
@@ -147,6 +150,7 @@ impl Default for BrokerConfig {
             store_backend: StoreBackend::Memory,
             publish_rate_limit_per_conn: None,
             publish_rate_limit_global: None,
+            ops_listen: None,
             allow_insecure_listener: false,
         }
     }
