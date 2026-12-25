@@ -18,6 +18,7 @@ mod connection_options;
 mod diagnostics;
 mod driver;
 mod driver_control;
+mod enhanced_auth;
 mod events;
 mod localization;
 mod message;

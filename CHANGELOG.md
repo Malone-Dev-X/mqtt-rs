@@ -4,6 +4,14 @@
 
 This is the first release candidate; no public release tag has been created.
 
+### MQTT 5 enhanced authentication
+
+- **Pre-1.0 source break:** `Authenticator::auth_challenge` now returns `AuthReply`
+  instead of `AuthResult` to carry challenges and final proofs. Exhaustive matches
+  must handle five new `ClientError` variants. See the [Rust migration notes](docs/en/api/rust.md).
+- Rust and Python clients can initiate `reauthenticate()` with a 10-second deadline.
+  Python `Client` and `AsyncClient` accept a session factory via `set_enhanced_auth`.
+
 ### Localized diagnostics and error causes
 
 - Localize known CLI/Python errors by typed Rust variants, including nested
@@ -58,8 +66,7 @@ This is the first release candidate; no public release tag has been created.
 - Validate established-connection MQTT 5 AUTH method, direction and order before
   invoking the authenticator. Preserve ordinary traffic during reauthentication,
   include the original method in successful CONNACK and AUTH responses, and reset authentication state
-  on reconnect. The existing reauthentication hook keeps its signature and does
-  not return server challenge data.
+  on reconnect.
 - Add initial MQTT 5 enhanced authentication across the Rust broker/client, with
   connection-owned algorithm state, zero or multiple AUTH rounds, binary challenge
   data and required client verification of final CONNACK data. Only successful
@@ -69,8 +76,8 @@ This is the first release candidate; no public release tag has been created.
   `authenticate` implementations. Add client `EnhancedAuth`/`AuthSession` and
   `ClientConfig::enhanced_auth`. Each attempt gets fresh state; fixed deadlines,
   cancellation and MQTT data-length checks bound the exchange. A self-contained
-  `enhanced_auth` example demonstrates both peers. No built-in algorithm,
-  Python/CLI callback bridge or client reauthentication command is included.
+  `enhanced_auth` example demonstrates both peers. Applications supply the
+  algorithm. The CLI has no enhanced-auth callbacks or reauthentication command.
 - Check initial AUTH and successful CONNACK packet sizes against the client's
   Maximum Packet Size before takeover or Session changes. Oversized challenges
   or final proofs receive a fitting `PacketTooLarge` rejection, or a connection

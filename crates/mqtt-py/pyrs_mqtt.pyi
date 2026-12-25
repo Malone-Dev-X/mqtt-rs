@@ -7,7 +7,7 @@ pip install .
 """
 
 import builtins
-from typing import Callable, Literal, Optional, Protocol, Tuple, TypedDict, Union
+from typing import Any, Callable, Literal, Optional, Protocol, Tuple, TypedDict, Union
 
 class Message:
     """MQTT message carrying topic, payload bytes, QoS, retained flag, and User Properties."""
@@ -100,7 +100,8 @@ class Client:
     Configure MQTT 5 capabilities, credentials, TLS, and the Last Will before
     connecting. Set callbacks with the set_on_* methods. Callbacks run serially
     on a background worker; those triggered by an explicit disconnect() run on
-    the caller's thread, and callback exceptions go to sys.unraisablehook. Example::
+    the caller's thread, and callback exceptions go to sys.unraisablehook.
+    Enhanced authentication runs on the engine thread and hides callback errors. Example::
 
         c = Client("mqtt://127.0.0.1:1883", client_id="py-1", language="zh-CN")
         c.set_on_message(lambda message: print(message.topic, message.payload))
@@ -152,6 +153,15 @@ class Client:
         ...
     def connect(self) -> None:
         """Initialize the background engine; on_connect confirms the network handshake."""
+        ...
+    def set_enhanced_auth(self, method: str, factory: Callable[[], Any]) -> None:
+        """Configure MQTT 5 enhanced authentication before connecting.
+
+        Each connection attempt and reauthentication calls `factory()` for a fresh session
+        with `initial_data() -> bytes`, `respond(challenge: bytes) -> bytes` and `finish(data: bytes) -> None`.
+        Return promptly on the engine thread and never reenter this client. Raise to reject
+        the final proof. Errors hide callback details and authentication data.
+        """
         ...
     def username_pw_set(self, username: str, password: Optional[str]) -> None:
         """Set authentication credentials before connecting."""
@@ -226,6 +236,12 @@ class Client:
     def unsubscribe(self, filter: str) -> None:
         """Wait for successful UNSUBACK; rejection, disconnect, or a ten-second wait timeout raises."""
         ...
+    def reauthenticate(self) -> None:
+        """Release Python while waiting for MQTT 5 reauthentication with a ten-second exchange deadline.
+
+        A missing or closed command channel raises `ConnectionError`; engine failures raise `RuntimeError`.
+        """
+        ...
     def disconnect(self) -> None:
         """Wait for network/driver shutdown and wake loop_forever."""
         ...
@@ -269,7 +285,8 @@ class AsyncClient:
     accessors, properties, and events() remain synchronous. Keyword-only
     language has the same choices, English default, immutable snapshot, and
     automatic discovery rules as Client.language. Arbitrary callback exceptions
-    and interpreter conversion errors are not translated.
+    and interpreter conversion errors are not translated. Enhanced authentication
+    runs on the engine thread and hides callback errors.
     """
 
     def __init__(
@@ -292,6 +309,15 @@ class AsyncClient:
         ...
     async def connect(self, uri: str, client_id: Optional[str]) -> None:
         """Await background engine initialization; on_connect confirms the network handshake."""
+        ...
+    def set_enhanced_auth(self, method: str, factory: Callable[[], Any]) -> None:
+        """Configure MQTT 5 enhanced authentication before connecting.
+
+        Each connection attempt and reauthentication calls `factory()` for a fresh session
+        with `initial_data() -> bytes`, `respond(challenge: bytes) -> bytes` and `finish(data: bytes) -> None`.
+        Return promptly on the engine thread and never reenter this client. Raise to reject
+        the final proof. Errors hide callback details and authentication data.
+        """
         ...
     def username_pw_set(self, username: str, password: Optional[str]) -> None:
         """Set authentication credentials before connecting."""
@@ -359,6 +385,12 @@ class AsyncClient:
         ...
     async def unsubscribe(self, filter: str) -> None:
         """Await successful UNSUBACK; rejection, disconnect, or a ten-second wait timeout raises."""
+        ...
+    async def reauthenticate(self) -> None:
+        """Await MQTT 5 reauthentication with a ten-second exchange deadline. Cancellation only stops waiting.
+
+        A missing or closed command channel raises `ConnectionError`; engine failures raise `RuntimeError`.
+        """
         ...
     async def disconnect(self) -> None:
         """Await shutdown (up to three seconds), close the event stream, and invoke disconnect callbacks."""

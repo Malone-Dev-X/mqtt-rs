@@ -36,7 +36,7 @@ pub struct ClientConfig {
     pub username: Option<String>,
     /// Optional password; set together with `username`.
     pub password: Option<String>,
-    /// Initial MQTT 5 enhanced-authentication factory; independent from delivery Session state.
+    /// MQTT 5 authentication factory for initial connections and reauthentication.
     pub enhanced_auth: Option<EnhancedAuth>,
     /// Optional client Will, sent in CONNECT.
     pub will: Option<LastWill>,
@@ -150,7 +150,7 @@ impl ClientConfig {
         self
     }
 
-    /// Configure initial enhanced authentication; requires `ProtocolVersion::V5`.
+    /// Configure enhanced authentication and reauthentication; requires `ProtocolVersion::V5`.
     pub fn enhanced_auth(mut self, auth: EnhancedAuth) -> Self {
         self.enhanced_auth = Some(auth);
         self

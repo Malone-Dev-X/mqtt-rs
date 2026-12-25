@@ -50,18 +50,35 @@ asyncio 协程；配置、回调访问器、属性与 `events()` 保持同步。
 - 完整清单、前置条件和运行方式见仓库 `examples/README.md`。
 - [快速开始](../quick-start.md)；各 crate 的 `lib.rs` Rustdoc 说明内部契约。
 
-### 首次增强认证
+### MQTT 5 增强认证
 
-broker 导出 `AuthReply` 与 `EnhancedAuthSession`，由可选的
-`Authenticator::begin_enhanced_auth` 工厂创建；已有认证与重认证回调签名保持不变。
+broker 通过可选的 `Authenticator::begin_enhanced_auth` 工厂为首次握手创建 `EnhancedAuthSession`。
 client 导出 `EnhancedAuth` 和 `AuthSession`，其中 `initial_data`、`respond`、`finish`
 均须实现。最终校验先于 Session 恢复和 `Connected`，每次尝试由工厂创建新状态。
 报文校验、数据上限、期限、取消及可运行示例见[认证指南](../guides/auth-tls.md)。
 
 `ClientConfig` 新增 `enhanced_auth: Option<EnhancedAuth>`，默认 `None`。Builder 和
 `..Default::default()` 构造路径仍可使用，完整结构体字面量须补充该字段。
-MQTT 3.1／3.1.1 组合在网络访问及工厂调用前拒绝增强认证；当前未暴露 Python／CLI
-回调或客户端主动重认证接口。
+MQTT 3.1／3.1.1 组合在网络访问及工厂调用前拒绝增强认证。
+
+**1.0 前源码兼容性变更**：覆盖 `Authenticator::auth_challenge(&self, identity: &Identity, data: &[u8])`
+的实现须将返回类型从 `AuthResult` 改为 `AuthReply`。要保留空数据响应，可返回
+`AuthReply { result, data: Bytes::new() }`。`Continue` 携带挑战，`Allow` 携带最终数据，
+默认实现拒绝并返回空数据。穷举匹配 `ClientError` 的代码须补齐下表中新增的五个 `Reauthentication*` 变体。
+
+异步方法 `Client::reauthenticate(&self)` 返回 `Result<(), ClientError>`。
+每次交换创建新的 `AuthSession`，仅在 `finish` 校验通过后成功返回。
+
+| 错误 | 影响 |
+| --- | --- |
+| `ReauthenticationUnavailable`、`NotConnected`、`ReauthenticationInProgress` | 分别表示未使用 MQTT 5 或未配置增强认证、离线、已有交换进行中。本次调用不发包，连接状态不变。 |
+| `ReauthenticationTimeout` | 超出整次交换的 10 秒期限。 |
+| `ReauthenticationRejected { reason: ReasonCode }` | broker 发送了 DISCONNECT。 |
+| `ReauthenticationFailed` | 回调失败或返回数据超过 65,535 字节，隐藏具体细节。 |
+| `ProtocolViolation` | 收到意外 AUTH、非法原因码、畸形数据，或认证方法缺失、改变。 |
+
+交换失败会结束连接。传输中断返回 `NotConnected`，关闭时也可能返回 `ShuttingDown`。
+丢弃 future 只会取消等待。
 
 ### 报文长度 API 与源码兼容性
 

@@ -1,4 +1,4 @@
-//! Initial handshake validation keeps untrusted packets outside algorithm callbacks.
+//! Validate handshake and reauthentication packets before invoking callbacks.
 
 use bytes::Bytes;
 use mqtt_proto::packet::{Auth, Connack};
@@ -45,14 +45,34 @@ impl<'a> Authentication<'a> {
         config: &'a EnhancedAuth,
         props: &mut Properties,
     ) -> Result<Self, ClientError> {
-        let mut session = config.start();
-        let data = session.initial_data().map_err(|_| failed())?;
-        validate_data(&data)?;
+        let (auth, data) = Self::begin(config)?;
         let _ = props.insert(Property::AuthenticationMethod(config.method().into()));
         if !data.is_empty() {
             let _ = props.insert(Property::AuthenticationData(data));
         }
-        Ok(Self { config, session })
+        Ok(auth)
+    }
+
+    fn begin(config: &'a EnhancedAuth) -> Result<(Self, Bytes), ClientError> {
+        let mut session = config.start();
+        let data = session.initial_data().map_err(|_| failed())?;
+        validate_data(&data)?;
+        Ok((Self { config, session }, data))
+    }
+
+    pub(super) fn restart(config: &'a EnhancedAuth) -> Result<(Self, Auth), ClientError> {
+        let (auth, data) = Self::begin(config).map_err(|_| ClientError::ReauthenticationFailed)?;
+        let packet = auth.packet(ReasonCode::Reauthenticate, data);
+        Ok((auth, packet))
+    }
+
+    pub(super) fn verify(&mut self, auth: Auth) -> Result<(), ClientError> {
+        if auth.reason != ReasonCode::Success || !self.matches(&auth.props) {
+            return Err(ClientError::ProtocolViolation);
+        }
+        self.session
+            .finish(&auth.data)
+            .map_err(|_| ClientError::ReauthenticationFailed)
     }
 
     pub(super) fn respond(&mut self, auth: Auth) -> Result<Auth, ClientError> {
@@ -61,13 +81,17 @@ impl<'a> Authentication<'a> {
         }
         let data = self.session.respond(&auth.data).map_err(|_| failed())?;
         validate_data(&data)?;
-        Ok(Auth {
-            reason: ReasonCode::ContinueAuthentication,
+        Ok(self.packet(ReasonCode::ContinueAuthentication, data))
+    }
+
+    fn packet(&self, reason: ReasonCode, data: Bytes) -> Auth {
+        Auth {
+            reason,
             props: [Property::AuthenticationMethod(self.config.method().into())]
                 .into_iter()
                 .collect(),
             data,
-        })
+        }
     }
 
     fn matches(&self, props: &Properties) -> bool {

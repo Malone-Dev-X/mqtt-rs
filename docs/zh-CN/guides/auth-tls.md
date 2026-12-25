@@ -94,19 +94,34 @@ EOF、DISCONNECT、超时或停机均释放交换状态。broker 认证失败不
 cargo run -p rs-mqtt-broker --example enhanced_auth --locked
 ```
 
-`crates/mqtt-broker/examples/enhanced_auth.rs` 演示两轮挑战、最终证明校验和 QoS 1 消息投递。
-固定字节仅说明 API 用法，不是生产凭据算法；当前不内置认证算法，不提供 Python／CLI
-回调桥接。[Mosquitto 互操作检查](../explanation/interop.md)用 `interop_auth` 验证外部 broker 的首次增强认证。
+`crates/mqtt-broker/examples/enhanced_auth.rs` 演示两轮挑战、最终证明校验、重认证和 QoS 1 消息投递。
+固定字节仅用于演示。增强认证算法由应用提供，CLI 不提供增强认证回调或重认证命令。
+[Mosquitto 互操作检查](../explanation/interop.md)用 `interop_auth` 验证外部 broker 的首次增强认证。
 
 #### 已建立连接上的重认证
 
 接受携带认证方法的 MQTT 5 CONNECT 后，成功 CONNACK 回显原认证方法，对端可用 AUTH
 `Reauthenticate`（0x19）发起重认证，再用 `ContinueAuthentication`（0x18）继续，
-每轮均携带原认证方法。broker 先校验方法和顺序，再调用 `auth_challenge`：`Allow`
-完成认证，`Continue` 请求下一轮，`Reject` 发送 DISCONNECT `NotAuthorized`（0x87）。
-方法、方向或顺序错误发送 `ProtocolError`（0x82）并关闭连接。交换期间普通消息与
-保活继续工作。该旧钩子签名保持不变，仍不返回服务端挑战数据。首次交换对象在进入正常
-连接处理前释放，不在重认证中复用；Rust 客户端暂无主动发起重认证的命令。
+每轮均携带原认证方法。broker 先校验方法和顺序，再调用 `auth_challenge`。
+该钩子改为返回 `AuthReply`（见 [Rust 迁移说明](../api/rust.md)），不复用首次认证会话。
+
+- `Continue` 发送 AUTH `ContinueAuthentication`，携带原认证方法和 `data` 中的挑战。
+- `Allow` 发送 AUTH `Success`（0x00），携带原认证方法和 `data` 中的最终数据。
+- `Reject` 丢弃 `data`，发送 DISCONNECT `NotAuthorized`（0x87）并关闭连接。
+
+方法、方向或顺序错误时发送 `ProtocolError`（0x82）并关闭连接。响应数据超过 65,535 字节时，
+broker 关闭连接，若包大小允许则先发送 DISCONNECT `ImplementationSpecificError`（0x83）。
+broker 不会截断认证数据或发送超过协商上限的报文。
+
+Rust 端调用 `client.reauthenticate().await?`。Python 的两种客户端均在连接前调用
+`set_enhanced_auth(method, factory)`，连接后调用 `client.reauthenticate()` 或
+`await async_client.reauthenticate()`。每次交换使用新的[认证会话](../api/python.md)：
+`initial_data` 提供初始数据，`respond` 回答零轮或多轮挑战，`finish` 校验最终证明。
+交换期间发布、订阅与保活继续工作。
+
+从首次发送 AUTH Reauthenticate 起，客户端所有轮次共用 10 秒期限。同步回调无法被抢占。
+取消等待不会撤回已提交的报文。超时、拒绝、协议错误或证明校验失败会结束连接；
+重连时使用新会话重新执行首次认证。
 
 #### 对外生产监听：认证 + ACL + TLS
 

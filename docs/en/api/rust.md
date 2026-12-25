@@ -54,11 +54,10 @@ wheel with `uv pip install target/wheels/pyrs_mqtt-*.whl`.
 - Complete example inventory and prerequisites: repository `examples/README.md`.
 - [Quick Start](../quick-start.md); crate `lib.rs` Rustdoc explains internal contracts.
 
-### Initial enhanced authentication
+### MQTT 5 enhanced authentication
 
-The broker exports `AuthReply` and `EnhancedAuthSession`, created by the optional
-`Authenticator::begin_enhanced_auth` factory; existing authentication and
-reauthentication callbacks keep their signatures. The client exports `EnhancedAuth`
+The optional `Authenticator::begin_enhanced_auth` factory creates a broker
+`EnhancedAuthSession` for the initial handshake. The client exports `EnhancedAuth`
 and `AuthSession` with required `initial_data`, `respond` and `finish` methods.
 Final verification precedes Session recovery and `Connected`; factories create new
 state on every attempt. See the [authentication guide](../guides/auth-tls.md) for
@@ -67,8 +66,28 @@ wire checks, data limits, deadlines, cancellation and the runnable example.
 `ClientConfig` gains `enhanced_auth: Option<EnhancedAuth>` (default `None`). Builder
 and `..Default::default()` construction remain usable; complete struct literals
 must add the field. MQTT 3.1/3.1.1 configurations reject enhanced authentication
-before network access or factory invocation. Python/CLI callbacks and client
-reauthentication initiation are not exposed.
+before network access or factory invocation.
+
+**Pre-1.0 source compatibility:** change overrides of
+`Authenticator::auth_challenge(&self, identity: &Identity, data: &[u8])` from
+`AuthResult` to `AuthReply`. Return `AuthReply { result, data: Bytes::new() }`
+to preserve an empty reply. `Continue` carries a challenge and `Allow` carries
+final data. The default rejects with empty data. Update exhaustive `ClientError`
+matches for the five new `Reauthentication*` variants below.
+
+`Client::reauthenticate(&self)` is async and returns `Result<(), ClientError>`.
+Each exchange uses a fresh `AuthSession` and completes only after `finish` succeeds.
+
+| Error | Effect |
+| --- | --- |
+| `ReauthenticationUnavailable`, `NotConnected`, `ReauthenticationInProgress` | Missing MQTT 5 configuration or enhanced auth, offline, or already exchanging. No packet is sent and the call leaves the connection unchanged. |
+| `ReauthenticationTimeout` | The 10-second exchange deadline expired. |
+| `ReauthenticationRejected { reason: ReasonCode }` | The broker sent DISCONNECT. |
+| `ReauthenticationFailed` | A callback failed or returned more than 65,535 bytes. Details stay private. |
+| `ProtocolViolation` | Unexpected AUTH, invalid reason, malformed data or missing/changed method. |
+
+Exchange failures end the connection. Transport loss returns `NotConnected`;
+shutdown can also return `ShuttingDown`. Dropping the future stops waiting only.
 
 ### Packet-size APIs and source compatibility
 

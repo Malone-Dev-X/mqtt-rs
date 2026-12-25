@@ -40,12 +40,20 @@ async fn offline_replay_applies_generated_publish_actions() {
     let notify = Arc::new(Notify::new());
     let (shutdown, shutdown_rx) = tokio::sync::watch::channel(false);
     let client = Client {
+        auth: None,
         cmd_tx,
         command_bytes: Arc::new(tokio::sync::Semaphore::new(cfg.outbound_queue_max_bytes)),
         notify: notify.clone(),
         shutdown,
     };
-    let task = tokio::spawn(run_driver(cfg, cmd_rx, event_tx, notify, shutdown_rx));
+    let task = tokio::spawn(run_driver(
+        cfg,
+        cmd_rx,
+        event_tx,
+        notify,
+        shutdown_rx,
+        tokio::sync::watch::channel(None).0,
+    ));
     let (stream, _) = listener.accept().await.unwrap();
     drop(stream);
     let status = timeout(

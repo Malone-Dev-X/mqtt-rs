@@ -90,3 +90,48 @@ fn stub_all_matches_runtime_all() {
         assert_eq!(runtime, stub_all());
     });
 }
+
+#[test]
+fn enhanced_auth_contract() {
+    Python::attach(|py| {
+        let module = runtime_module(py);
+        for (name, prefix) in [("Client", "def"), ("AsyncClient", "async def")] {
+            let class = module.getattr(name).unwrap();
+            let client = if name == "Client" {
+                class.call1(("mqtt://localhost",)).unwrap()
+            } else {
+                class.call0().unwrap()
+            };
+            let configure = client.getattr("set_enhanced_auth").unwrap();
+            let factory = py.import("builtins").unwrap().getattr("object").unwrap();
+            let err = configure.call1(("test", 42)).unwrap_err();
+            assert!(err.is_instance_of::<pyo3::exceptions::PyTypeError>(py));
+            for method in ["", "bad\0method", &"a".repeat(65536)] {
+                let err = configure.call1((method, &factory)).unwrap_err();
+                assert!(err.is_instance_of::<pyo3::exceptions::PyValueError>(py));
+            }
+            assert!(configure.call1(("test", factory)).unwrap().is_none());
+            let result = client.call_method0("reauthenticate");
+            let err = if name == "AsyncClient" {
+                py.import("asyncio")
+                    .unwrap()
+                    .call_method1("run", (result.unwrap(),))
+                    .unwrap_err()
+            } else {
+                result.unwrap_err()
+            };
+            assert!(err.is_instance_of::<pyo3::exceptions::PyConnectionError>(py));
+            let class = STUB
+                .split_once(&format!("class {name}:"))
+                .unwrap()
+                .1
+                .split("\nclass ")
+                .next()
+                .unwrap();
+            assert!(class.contains(
+                "def set_enhanced_auth(self, method: str, factory: Callable[[], Any]) -> None:"
+            ));
+            assert!(class.contains(&format!("    {prefix} reauthenticate(self) -> None:")));
+        }
+    });
+}

@@ -1,6 +1,5 @@
 //! Connection-scoped MQTT 5 reauthentication ordering and authenticator dispatch.
 
-use bytes::Bytes;
 use mqtt_codec::MqttCodec;
 use mqtt_proto::packet::{Auth, Connect, Disconnect};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
@@ -65,8 +64,12 @@ impl Reauthentication {
             crate::metrics::incr_counter("mqtt_protocol_errors_total", &[]);
             (disconnect(ReasonCode::ProtocolError), true)
         } else {
-            match shared.auth.auth_challenge(identity, auth.data.as_ref()) {
+            let reply = shared.auth.auth_challenge(identity, auth.data.as_ref());
+            match reply.result {
                 AuthResult::Reject => (disconnect(ReasonCode::NotAuthorized), true),
+                _ if reply.data.len() > usize::from(u16::MAX) => {
+                    (disconnect(ReasonCode::ImplementationSpecificError), true)
+                }
                 verdict => {
                     let reason = match verdict {
                         AuthResult::Continue => {
@@ -89,7 +92,7 @@ impl Reauthentication {
                         Packet::Auth(Auth {
                             reason,
                             props,
-                            data: Bytes::new(),
+                            data: reply.data,
                         }),
                         false,
                     )

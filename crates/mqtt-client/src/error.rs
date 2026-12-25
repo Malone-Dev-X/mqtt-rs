@@ -40,8 +40,29 @@ pub enum ClientCodecError {
 }
 
 /// Typed client operation failures.
+///
+/// The five `Reauthentication*` variants require updates to exhaustive matches
+/// written against earlier pre-1.0 versions.
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
+    /// MQTT 5 enhanced authentication was not configured.
+    #[error("reauthentication requires MQTT 5 enhanced authentication")]
+    ReauthenticationUnavailable,
+    /// Another exchange is active on this connection.
+    #[error("reauthentication is already in progress")]
+    ReauthenticationInProgress,
+    /// The complete exchange exceeded ten seconds.
+    #[error("reauthentication timed out after 10 seconds")]
+    ReauthenticationTimeout,
+    /// The broker disconnected during reauthentication.
+    #[error("broker rejected reauthentication: {reason:?}")]
+    ReauthenticationRejected {
+        /// Reason from the broker's DISCONNECT packet.
+        reason: mqtt_proto::ReasonCode,
+    },
+    /// A callback failed or produced invalid authentication data.
+    #[error("reauthentication failed")]
+    ReauthenticationFailed,
     /// Transport connection failed.
     #[error("transport connect failed: {0}")]
     Connect(#[source] ClientConnectError),

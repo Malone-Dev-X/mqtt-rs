@@ -119,8 +119,8 @@ status: new
 | Retain As Published 活投递 | `from_publish` 按订阅 `retain_as_published` 折 retain（v3 恒 0，A27） | 已覆盖 |
 | Request/Response（Response Topic 透传） | `publish_roundtrip_prop`（Properties 透传 ResponseTopic/CorrelationData，非特殊路径，A27） | 已覆盖 |
 | AUTH 编码 | `auth_data_uses_the_authentication_data_property_without_a_payload`；codec 仅允许 0x00/0x18/0x19 | Authentication Data 为属性而非载荷；角色和顺序由连接 Actor 校验 |
-| 首次增强认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/enhanced_auth/` 和 `mqtt-client/src/engine/tests/authentication/` 覆盖零轮／多轮数据、最终证明、回调前方法／原因码／顺序拒绝、固定期限、取消、并发交换、重连，以及接管前按客户端上限检查完整 AUTH／CONNACK 长度 | 本地 TCP 及 Rust broker／client 往返已覆盖。失败保留旧连接、Session 和客户端排队发布。`interop_auth` 已通过 Mosquitto 2.0.18 `mirror` 验证。不内置算法，不提供 Python／CLI 回调桥接 |
-| 已建立连接重认证的方法、方向和顺序（§3.15 / §4.12） | `mqtt-broker/tests/integration/authentication/`：成功 CONNACK 回显 CONNECT 的认证方法，未提供时省略；每轮 AUTH 必须携带原认证方法；客户端 Success、游离 Continue 和重复发起在调用认证器前拒绝；覆盖多轮成功、拒绝、普通报文流转和重连重置 | 本地 TCP 回归已覆盖；协议错误发送 DISCONNECT 0x82，策略拒绝发送 0x87。旧 `auth_challenge` 不返回挑战数据，Rust 客户端暂无主动重认证接口 |
+| 首次增强认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/enhanced_auth/` 和 `mqtt-client/src/engine/tests/authentication/` 覆盖零轮／多轮数据、最终证明、回调前方法／原因码／顺序拒绝、固定期限、取消、并发交换、重连，以及接管前按客户端上限检查完整 AUTH／CONNACK 长度 | 本地 TCP 及 Rust broker／client 往返已覆盖。失败保留旧连接、Session 和客户端排队发布。`interop_auth` 已通过 Mosquitto 2.0.18 `mirror` 验证。Python 客户端通过 `set_enhanced_auth` 配置回调。 |
+| 已建立连接的重认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/authentication/`：成功 CONNACK 回显 CONNECT 的认证方法，未提供时省略；每轮 AUTH 必须携带原认证方法；客户端 Success、游离 Continue 和重复发起在调用认证器前拒绝；覆盖多轮成功、拒绝、普通报文流转和重连重置 | 仅本地 TCP。Rust 和 Python 客户端通过 `reauthenticate` 发起交换，`auth_challenge` 通过 `AuthReply` 返回挑战或最终数据。协议错误发送 DISCONNECT 0x82，策略拒绝发送 0x87。 |
 | 不允许属性逐消息拒绝（§3.1.5） | `disallowed_property_on_publish_rejected`（PUBLISH 带 SessionExpiryInterval→`PropertyNotAllowed`）+ `validate_packet_properties`（12 组 OASIS 允许集，A27） | 已覆盖 |
 | Payload Format Indicator 值>1 拒绝 | `payload_format_indicator_gt_1_rejected`（decode PFI>1→Malformed，OASIS §3.2.4.4） | 已覆盖 |
 
@@ -262,7 +262,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 | WS/WSS 以 `mqtt` 子协议传送 MQTT 二进制数据 | 服务端支持逗号列表与重复头字段，缺少 `mqtt` 返回 HTTP 400；客户端拒绝缺少子协议选择的响应；字节流拒绝文本消息，空读取缓冲立即完成 | transport WebSocket/stream 测试；`mqtt-broker/tests/integration/websocket.rs` 实测本地 WS 与验证证书的 WSS、三个协议版本、QoS 0/1/2、订阅及退订 |
 
 这些检查属于本地回归验证；公网 broker TCP／TLS／WS／WSS 结果见[互操作](interop.md)
-（2026-12-14，72/72）。完整增强认证（无内置算法，也不提供 Python／CLI 回调桥接）与长期
+（2026-12-14，72/72）。完整增强认证（算法由应用提供，CLI 无增强认证回调或重认证命令）与长期
 生产 SLO 验证仍受上文限制。
 
 ### 历史覆盖率记录

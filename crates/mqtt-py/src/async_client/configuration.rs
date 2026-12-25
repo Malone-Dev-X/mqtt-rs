@@ -5,6 +5,16 @@ use pyo3::prelude::*;
 
 #[pymethods]
 impl AsyncClient {
+    /// Configure MQTT 5 enhanced authentication before connecting.
+    /// Each connection attempt and reauthentication calls `factory()` for a fresh session
+    /// with `initial_data() -> bytes`, `respond(challenge: bytes) -> bytes` and `finish(data: bytes) -> None`.
+    /// Return promptly on the engine thread and never reenter this client. Raise to reject
+    /// the final proof. Errors hide callback details and authentication data.
+    fn set_enhanced_auth(&mut self, method: String, factory: Bound<'_, PyAny>) -> PyResult<()> {
+        self.options
+            .set_enhanced_auth(&self.localizer, method, factory)
+    }
+
     /// Set the engine initialization timeout in seconds; None waits indefinitely.
     fn set_connect_timeout(&mut self, _py: Python, timeout: Option<u64>) -> PyResult<()> {
         self.options.connect_timeout = timeout;

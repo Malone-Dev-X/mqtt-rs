@@ -91,7 +91,11 @@ Each connection actor polls inbound packets and a **bounded** delivery channel
 - Reauthentication: the connection actor retains its CONNECT Authentication Method
   and a ready/challenged phase. A successful CONNACK confirms the original method.
   It validates AUTH method, direction and order before
-  calling `auth_challenge`; successful/continuing responses include the same method.
+  calling `auth_challenge`. `AuthReply.data` carries the next challenge or final proof
+  alongside the original method. Rejection discards the data. Rust and Python share
+  one client engine: each exchange gets a new `AuthSession` and a single 10-second
+  deadline. Cancelling a waiter leaves the exchange running. Python factories and
+  callbacks run synchronously on the engine thread and must avoid client re-entry.
   Normal packet flow continues during reauthentication. Method and phase are never
   persisted in a Session and are rebuilt on reconnect.
 - Takeover: a new connection with the same client ID closes the old one with v5

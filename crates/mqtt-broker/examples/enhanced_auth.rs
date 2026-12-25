@@ -1,7 +1,8 @@
-//! Runnable initial enhanced-authentication exchange with a local broker/client.
+//! Initial MQTT 5 enhanced authentication and reauthentication with a local broker.
 //! The fixed challenge/proof bytes illustrate the API, not a production credential algorithm.
 
 use bytes::Bytes;
+use mqtt_broker::auth::Identity;
 use mqtt_broker::{
     AllowAllAcl, AuthReply, AuthResult, Authenticator, BrokerConfig, BrokerShared,
     EnhancedAuthSession,
@@ -34,6 +35,20 @@ impl Authenticator for Policy {
         matches!(connect.props.get(PropertyId::AuthenticationMethod),
             Some(Property::AuthenticationMethod(method)) if method == METHOD)
         .then(|| Box::new(ServerExchange { round: 0 }) as Box<dyn EnhancedAuthSession>)
+    }
+
+    fn auth_challenge(&self, _: &Identity, data: &[u8]) -> AuthReply {
+        // Fixed tokens identify the round in this stateless demonstration.
+        let (result, data): (_, &'static [u8]) = match data {
+            b"hello" => (AuthResult::Continue, b"challenge-1"),
+            b"response-1" => (AuthResult::Continue, b"challenge-2"),
+            b"response-2" => (AuthResult::Allow, b"server-proof"),
+            _ => (AuthResult::Reject, b""),
+        };
+        AuthReply {
+            result,
+            data: Bytes::from_static(data),
+        }
     }
 }
 
@@ -110,6 +125,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
     })
     .await??;
+    client.reauthenticate().await?;
     client
         .subscribe("example/authenticated", QoS::AtLeastOnce)
         .await?;
@@ -136,6 +152,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     client.disconnect().await;
     shared.request_shutdown();
     broker.await??;
-    println!("Enhanced authentication: two challenges, final proof verified, message delivered.");
+    println!(
+        "Initial authentication and reauthentication: both proofs verified, message delivered."
+    );
     Ok(())
 }

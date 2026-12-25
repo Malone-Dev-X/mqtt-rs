@@ -14,6 +14,14 @@ status: new
 
 ### 0.1.0 — 发布候选
 
+#### MQTT 5 增强认证
+
+- **1.0 前源码不兼容变更**：`Authenticator::auth_challenge` 返回类型从 `AuthResult` 改为
+  `AuthReply`，用于携带挑战与最终证明。穷举匹配须处理五个新增的 `ClientError` 变体，
+  详见 [Rust 迁移说明](api/rust.md)。
+- Rust 与 Python 客户端可调用 `reauthenticate()` 发起重认证，总时限为 10 秒。
+  Python `Client` 和 `AsyncClient` 均可通过 `set_enhanced_auth` 配置会话工厂。
+
 #### 本地化诊断与错误原因
 
 - 按类型化 Rust 变体本地化已知 CLI／Python 错误，覆盖编解码、会话、传输、TLS、broker 与协议详情。

@@ -101,6 +101,7 @@ impl CliError {
                 mqtt_client::ClientError::SubscriptionRejected { .. }
                 | mqtt_client::ClientError::UnsubscriptionRejected { .. }
                 | mqtt_client::ClientError::Rejected { .. }
+                | mqtt_client::ClientError::ReauthenticationRejected { .. }
                 | mqtt_client::ClientError::ProtocolViolation
                 | mqtt_client::ClientError::Proto(_),
             ) => exit::PROTOCOL,

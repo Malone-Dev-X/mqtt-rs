@@ -130,8 +130,8 @@ and `delete_will` for durable recovery.
 | Retain As Published on live messages | `from_publish` uses `retain_as_published`; v3 always 0 (A27) | Covered |
 | Request/Response property forwarding | `publish_roundtrip_prop`, ResponseTopic/CorrelationData pass through Properties (A27) | Covered |
 | AUTH wire representation | `auth_data_uses_the_authentication_data_property_without_a_payload`; codec accepts only 0x00/0x18/0x19 | Authentication Data is a property, not a payload; role/order checks belong to the connection actor |
-| Initial enhanced authentication (§3.15 / §4.12) | `mqtt-broker/tests/integration/enhanced_auth/` and `mqtt-client/src/engine/tests/authentication/` cover zero/multi-round data, final proof, method/reason/order rejection before callbacks, fixed deadlines, cancellation, concurrent exchanges, reconnect and complete AUTH/CONNACK sizes against the client limit before takeover | Local TCP and Rust broker/client round trips covered. Failed authentication preserves old connections, Sessions and pending client publications. `interop_auth` passed with Mosquitto 2.0.18 `mirror`. No built-in algorithm or Python/CLI callback bridge |
-| Established-connection reauthentication method, direction and order (§3.15 / §4.12) | `mqtt-broker/tests/integration/authentication/`: successful CONNACK confirms the CONNECT method and omits it when absent; original method required every AUTH round; client Success, stray Continue and overlapping starts rejected before callbacks; multi-round success, rejection, ordinary packet flow and reconnect reset | Local TCP regressions covered; protocol errors send DISCONNECT 0x82, policy rejection sends 0x87. Existing `auth_challenge` has no challenge-data result; Rust client initiation is not exposed |
+| Initial enhanced authentication (§3.15 / §4.12) | `mqtt-broker/tests/integration/enhanced_auth/` and `mqtt-client/src/engine/tests/authentication/` cover zero/multi-round data, final proof, method/reason/order rejection before callbacks, fixed deadlines, cancellation, concurrent exchanges, reconnect and complete AUTH/CONNACK sizes against the client limit before takeover | Local TCP and Rust broker/client round trips covered. Failed authentication preserves old connections, Sessions and pending client publications. `interop_auth` passed with Mosquitto 2.0.18 `mirror`. Python clients configure callbacks with `set_enhanced_auth`. |
+| Established-connection reauthentication (§3.15 / §4.12) | `mqtt-broker/tests/integration/authentication/`: successful CONNACK confirms the CONNECT method and omits it when absent; original method required every AUTH round; client Success, stray Continue and overlapping starts rejected before callbacks; multi-round success, rejection, ordinary packet flow and reconnect reset | Local TCP only. Rust and Python clients initiate with `reauthenticate`; `auth_challenge` returns challenge or final data in `AuthReply`. Protocol errors send DISCONNECT 0x82, policy rejection sends 0x87. |
 | Reject disallowed packet properties (§3.1.5) | `disallowed_property_on_publish_rejected`: SessionExpiryInterval on PUBLISH → `PropertyNotAllowed`; `validate_packet_properties` has 12 OASIS allowed sets (A27) | Covered |
 | Reject Payload Format Indicator >1 | `payload_format_indicator_gt_1_rejected` → Malformed (§3.2.4.4) | Covered |
 
@@ -282,7 +282,7 @@ smaller connection counts check the driver but do not replace a 24h run.
 
 These are local regression checks. Public-broker TCP/TLS/WS/WSS results are
 recorded in [interop](interop.md) (72/72 on 2026-12-14). Full enhanced
-authentication (no built-in algorithm or Python/CLI callback bridge) and
+authentication (application-supplied algorithm, no CLI callback or reauthentication command) and
 long-running production SLO validation remain subject to the limits described above.
 
 ### Historical coverage

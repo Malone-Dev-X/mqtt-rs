@@ -14,6 +14,14 @@ The complete itemized history is maintained in the repository
 
 ### 0.1.0 — Release Candidate
 
+#### MQTT 5 enhanced authentication
+
+- **Pre-1.0 source break:** `Authenticator::auth_challenge` now returns `AuthReply`
+  instead of `AuthResult` to carry challenges and final proofs. Exhaustive matches
+  must handle five new `ClientError` variants. See the [Rust migration notes](api/rust.md).
+- Rust and Python clients can initiate `reauthenticate()` with a 10-second deadline.
+  Python `Client` and `AsyncClient` accept a session factory via `set_enhanced_auth`.
+
 #### Localized Diagnostics and Error Causes
 
 - Localize known CLI and Python errors by typed Rust variants, including codec,

@@ -13,6 +13,13 @@ impl Presenter<'_> {
                 self.detail("cli-subscription-rejected", &format!("{reason:?}"))
             }
             E::SubscriptionTimeout => self.text("cli-subscription-timeout"),
+            E::ReauthenticationUnavailable => self.text("cli-reauth-unavailable"),
+            E::ReauthenticationInProgress => self.text("cli-reauth-in-progress"),
+            E::ReauthenticationTimeout => self.text("cli-reauth-timeout"),
+            E::ReauthenticationRejected { reason } => {
+                self.detail("cli-reauth-rejected", &format!("{reason:?}"))
+            }
+            E::ReauthenticationFailed => self.text("cli-reauth-failed"),
             E::UnsubscriptionRejected { reason } => {
                 self.detail("cli-unsubscription-rejected", &format!("{reason:?}"))
             }

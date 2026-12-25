@@ -181,6 +181,7 @@ pub(super) async fn run_driver(
     events: crate::event_queue::EventSender,
     notify: Arc<Notify>,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
+    auth: tokio::sync::watch::Sender<Option<super::connection::AuthRequests>>,
 ) {
     let mut previous = None;
     let mut offline = Offline::default();
@@ -207,6 +208,9 @@ pub(super) async fn run_driver(
         match connected {
             Ok((mut conn, actions)) => {
                 attempt = 0;
+                // Requests submitted on a previous transport must never reach its successor.
+                let (requests, auth_rx) = super::connection::AuthRequests::channel();
+                auth.send_replace(Some(requests));
                 let stopped = tokio::select! {
                     biased;
                     _ = shutdown.changed() => {
@@ -221,9 +225,10 @@ pub(super) async fn run_driver(
                         apply_actions(&mut conn, actions, &events, &cfg)
                     .await
                     .is_ok()
-                    && run_connection(&mut conn, &mut commands, &events, &cfg, notify.clone(), &mut offline).await
+                    && run_connection(&mut conn, &mut commands, &events, &cfg, notify.clone(), &mut offline, auth_rx).await
                     } => stopped,
                 };
+                auth.send_replace(None);
                 if stopped {
                     break;
                 }

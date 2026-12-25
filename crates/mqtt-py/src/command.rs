@@ -118,6 +118,9 @@ impl<T> Reply<T> {
 
 /// Typed commands sent from Python to the background engine.
 pub(crate) enum PycCommand {
+    Reauthenticate {
+        reply: Reply<()>,
+    },
     Subscribe {
         filter: String,
         options: ProtoSubscribeOptions,

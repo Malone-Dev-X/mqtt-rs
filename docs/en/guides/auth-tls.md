@@ -110,9 +110,9 @@ cargo run -p rs-mqtt-broker --example enhanced_auth --locked
 ```
 
 `crates/mqtt-broker/examples/enhanced_auth.rs` demonstrates two challenges, final
-proof verification and QoS 1 message delivery. Its fixed bytes illustrate the API;
-they are not a production credential algorithm. No authentication algorithm
-or Python/CLI callback bridge is supplied. The [Mosquitto check](../explanation/interop.md)
+proof verification, reauthentication and QoS 1 message delivery. Its fixed bytes
+are for demonstration only. Applications supply the algorithm. The CLI has no
+enhanced-auth callbacks or reauthentication command. The [Mosquitto check](../explanation/interop.md)
 uses `interop_auth` to verify initial enhanced authentication with an external broker.
 
 #### Reauthentication on an established connection
@@ -121,13 +121,29 @@ An accepted MQTT 5 CONNECT containing an Authentication Method permits later
 reauthentication. A successful CONNACK echoes that method. The peer starts with
 AUTH `Reauthenticate` (0x19) and continues with `ContinueAuthentication` (0x18),
 always carrying that original method. The broker validates method and sequence
-before calling `auth_challenge`; `Allow` completes, `Continue` requests another
-round, and `Reject` sends DISCONNECT `NotAuthorized` (0x87). Invalid method,
-direction or sequence sends `ProtocolError` (0x82) and closes the connection.
-Ordinary messages and keepalive continue during the exchange. This existing hook
-keeps its signature and does not return server challenge data. Initial exchange
-objects are discarded before normal operation and are not reused here. The Rust
-client has no command to initiate reauthentication.
+before calling `auth_challenge`. The hook now returns `AuthReply` (see the
+[Rust migration notes](../api/rust.md)). The initial broker session is never reused.
+
+- `Continue` sends AUTH `ContinueAuthentication` with the original method and `data` as the challenge.
+- `Allow` sends AUTH `Success` (0x00) with the original method and final `data`.
+- `Reject` discards `data`, sends DISCONNECT `NotAuthorized` (0x87) and closes.
+
+Invalid method, direction or order closes the connection with `ProtocolError` (0x82).
+If reply data exceeds 65,535 bytes, the broker closes and sends DISCONNECT
+`ImplementationSpecificError` (0x83) when it fits. It never truncates authentication
+data or sends packets above the negotiated limit.
+
+In Rust call `client.reauthenticate().await?`. In Python configure both client types
+with `set_enhanced_auth(method, factory)` before connecting, then call
+`client.reauthenticate()` or `await async_client.reauthenticate()`. Each exchange
+uses a fresh [session](../api/python.md): `initial_data` starts it, `respond` answers
+zero or more challenges and `finish` verifies the final proof. Publishing,
+subscriptions and keepalive continue while the exchange is in progress.
+
+The client allows 10 seconds total from the first AUTH Reauthenticate, across all
+rounds. Synchronous callbacks cannot be interrupted. Cancelling a wait leaves
+submitted packets in effect. A timeout, rejection, protocol error or failed proof
+ends the connection; reconnect starts initial authentication with a new session.
 
 #### Public production listener: authentication + ACL + TLS
 
