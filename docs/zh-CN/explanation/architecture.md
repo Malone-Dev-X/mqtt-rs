@@ -109,11 +109,13 @@ QoS 2 交换阶段或原始发送顺序。已有自定义后端需要补上两�
 
 ### 背压与资源上限
 
-broker 接收上限固定为 1 MiB，经 `MqttCodec::with_default_limit` 强制执行，并在 MQTT 5
-CONNACK 中声明；它不是 `BrokerConfig` 配置项。客户端接收上限使用 `ClientConfig.max_packet_size`，
-全部协议版本均由接收编解码器执行，MQTT 5 另在 CONNECT 中声明；零值在连接传输前拒绝。
-双向上限独立：CONNECT 限制 broker 发送，CONNACK 限制客户端发送。对端省略 Maximum Packet Size
-时使用 `u32::MAX`，仍受 MQTT Remaining Length 协议上限约束；零值非法。
+broker 接收上限为 `BrokerConfig.max_packet_size`（默认 1 MiB = 1,048,576 字节；TOML
+`max_packet_size`；CLI `--max-packet-size`），对每个接收报文（包括初始 CONNECT 与增强认证
+帧）执行，并在 MQTT 5 CONNACK 中声明；0 值在绑定监听器前的配置校验中拒绝。客户端接收上限
+使用 `ClientConfig.max_packet_size`，全部协议版本均由接收编解码器执行，MQTT 5 另在 CONNECT
+中声明；零值在连接传输前拒绝。双向上限独立：CONNECT 限制 broker 发送，CONNACK 限制客户端
+发送。对端省略 Maximum Packet Size 时使用 `u32::MAX`，仍受 MQTT Remaining Length 协议上限
+约束；零值非法。
 
 长度包含完整控制报文的固定头、Remaining Length 前缀、主题、包编号、属性及载荷，等于上限时允许发送。
 Session 在占用编号、配额、字节预算或别名前校验 PUBLISH，编解码器在追加任何输出前检查最终编码帧。

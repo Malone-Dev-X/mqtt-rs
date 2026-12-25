@@ -61,6 +61,8 @@ pub struct BrokerConfig {
     pub overflow_policy: OverflowPolicy,
     /// TCP accept→CONNECT timeout (slowloris protection).
     pub connect_timeout: Duration,
+    /// Maximum complete inbound MQTT packet size in bytes (default 1 MiB).
+    pub max_packet_size: u32,
     /// Local Receive Maximum.
     pub receive_maximum: u16,
     /// Local Topic Alias Maximum (bidirectional aliases; 0 = unsupported/not advertised, conservative default;
@@ -130,6 +132,7 @@ impl Default for BrokerConfig {
             retained_max_bytes: mqtt_proto::DEFAULT_RETAINED_MAX_BYTES,
             overflow_policy: OverflowPolicy::Disconnect,
             connect_timeout: Duration::from_secs(10),
+            max_packet_size: mqtt_proto::DEFAULT_MAX_PACKET_SIZE,
             receive_maximum: mqtt_proto::DEFAULT_RECEIVE_MAXIMUM,
             topic_alias_max: 0,
             max_subscriptions: 1024,
@@ -170,6 +173,9 @@ pub enum BrokerConfigError {
     /// `outbound_queue_max_bytes` must be in `1..=u32::MAX`.
     #[error("outbound_queue_max_bytes must be in 1..=u32::MAX")]
     OutboundQueueMaxBytes,
+    /// `max_packet_size` must be positive.
+    #[error("max_packet_size must be > 0")]
+    MaxPacketSize,
     /// `receive_maximum` must be nonzero.
     #[error("receive_maximum must be > 0")]
     ReceiveMaximum,
@@ -194,6 +200,7 @@ impl BrokerConfigError {
             Self::OutboundQueue => "outbound_queue",
             Self::MaxOutboundEntries => "max_outbound_entries",
             Self::OutboundQueueMaxBytes => "outbound_queue_max_bytes",
+            Self::MaxPacketSize => "max_packet_size",
             Self::ReceiveMaximum => "receive_maximum",
             Self::MaxSubscriptions => "max_subscriptions",
             Self::ExpirySweepInterval => "expiry_sweep_interval",
@@ -223,6 +230,9 @@ impl BrokerConfig {
         }
         if self.outbound_queue_max_bytes == 0 || self.outbound_queue_max_bytes > u32::MAX as usize {
             return Err(BrokerConfigError::OutboundQueueMaxBytes);
+        }
+        if self.max_packet_size == 0 {
+            return Err(BrokerConfigError::MaxPacketSize);
         }
         if self.receive_maximum == 0 {
             return Err(BrokerConfigError::ReceiveMaximum);

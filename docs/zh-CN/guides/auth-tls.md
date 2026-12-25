@@ -111,7 +111,10 @@ cargo run -p rs-mqtt-broker --example enhanced_auth --locked
 #### 对外生产监听：认证 + ACL + TLS
 
 对外监听时应同时启用这三层保护。ACL principal 与认证用户名精确匹配；发布规则使用
-MQTT 主题过滤器，订阅规则必须与请求的过滤器完全一致。
+MQTT 主题过滤器，订阅规则也是 MQTT 主题过滤器，并按覆盖关系授权：请求过滤器匹配的主题
+必须全部被授权过滤器匹配，字符串完全相等也包含在内。例如授权 `sensors/#` 允许订阅
+`sensors/+` 或 `sensors/room1/#`，但不允许订阅 `#`；首层通配符不覆盖 `$` 主题；有效的
+`$share/<group>/<filter>` 请求按 `<filter>` 检查，原始字符串精确相等的授权仍保留。
 
 遗嘱主题在 CONNECT 时检查发布权限，实际发布前再次检查，retained 写入也受同一授权约束。
 ACL 身份使用最终的 client ID，包括服务器分配的 ID。活跃会话和持久会话均绑定认证主体；
@@ -146,13 +149,16 @@ chmod 600 users.json acl.json
 ./target/debug/mqtt broker --listen mqtts://127.0.0.1:8883 \
   --tls-cert ./certs/server.crt --tls-key ./certs/server.key
 
-# 客户端（CLI）：mqtts:// 启用证书验证，不假定私有 CA 已受信任
-./target/debug/mqtt sub -u mqtts://127.0.0.1:8883 'sensors/#' --count 1
+# 客户端（CLI）：mqtts:// 启用证书验证；私有/自签 CA 需显式提供
+./target/debug/mqtt sub -u mqtts://127.0.0.1:8883 --ca ./certs/ca.crt 'sensors/#' --count 1
 ```
 
-> **CLI 客户端不暴露 TLS 材料参数**（`--tls-cert/--tls-key/--tls-client-ca` 仅 `broker` 子命令）；
-> 客户端侧证书/私钥/CA 经 `ClientConfig.transport_config`（Rust）或 Python `tls_set(...)`。
-> 不要假定 CLI 已信任私有／自签 CA；应使用显式配置 `ca_pem` 的 Python／Rust 客户端。
+`pub`、`sub`、`bench` 支持 `--ca <FILE>`、`--cert <FILE>`、`--key <FILE>` 与
+`--username <NAME>`，选择档案时也会应用档案中对应的 TLS 与用户名字段。显式 `--ca` 会整体
+替换内置 Mozilla 公共根证书；服务端使用私有或自签 CA 时必须显式提供 CA。`--cert` 与
+`--key` 必须同时提供。未提供显式 CA 时，客户端仍使用内置 Mozilla 公共根证书校验证书，
+公共 broker 无需额外参数即可连接。`--tls-cert/--tls-key/--tls-client-ca` 仍是服务端监听
+选项；Python／Rust API 也可通过程序方式提供相同的客户端 TLS 材料。
 
 Python 客户端显式 CA（防中间人；自签/私有 CA 必须）：
 
@@ -178,7 +184,13 @@ c.connect()
   --tls-client-ca ./certs/ca.crt
 ```
 
-客户端证书/私钥经 Python（`tls_set`）或 Rust（`TransportConfig`，见后）：
+=== "CLI"
+
+    ```bash
+    ./target/debug/mqtt pub -u mqtts://127.0.0.1:8883 \
+      --ca ./certs/ca.crt --cert ./certs/client.crt --key ./certs/client.key \
+      sensors/alice/temp 22.5 --qos 1 --wait
+    ```
 
 === "Python"
 

@@ -24,6 +24,9 @@ pub(crate) fn apply_cli_overrides(cfg: &mut BrokerConfig, args: &BrokerArgs) {
     if let Some(max_clients) = args.max_clients {
         cfg.max_clients = max_clients;
     }
+    if let Some(max_packet_size) = args.max_packet_size {
+        cfg.max_packet_size = max_packet_size;
+    }
     if let Some(path) = &args.auth_file {
         cfg.auth_file = Some(path.to_string_lossy().into_owned());
     }

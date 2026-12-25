@@ -109,6 +109,25 @@ fn validate_reports_the_invalid_field() {
 }
 
 #[test]
+fn default_max_packet_size_is_one_mib() {
+    assert_eq!(
+        BrokerConfig::default().max_packet_size,
+        mqtt_proto::DEFAULT_MAX_PACKET_SIZE
+    );
+    assert_eq!(BrokerConfig::default().max_packet_size, 1_048_576);
+}
+
+#[test]
+fn zero_max_packet_size_is_rejected() {
+    let c = BrokerConfig {
+        max_packet_size: 0,
+        ..BrokerConfig::default()
+    };
+    assert_eq!(c.validate(), Err(BrokerConfigError::MaxPacketSize));
+    assert_eq!(BrokerConfigError::MaxPacketSize.field(), "max_packet_size");
+}
+
+#[test]
 fn zero_expiry_sweep_interval_is_rejected() {
     // A zero interval panics inside tokio::time::interval, so it must fail here.
     let c = BrokerConfig {

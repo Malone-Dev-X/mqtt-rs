@@ -36,6 +36,9 @@ status: new
   redb 重启回归验证持久丢弃及后续可容纳消息的完成；共享订阅保持已有接收方选择策略。
 - broker 队列准入测试限制字节容量及 DropOld 队列，验证已连接接收方的长度丢弃先于断连与淘汰；
   codec 与客户端关闭回归验证对端二字节上限下的正常 DISCONNECT。
+- broker 可配置接收上限（`BrokerConfig.max_packet_size`）由配置校验测试与
+  `actor/tests/packet_size/negotiation.rs` 覆盖：默认／自定义 MQTT 5 CONNACK 声明、初始
+  CONNECT 与握手后限制、精确命中允许，以及 MQTT 3/5 超限关闭。
 - broker `sys_topic/tests.rs` 验证超限 `$SYS` 更新不会占用后续可容纳更新所需的队列位置，
   接收方相互隔离，并在精确匹配边界检查中计入 Subscription Identifier。
 

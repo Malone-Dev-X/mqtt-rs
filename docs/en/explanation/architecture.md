@@ -127,13 +127,16 @@ compatibility rules.
 
 ### Backpressure and limits
 
-The broker's receive limit is a fixed 1 MiB via `MqttCodec::with_default_limit`,
-not a `BrokerConfig` knob, and MQTT 5 CONNACK advertises it. Clients configure
-`ClientConfig.max_packet_size`, enforced by the receive codec in every protocol
-version and advertised in MQTT 5 CONNECT. A zero client setting fails before
-transport connection. The two directions are independent: CONNECT limits broker
-sends, while CONNACK limits client sends. An absent peer Maximum Packet Size
-defaults to `u32::MAX`, subject to MQTT's maximum Remaining Length; zero is invalid.
+The broker's receive limit is `BrokerConfig.max_packet_size` (default 1 MiB =
+1,048,576 bytes; TOML `max_packet_size`; CLI `--max-packet-size`), enforced on every
+received MQTT packet including the initial CONNECT and enhanced-authentication frames
+and advertised in MQTT 5 CONNACK. Zero is rejected by configuration validation before
+listeners bind. Clients configure `ClientConfig.max_packet_size`, enforced by the
+receive codec in every protocol version and advertised in MQTT 5 CONNECT. A zero
+client setting fails before transport connection. The two directions are independent:
+CONNECT limits broker sends, while CONNACK limits client sends. An absent peer Maximum
+Packet Size defaults to `u32::MAX`, subject to MQTT's maximum Remaining Length; zero
+is invalid.
 
 Limits count the complete control packet, including the fixed header, Remaining
 Length prefix, topic, packet ID, properties and payload. An exact fit is allowed.

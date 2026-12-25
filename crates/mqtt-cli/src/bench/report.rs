@@ -7,7 +7,7 @@ pub(super) fn emit(
     conns: usize,
     subs: usize,
 ) -> Result<(), CliError> {
-    let fanout = if args.fanout == 0 { subs } else { args.fanout };
+    let fanout = subs;
     let duration_secs = args.duration.max(1) as f64;
     let published = counters
         .published
@@ -26,10 +26,8 @@ pub(super) fn emit(
     let tput = published as f64 / duration_secs;
 
     let rss_kib = rss_bytes() / 1024;
-    // Expected deliveries are publications multiplied by the declared fanout.
-    //
-    // Fanout defaults to the actual subscriber topology; an explicit value
-    // remains the caller's verification contract.
+    // Every subscriber receives each publication, so fanout equals the effective
+    // subscriber count resolved by the benchmark topology checks.
     let expected = published * fanout as u64;
     let delivered_pct = if expected > 0 {
         delivered as f64 / expected as f64 * 100.0

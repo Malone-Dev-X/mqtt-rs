@@ -35,4 +35,7 @@ pub struct BenchArgs {
     /// Internal single-process progress snapshot for the Linux long-run driver.
     #[arg(long, hide = true, conflicts_with = "processes")]
     pub progress_file: Option<std::path::PathBuf>,
+    /// TLS and authentication options for the client connection.
+    #[command(flatten)]
+    pub client: crate::conn::ClientOptions,
 }

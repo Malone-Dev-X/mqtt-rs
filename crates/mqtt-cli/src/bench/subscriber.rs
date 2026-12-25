@@ -1,6 +1,11 @@
 use std::time::{Instant, SystemTime};
 
-use super::{CliError, Client, ClientConfig, Counters, Duration, JoinSet, QoS};
+use std::sync::Arc;
+
+use mqtt_client::Client;
+
+use super::{CliError, Counters, Duration, JoinSet, QoS};
+use crate::conn::ClientConnection;
 
 pub(super) async fn wait_ready(
     tasks: &mut JoinSet<Result<(), CliError>>,
@@ -53,14 +58,14 @@ pub(super) fn check_subscriber(
 /// Correctness gates (`bench_gate`) keep stderr empty, so diagnostics are off
 /// unless the caller asks for them.
 pub(super) async fn bench_subscriber(
-    uri: String,
+    connection: Arc<ClientConnection>,
     client_id: String,
     qos: QoS,
     counters: std::sync::Arc<Counters>,
     filter: String,
     report_stalls: bool,
 ) -> Result<(), CliError> {
-    let cfg = ClientConfig::new(uri, client_id.clone());
+    let cfg = connection.client_config(client_id.clone());
     let (client, mut events) = Client::connect(cfg).await?;
     crate::conn::wait_connected(&mut events, 10).await?;
     let filters = [filter];

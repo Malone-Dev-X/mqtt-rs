@@ -30,6 +30,32 @@ failure, `4` protocol error. Localization does not change these values or stream
 
 See [configuration files](configuration.md) for broker TOML fields and CLI connection profiles.
 
+### Client connection options
+
+`pub`, `sub`, and `bench` accept `--ca <FILE>`, `--cert <FILE>`, `--key <FILE>`, and
+`--username <NAME>` in addition to the global `-u`/`-p` options. `--ca` supplies a
+custom trust root for `mqtts://`/`wss://`; `--cert` and `--key` enable mutual TLS and
+must be supplied together (a missing pair is usage error 2 before connecting).
+Unreadable TLS material fails before dialing; stdout stays empty and diagnostics go
+to stderr.
+
+Connection profile resolution:
+
+- Explicit `-p NAME` loads that profile (it must exist); `-u URI` overrides only the
+  profile URI while its `ca`, `cert`, `key`, and `username` remain defaults.
+- Explicit `-u URI` without `-p` skips profile loading, including the configured
+  default profile.
+- With neither `-u` nor `-p`, the default profile applies when configured; otherwise
+  commands use `mqtt://127.0.0.1:1883` with no profile metadata.
+- Command-line TLS/username flags override the corresponding profile fields.
+  Profile TLS paths are resolved relative to the current working directory.
+- Effective URI userinfo credentials take precedence over the profile `username`;
+  the profile username is applied as a passwordless explicit username only when the
+  URI has no userinfo. An explicit `--username` follows the client rule that explicit
+  credentials replace URI credentials as a whole.
+- `bench --processes > 1` forwards the resolved URI, TLS paths, and username to its
+  worker processes.
+
 ### Diagnostic rendering
 
 Known application-owned failures are selected by typed Rust variants and
@@ -59,6 +85,7 @@ Repeat `--listen` for several `mqtt://`, `mqtts://`, `ws://`, or `wss://` listen
 | `--production` | Fail before binding unless auth+ACL sources and safe listeners are configured |
 | `--config <TOML>` | `BrokerConfig` file; CLI auth/ACL paths override TOML values |
 | `--max-clients <N>` | Concurrent client limit |
+| `--max-packet-size <BYTES>` | Maximum complete inbound MQTT packet size in bytes (default 1048576); overrides TOML; 0 is rejected before binding |
 | `--workers <N>` | Tokio worker threads; defaults to config `worker_threads`, 0 uses the system default |
 | `--metrics` | Install the metrics recorder for `mqtt_*` counters and gauges |
 | `--metrics-interval <SECONDS>` | Metrics snapshot interval in seconds (requires `--metrics`) |
@@ -91,6 +118,7 @@ A rejected publication exits with code 4. An acknowledgment timeout exits with c
 mqtt pub <TOPIC> [PAYLOAD] [--qos N] [--retain] [--stdin|--file F]
            [--format raw|json|hex|base64] [--prop K=V] [--wait]
            [--ack-timeout S] [--protocol-version 3.1|3.1.1|5.0]
+           [--ca F] [--cert F] [--key F] [--username NAME]
 ```
 
 ### `sub`
@@ -104,6 +132,7 @@ messages), `--timeout S` (exit 0 when elapsed), `--shared <GROUP>`
 
 ```text
 mqtt sub [FILTERS]... [--qos N] [--count N] [--timeout S] [--shared GROUP] [--format FMT]
+         [--ca F] [--cert F] [--key F] [--username NAME]
 ```
 
 ### `bench`
@@ -113,7 +142,14 @@ See [benchmarking](../performance/benchmarks.md). Machine-report labels remain E
 ```text
 mqtt bench [--connections N] [--subscribers N] [--fanout N] [--rate N] [--duration S]
             [--qos N] [--payload-size N] [--processes N] [--generate]
+            [--ca F] [--cert F] [--key F] [--username NAME]
 ```
+
+Positive `--subscribers` sets the subscriber count; otherwise positive `--fanout`
+sets it; otherwise it defaults to `--connections`. Every subscriber receives each
+publication, so effective fanout equals the subscriber count and positive
+`--subscribers`/`--fanout` values that differ are rejected with exit code 2 before
+connecting or spawning workers.
 
 ### `config`
 
@@ -126,8 +162,9 @@ mqtt config list | remove <profile> | use <profile>
 
 `add` creates/updates a profile; `list` prints configuration; `remove` deletes it;
 `use` selects a default. `add` also accepts optional `--ca`, `--cert`, `--key`, and
-`--username` fields stored in the profile. Profile/configuration identifiers and TOML
-output are language invariant. See [configuration files](configuration.md) for paths and fields.
+`--username` fields stored in the profile and applied by `pub`, `sub`, and `bench`
+when that profile is selected. Profile/configuration identifiers and TOML
+output are language invariant. See [configuration files](configuration.md) for paths, field priority, and TLS behavior.
 
 ### `auth-hash`
 

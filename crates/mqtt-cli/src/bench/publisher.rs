@@ -1,11 +1,13 @@
-use super::{CliError, Client, ClientConfig, Duration, Instant, PublisherCfg};
+use mqtt_client::Client;
+
+use super::{CliError, Duration, Instant, PublisherCfg};
 /// Publish messages at the configured rate.
 ///
 /// # Errors
 /// Return [`CliError`] for connection or progress-template failures.
 pub(super) async fn bench_publisher(cfg: PublisherCfg) -> Result<(), CliError> {
     let PublisherCfg {
-        uri,
+        connection,
         rate,
         duration,
         payload,
@@ -19,7 +21,7 @@ pub(super) async fn bench_publisher(cfg: PublisherCfg) -> Result<(), CliError> {
     } = cfg;
     let mut rng = *rng;
     // Unique client IDs prevent publishers from taking over each other's sessions.
-    let cfg = ClientConfig::new(uri, format!("bench-w{worker}-pub-{conn_index}"));
+    let cfg = connection.client_config(format!("bench-w{worker}-pub-{conn_index}"));
     let (client, mut events) = Client::connect(cfg).await?;
     crate::conn::wait_connected(&mut events, 10).await?;
     counters

@@ -1634,19 +1634,19 @@
       "id": "mqtt_broker::BrokerConfig",
       "name": "BrokerConfig",
       "source": "crates/mqtt-broker/src/config.rs",
-      "en": "Broker resource limits, queue and Will outbox budgets, authentication and ACL sources, persistence, timers, and production-safety checks.",
-      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、认证与 ACL 来源、持久化、定时器及生产安全检查配置。",
-      "signature_sha256": "2dcc0cce63af84206c25c8152e5cbcb1053080073e87c0c3efca07b4b16b0d27",
-      "source_sha256": "73ec2a6734fb3854ee5795e4d07324f2c5e2e7f58bc0deaa83dc4d4b1a3f3ce8",
-      "translation_sha256": "efef648a9d30d65903e83751d6196d1f5d85351c7bae5452be51fd5d6bf760d6"
+      "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), authentication and ACL sources, persistence, timers, and production-safety checks.",
+      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、认证与 ACL 来源、持久化、定时器及生产安全检查配置。",
+      "signature_sha256": "94f3b271ecbd094d290da87e9a08750011d264dcc88a9b86dc813a10b8a7d196",
+      "source_sha256": "ef9e4b8dc79daa3bdba31136675030b37a54071a426d2ee12def39fd1f6dcc13",
+      "translation_sha256": "a6012661e1495a8272c9cc0be2c7678733918676d1851f099a7e426764de4fcc"
     },
     {
       "id": "mqtt_broker::BrokerConfigError",
       "name": "BrokerConfigError",
       "source": "crates/mqtt-broker/src/config.rs",
-      "en": "Typed broker configuration validation failure; field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
-      "zh-CN": "类型化 broker 配置校验失败；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
-      "signature_sha256": "46fbc5c75824244935e1eddd5b900fe18ee91926bcec6cb74523b383a25115ca",
+      "en": "Typed broker configuration validation failure (including positive max_packet_size); field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
+      "zh-CN": "类型化 broker 配置校验失败（含 max_packet_size 必须为正数）；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
+      "signature_sha256": "2a5afd9dfc54a17b31db5bbdaf7a04221a19bcd0ce2d26e9075416a24f9e0c4a",
       "error": true,
       "variants": {
         "MaxClients": {
@@ -1669,6 +1669,10 @@
           "en": "outbound_queue_max_bytes must fit in 1..=u32::MAX.",
           "zh-CN": "outbound_queue_max_bytes 必须在 1..=u32::MAX 范围内。"
         },
+        "MaxPacketSize": {
+          "en": "max_packet_size must be positive.",
+          "zh-CN": "max_packet_size 必须大于 0。"
+        },
         "ReceiveMaximum": {
           "en": "receive_maximum must be positive.",
           "zh-CN": "receive_maximum 必须大于 0。"
@@ -1686,8 +1690,8 @@
           "zh-CN": "tls_cert 与 tls_key 必须同时配置。"
         }
       },
-      "source_sha256": "d0d3079dae745be6a0057b33930936bb60715a3ecae077296f0161562e68fc7a",
-      "translation_sha256": "e601fd613c95e4262386c32a1aaad73508caf8f1398b8df33a155a3d310b6a03"
+      "source_sha256": "8774031db104d879b41e8cc217dc0a5877aa2175c4d2a8e4f613f725c7c2984e",
+      "translation_sha256": "5ef4519f08b229dccb120de5eebb4b8e43af06f5334183e73dad326422101838"
     },
     {
       "id": "mqtt_broker::OverflowPolicy",
@@ -2016,21 +2020,21 @@
       "id": "mqtt::PubArgs",
       "name": "PubArgs",
       "source": "crates/mqtt-cli/src/publisher/args.rs",
-      "en": "Publish CLI argument model in the mqtt binary; supports payload sources, QoS, retain, format, properties, protocol version, and optional acknowledgment waiting/deadline.",
-      "zh-CN": "mqtt 二进制的发布 CLI 参数模型，支持载荷来源、QoS、retain、格式、属性、协议版本以及可选确认等待／截止时间。",
-      "signature_sha256": "cd5da97df416cf838fc01a2011917dd2e553348230943babb11db1b5d9ca3791",
-      "source_sha256": "a43623668a5f5879b3944b870c6d4c36f90fa842d61c19eb02f72c5e789bf1c6",
-      "translation_sha256": "398a8c4e0e9acc6b6e340b486b59e9a2ab33e75e6347e07c9b7b6c0478e1a217"
+      "en": "Publish CLI argument model in the mqtt binary; supports payload sources, QoS, retain, format, properties, protocol version, acknowledgment waiting/deadline, and client TLS/username options.",
+      "zh-CN": "mqtt 二进制的发布 CLI 参数模型，支持载荷来源、QoS、retain、格式、属性、协议版本、可选确认等待／截止时间以及客户端 TLS／用户名选项。",
+      "signature_sha256": "aae221a036dae9c16a756ffd2d63347e3b0c9efe743ef9441a2251694dfcdae5",
+      "source_sha256": "3799d1ce30015364fa0f44e147e34595165f25146f1bc29977353e113afc7257",
+      "translation_sha256": "68289fdef90d3c492c12525067c51ea8150bbf06d5f4547bc401c9a6b24c496f"
     },
     {
       "id": "mqtt::BrokerArgs",
       "name": "BrokerArgs",
       "source": "crates/mqtt-cli/src/broker/args.rs",
-      "en": "Broker CLI arguments for listeners, TLS, auth/ACL files, strict production mode, configuration, and client limits.",
-      "zh-CN": "broker CLI 参数，包括监听地址、TLS、认证/ACL 文件、严格生产模式、配置及客户端上限。",
-      "signature_sha256": "b5973aec533d7beb13bc4966fcb1df1afc4ce4653d1c3616bd74b1acdd60faf8",
-      "source_sha256": "5bab5f3a965dadfc18b554ea7835101358deb99f04b5fa4dd11e6b05087f855f",
-      "translation_sha256": "4d98f855c407f6a47f2f47d274ab46e298f227c4540b6f2d012a6caa9147057f"
+      "en": "Broker CLI arguments for listeners, TLS, auth/ACL files, strict production mode, configuration, client limits, and the configurable inbound max_packet_size.",
+      "zh-CN": "broker CLI 参数，包括监听地址、TLS、认证/ACL 文件、严格生产模式、配置、客户端上限及可配置入站 max_packet_size。",
+      "signature_sha256": "7c9737d654327663a402ef0fbc5e7d1bd8cb8fc74c051d9b975fc7af61e70a2b",
+      "source_sha256": "16ff6c13146931421bbe1e8df39eac355524e8ed175a1c8e6b0d3cfb2337fb33",
+      "translation_sha256": "9355882d2989e5165e187cd764887df1ab623201685bd472c87165663d4cc7d4"
     },
     {
       "id": "mqtt_broker::SweepCounts",

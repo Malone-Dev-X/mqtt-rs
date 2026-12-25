@@ -72,6 +72,10 @@ MQTT 3.1／3.1.1 组合在网络访问及工厂调用前拒绝增强认证；当
 `set_outbound_max_packet_size(max)` 设置独立的发送上限，`outbound_max_packet_size()` 读取该值，
 默认 `u32::MAX`。编码超限时目标缓冲区保持不变。
 
+`BrokerConfig.max_packet_size` 配置 broker 自身接收上限（默认 1,048,576 字节；零值在绑定
+监听器前拒绝），限制初始 CONNECT／认证帧及后续全部 MQTT 报文，并在 MQTT 5 CONNACK 中声明；
+它与用于 broker 出站写入的对端 CONNECT 上限保持独立。
+
 `SessionConfig` 新增 `max_packet_size: u32`（出站，默认 `u32::MAX`）及
 `protocol_version: ProtocolVersion`（默认 V5）。完整结构体字面量须补充两字段，直接使用 MQTT 3
 Session 时须选择对应版本。`max_packet_size(max)` builder 和

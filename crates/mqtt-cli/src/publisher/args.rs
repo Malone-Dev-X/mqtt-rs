@@ -43,4 +43,7 @@ pub struct PubArgs {
     /// Connection timeout in seconds; connection failures exit with code 3.
     #[arg(long, value_name = "S", default_value_t = 10)]
     pub connect_timeout: u64,
+    /// TLS and authentication options for the client connection.
+    #[command(flatten)]
+    pub client: crate::conn::ClientOptions,
 }

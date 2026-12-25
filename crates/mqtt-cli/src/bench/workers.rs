@@ -1,4 +1,5 @@
 use super::BenchArgs;
+use crate::conn::ClientConnection;
 use crate::error::CliError;
 use std::process::{Command, Stdio};
 
@@ -15,10 +16,11 @@ impl Drop for Workers {
 }
 
 /// Spawn workers and merge their published, delivered, and dropped counters.
-pub(super) fn run_multi(args: &BenchArgs, global_uri: &Option<String>) -> Result<(), CliError> {
-    let uri = global_uri
-        .clone()
-        .unwrap_or_else(|| "mqtt://127.0.0.1:1883".to_string());
+pub(super) fn run_multi(
+    args: &BenchArgs,
+    connection: &ClientConnection,
+    subs: usize,
+) -> Result<(), CliError> {
     let mut children = Workers::default();
     for i in 0..args.processes.max(1) {
         let exe = std::env::current_exe().map_err(|e| {
@@ -32,16 +34,14 @@ pub(super) fn run_multi(args: &BenchArgs, global_uri: &Option<String>) -> Result
             .arg("--worker")
             .arg(i.to_string())
             .args(["--connections", &args.connections.to_string()])
-            .args(["--subscribers", &args.subscribers.to_string()])
-            .args(["--fanout", &args.fanout.to_string()])
+            .args(["--subscribers", &subs.to_string()])
+            .args(["--fanout", &subs.to_string()])
             .args(["--rate", &args.rate.to_string()])
             .args(["--duration", &args.duration.to_string()])
             .args(["--qos", &args.qos.to_string()])
-            .args(["--payload-size", &args.payload_size.to_string()])
-            .args(["-u", &uri])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .arg("-q");
+            .args(["--payload-size", &args.payload_size.to_string()]);
+        connection.append_worker_args(&mut c);
+        c.stdout(Stdio::piped()).stderr(Stdio::inherit()).arg("-q");
         // Workers inherit the parent's random-stream setting.
         if args.generate {
             c.arg("--generate");

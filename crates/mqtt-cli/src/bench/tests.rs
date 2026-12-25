@@ -1,4 +1,51 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use super::Counters;
+
+#[test]
+fn bench_topology_prefers_subscribers_then_fanout_then_connections() {
+    use super::resolve_subscribers;
+    use clap::Parser;
+
+    fn bench(extra: &[&str]) -> super::BenchArgs {
+        let mut argv = vec!["mqtt", "bench"];
+        argv.extend_from_slice(extra);
+        let cli = crate::Cli::try_parse_from(argv).expect("valid bench args");
+        match cli.command {
+            crate::Command::Bench(args) => args,
+            _ => panic!("expected bench command"),
+        }
+    }
+
+    assert_eq!(
+        resolve_subscribers(&bench(&["--connections", "4"])).ok(),
+        Some(4)
+    );
+    assert_eq!(
+        resolve_subscribers(&bench(&["--connections", "4", "--fanout", "2"])).ok(),
+        Some(2)
+    );
+    assert_eq!(
+        resolve_subscribers(&bench(&[
+            "--connections",
+            "4",
+            "--fanout",
+            "2",
+            "--subscribers",
+            "2"
+        ]))
+        .ok(),
+        Some(2)
+    );
+    assert_eq!(
+        resolve_subscribers(&bench(&["--connections", "4", "--subscribers", "3"])).ok(),
+        Some(3)
+    );
+    assert!(
+        resolve_subscribers(&bench(&["--subscribers", "2", "--fanout", "3"])).is_err(),
+        "mismatched subscribers and fanout must be rejected"
+    );
+}
 
 mod publisher;
 mod subscriber;
@@ -49,10 +96,16 @@ fn latency_storage_stays_bounded_as_publications_accumulate() {
 async fn publisher_waits_for_connack_before_starting_duration()
 -> Result<(), Box<dyn std::error::Error>> {
     use super::{PublisherCfg, Xorshift, bench_publisher};
+    use crate::conn::{ClientConnection, ClientOptions};
     use std::{sync::Arc, time::Duration};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let connection = Arc::new(ClientConnection::resolve(
+        Some(format!("mqtt://{}", listener.local_addr()?)),
+        None,
+        &ClientOptions::default(),
+    )?);
     let mut publisher = tokio::spawn(bench_publisher(PublisherCfg {
-        uri: format!("mqtt://{}", listener.local_addr()?),
+        connection,
         rate: 1,
         duration: 1,
         payload: vec![1],

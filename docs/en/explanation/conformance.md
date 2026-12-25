@@ -40,6 +40,10 @@ Packet-size boundary and lifecycle coverage:
 - Broker queue-admission tests constrain byte capacity and DropOld queues, checking
   that connected-recipient size discards precede disconnects and eviction. Codec
   and client shutdown regressions verify normal DISCONNECT at a two-byte peer limit.
+- The broker configurable receive limit (`BrokerConfig.max_packet_size`) is covered by
+  configuration validation tests and `actor/tests/packet_size/negotiation.rs`:
+  default/custom MQTT 5 CONNACK advertisement, initial CONNECT and post-handshake
+  enforcement, exact-fit acceptance, and MQTT 3/5 oversize closure.
 - Broker `sys_topic/tests.rs` verifies that oversized `$SYS` updates do not consume
   a queue slot needed by a fitting update, isolates recipients, and includes
   Subscription Identifiers when checking exact-fit frames.

@@ -131,6 +131,36 @@ async fn too_small_limit_closes_without_sending_an_oversized_rejection() {
 }
 
 #[tokio::test]
+async fn inbound_auth_frame_exceeding_broker_limit_closes_connection() {
+    let broker = TestBroker::start_with_limit(Duration::from_secs(2), 64).await;
+    let mut peer = broker.connect("auth-limit", b"initial").await;
+    peer.challenge(b"challenge-1").await;
+    const LARGE_AUTH: &[u8] = &[b'x'; 64];
+    peer.send(auth(
+        ReasonCode::ContinueAuthentication,
+        Some(METHOD),
+        LARGE_AUTH,
+    ))
+    .await;
+    peer.closed().await;
+    assert_eq!(
+        broker
+            .trace
+            .created
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+    assert_eq!(
+        broker
+            .trace
+            .dropped
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+    assert_eq!(broker.shared.registry.len(), 0);
+}
+
+#[tokio::test]
 async fn fitting_packets_complete_with_the_declared_limit() {
     let broker = TestBroker::start(Duration::from_secs(2)).await;
     let mut peer = broker.open(connect("fits", b"initial", 64)).await;

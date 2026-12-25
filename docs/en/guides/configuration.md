@@ -17,9 +17,10 @@ status: new
 
 Pass `--config broker.toml` to `mqtt broker`. Missing fields use `BrokerConfig::default()`.
 CLI options that are present override matching TOML values: `--listen`, `--max-clients`,
-`--auth-file`, `--acl-file`, `--tls-cert`, `--tls-key`, `--tls-client-ca`, and
-`--publish-rate-limit-*` replace the corresponding fields. A non-empty `auth_file` or
-`--auth-file` enables `require_auth`. Configuration is validated before listeners bind.
+`--max-packet-size`, `--auth-file`, `--acl-file`, `--tls-cert`, `--tls-key`,
+`--tls-client-ca`, and `--publish-rate-limit-*` replace the corresponding fields.
+A non-empty `auth_file` or `--auth-file` enables `require_auth`. Configuration is validated
+before listeners bind.
 
 Duration fields use a TOML inline table with `secs` and `nanos`, not an integer.
 
@@ -38,6 +39,7 @@ retained_max_entries = 10000
 retained_max_bytes = 67108864
 overflow_policy = "disconnect"
 connect_timeout = { secs = 10, nanos = 0 }
+max_packet_size = 1048576
 receive_maximum = 64
 topic_alias_max = 0
 max_subscriptions = 1024
@@ -69,6 +71,7 @@ require_auth = true
 | `retained_max_bytes` | `67108864` | Global retained data-byte budget; 0 disables this dimension. |
 | `overflow_policy` | `"disconnect"` | Slow-consumer policy: `"disconnect"`, `"drop_new"`, or `"drop_old"`. |
 | `connect_timeout` | `{ secs = 10, nanos = 0 }` | Accept-to-admission budget including authentication. |
+| `max_packet_size` | `1048576` | Maximum complete inbound MQTT packet size in bytes (default 1 MiB); must be positive. Bounds initial CONNECT/authentication and subsequent packets and is advertised in MQTT 5 CONNACK. |
 | `receive_maximum` | `64` | Local MQTT 5 Receive Maximum; must be positive. |
 | `topic_alias_max` | `0` | Local MQTT 5 Topic Alias Maximum; 0 disables inbound aliases. |
 | `max_subscriptions` | `1024` | Per-session subscription limit; must be positive. |
@@ -126,20 +129,30 @@ ca = "./ca.pem"
 | `default` | Default profile name when no explicit URI or `--profile` is given. |
 | `profiles.<name>.name` | Profile name stored in the entry. |
 | `profiles.<name>.uri` | MQTT connection URI applied to client commands. |
-| `profiles.<name>.ca` | CA certificate path stored with the profile. |
-| `profiles.<name>.cert` | Client certificate path stored with the profile. |
-| `profiles.<name>.key` | Client private key path stored with the profile. |
-| `profiles.<name>.username` | Username stored with the profile. |
+| `profiles.<name>.ca` | CA certificate path applied as the client TLS trust root (relative to the current working directory). |
+| `profiles.<name>.cert` | Client certificate path applied for mutual TLS; must be paired with `key`. |
+| `profiles.<name>.key` | Client private key path applied for mutual TLS; must be paired with `cert`. |
+| `profiles.<name>.username` | Username applied when the effective URI has no userinfo (passwordless explicit username). |
 
-For `pub`, `sub`, and `bench`, URI precedence is: explicit `-u/--uri`, then `-p/--profile`,
-then `default`, then `mqtt://127.0.0.1:1883`. `broker`, `config`, `auth-hash`, and
-`completions` do not resolve profile URIs.
+For `pub`, `sub`, and `bench`, connection selection works as follows:
 
-!!! note "Profile metadata and applied settings"
-    Current CLI client commands apply only the profile `uri`. The optional `ca`, `cert`,
-    `key`, and `username` fields are stored for profile metadata but are not automatically
-    applied as TLS or authentication settings. Use the Python or Rust client APIs for custom
-    client TLS material; CLI connection credentials are supplied through URI userinfo.
+- Explicit `-u/--uri` without `-p/--profile` skips profile loading (including the
+  configured default profile); only the explicit URI and command-line TLS/username
+  options are used.
+- Explicit `-p/--profile NAME` requires that profile to exist. Its `ca`, `cert`, `key`,
+  and `username` apply as defaults; `-u/--uri` overrides only the profile URI, and
+  command-line TLS/username flags override individual profile fields.
+- With neither `-u` nor `-p`, the configured default profile (if any) applies;
+  otherwise commands use `mqtt://127.0.0.1:1883` with no profile metadata.
+- Profile `ca`/`cert`/`key` paths are resolved relative to the current working
+  directory. CLI flags read files before connecting; `--cert` without `--key` (or vice
+  versa) is usage error 2.
+- URI userinfo credentials take precedence over the profile `username`. The profile
+  username applies only when the effective URI has no userinfo; an explicit
+  `--username` follows the client rule that explicit credentials replace URI
+  credentials as a whole.
+
+`broker`, `config`, `auth-hash`, and `completions` do not resolve profile URIs or fields.
 
 ### Related
 

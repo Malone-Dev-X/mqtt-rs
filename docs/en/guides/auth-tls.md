@@ -132,8 +132,13 @@ client has no command to initiate reauthentication.
 #### Public production listener: authentication + ACL + TLS
 
 Use all three controls for a public listener. ACL principals match the authenticated
-username exactly; publish entries are MQTT topic filters, while subscribe entries
-must match the requested filter exactly.
+username exactly; publish entries are MQTT topic filters, while subscribe entries are
+MQTT topic filters that cover the requested filter: every topic matched by the
+request must also be matched by the grant, with exact equality included. For example,
+a grant of `sensors/#` allows subscribing to `sensors/+` or `sensors/room1/#` but not
+to `#`; first-level wildcards do not cover `$` topics, and a valid
+`$share/<group>/<filter>` request is checked against `<filter>` (exact raw-string
+grants remain accepted).
 
 Will topics are authorized during CONNECT and checked again before publication,
 including retained writes. ACL identity uses the final, possibly assigned client ID.
@@ -172,14 +177,18 @@ Configure the server certificate/key for rustls:
 ./target/debug/mqtt broker --listen mqtts://127.0.0.1:8883 \
   --tls-cert ./certs/server.crt --tls-key ./certs/server.key
 
-# CLI client: use mqtts:// to enable certificate verification
-./target/debug/mqtt sub -u mqtts://127.0.0.1:8883 'sensors/#' --count 1
+# CLI client: use mqtts:// with an explicit CA for a private/self-signed server
+./target/debug/mqtt sub -u mqtts://127.0.0.1:8883 --ca ./certs/ca.crt 'sensors/#' --count 1
 ```
 
-The CLI client does not expose TLS-material flags. `--tls-cert/--tls-key/--tls-client-ca`
-belong to `broker`. Supply client CA/certificates through Rust
-`ClientConfig.transport_config` or Python `tls_set(...)`. Do not assume a private
-or self-signed CA is trusted by the CLI; use an explicitly configured Python/Rust client.
+`pub`, `sub`, and `bench` accept `--ca <FILE>`, `--cert <FILE>`, `--key <FILE>`, and
+`--username <NAME>` (and apply the corresponding profile fields when a profile is
+selected). `--ca` replaces the bundled Mozilla public roots for verification; an
+explicit CA is required when the server uses a private or self-signed CA. `--cert`
+and `--key` must be supplied together. Without an explicit CA, the client still
+verifies the server against the bundled Mozilla public roots, so public brokers work
+without additional flags. `--tls-cert/--tls-key/--tls-client-ca` remain broker listener
+options; the Python/Rust APIs provide the same client TLS material programmatically.
 
 Python with an explicit CA:
 
@@ -208,6 +217,14 @@ anonymous clients are denied.
   --tls-cert ./certs/server.crt --tls-key ./certs/server.key \
   --tls-client-ca ./certs/ca.crt
 ```
+
+=== "CLI"
+
+    ```bash
+    ./target/debug/mqtt pub -u mqtts://127.0.0.1:8883 \
+      --ca ./certs/ca.crt --cert ./certs/client.crt --key ./certs/client.key \
+      sensors/alice/temp 22.5 --qos 1 --wait
+    ```
 
 === "Python"
 

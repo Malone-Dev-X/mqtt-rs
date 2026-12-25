@@ -24,12 +24,17 @@ pub(super) struct TestBroker {
 
 impl TestBroker {
     pub async fn start(timeout: Duration) -> Self {
+        Self::start_with_limit(timeout, mqtt_proto::DEFAULT_MAX_PACKET_SIZE).await
+    }
+
+    pub async fn start_with_limit(timeout: Duration, max_packet_size: u32) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap().to_string();
         let trace = Arc::new(Trace::default());
         let shared = Arc::new(
             BrokerShared::builder(BrokerConfig {
                 connect_timeout: timeout,
+                max_packet_size,
                 allow_insecure_listener: true,
                 ..BrokerConfig::default()
             })

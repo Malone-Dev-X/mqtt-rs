@@ -23,8 +23,11 @@ cargo build -p rs-mqtt-cli
 ```
 
 关键参数：`--connections`（发布连接数）、`--rate`（条/秒）、`--duration`（秒）、`--qos`、
-`--payload-size`、`--fanout`（每条投递的订阅者数；期望 = published × fanout）、
-`--subscribers`（订阅连接数，缺省 = connections）。
+`--payload-size`、`--subscribers`（订阅连接数）、`--fanout`（每条发布的投递目标数）。
+每个订阅者都会收到每条发布，因此有效 fanout 等于有效订阅者数：正的 `--subscribers` 优先；
+否则正的 `--fanout` 作为订阅者数；否则订阅者默认等于 `connections`。期望投递为
+`published × 订阅者数`。若同时指定不等的正 `--subscribers` 与 `--fanout`，命令会在连接或
+派发 worker 前以退出码 2 拒绝。
 
 每个工作进程等齐首次 SUBACK 后再连接发布者。固定主题模式下，进程 0 使用 `bench/x`，
 其余进程使用 `bench/w{worker}/x`。每个进程均分自己的 `--rate`，余数按连接顺序每秒各分一条。
@@ -47,7 +50,7 @@ published: 1498   delivered: 7490   dropped: 0
 throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
 ```
 
-- 用原始计数比较 `delivered` 和 `published × fanout`。报告中的百分比仅保留一位小数。
+- 用原始计数比较 `delivered` 和 `published × 订阅者数`。报告中的百分比仅保留一位小数。
   `dropped` 统计发布调用失败次数，仅凭该值为零无法确认每条 QoS 0 消息均已送达。
 - p99 统计成功的 `publish()` 调用耗时，计时在等待确认或订阅端投递之前结束。
 - 本数字是 **debug + 单开发机 + 5 连接**，不可外推到 release / 8C16G SLO。
@@ -55,8 +58,8 @@ throughput: 499.3 msg/s   p50: 0.09 ms   p99: 0.27 ms
 ??? note "参数速查（可折叠）"
 
     - `--connections`（发布连接数）、`--rate`（条/秒）、`--duration`（秒）、`--qos`、
-      `--payload-size`、`--fanout`（每条投递的订阅者数；期望 = published × fanout）、
-      `--subscribers`（订阅连接数，缺省 = connections）。
+      `--payload-size`、`--subscribers`（订阅连接数）、`--fanout`（每条发布的投递目标数；
+      有效 fanout 恒等于有效订阅者数；若与 `--subscribers` 同时显式指定则必须相等）。
 
 ### 2.–3. 压测模式（随机流 / 多进程，Content Tabs 分组）
 

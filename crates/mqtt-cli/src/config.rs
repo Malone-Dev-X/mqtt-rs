@@ -97,14 +97,13 @@ impl ConfigFile {
         self.profiles.insert(spec.name.clone(), spec);
     }
 
-    /// Connection URI of a named profile.
+    /// Look up a profile by name.
     ///
     /// # Errors
     /// Return a usage error when the profile does not exist.
-    pub fn profile_uri(&self, name: &str) -> Result<String, CliError> {
+    pub fn profile(&self, name: &str) -> Result<&ProfileSpec, CliError> {
         self.profiles
             .get(name)
-            .map(|spec| spec.uri.clone())
             .ok_or_else(|| CliError::Usage(crate::i18n::detail("cli-no-profile", name)))
     }
 }

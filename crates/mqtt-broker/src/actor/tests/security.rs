@@ -84,6 +84,53 @@ fn restored_subscriptions_are_checked_against_current_acl() {
     assert!(shared.router.client_filters("owner").is_empty());
 }
 
+#[test]
+fn restored_subscriptions_use_file_acl_subscribe_coverage() {
+    let path = std::env::temp_dir().join(format!(
+        "mqtt-acl-restore-{}-{}.json",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::write(
+        &path,
+        r#"{"principals":[{"principal":"alice","publish":[],"subscribe":["sensors/#"]}]}"#,
+    )
+    .unwrap();
+    let shared = crate::default_shared(crate::BrokerConfig {
+        acl_file: Some(path.to_string_lossy().into_owned()),
+        allow_insecure_listener: true,
+        ..crate::BrokerConfig::default()
+    })
+    .unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let identity = Identity {
+        principal: "alice".into(),
+        client_id: "owner".into(),
+    };
+    shared
+        .sessions
+        .save_session(
+            &StoredSession::new("owner", false)
+                .principal("alice")
+                .subscriptions(vec![
+                    mqtt_proto::packet::SubRequest {
+                        filter: TopicFilter::new("sensors/+").unwrap(),
+                        options: SubscribeOptions::new(QoS::AtMostOnce),
+                    },
+                    mqtt_proto::packet::SubRequest {
+                        filter: TopicFilter::new("other/#").unwrap(),
+                        options: SubscribeOptions::new(QoS::AtMostOnce),
+                    },
+                ]),
+        )
+        .unwrap();
+    super::super::lifecycle::restore_subscriptions(&shared, &identity, true).unwrap();
+    assert_eq!(shared.router.client_filters("owner"), ["sensors/+"]);
+}
+
 #[tokio::test]
 async fn stale_cleanup_cannot_delete_new_instances_state() {
     let shared = default_shared(BrokerConfig::default()).unwrap();

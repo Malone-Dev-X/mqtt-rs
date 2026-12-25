@@ -2353,7 +2353,7 @@ async fn acl_file_grants_configured_operations_and_denies_others() {
     ));
     std::fs::write(
         &path,
-        r#"{"principals":[{"principal":"anonymous","publish":["acl/safe/#"],"subscribe":["acl/safe/+"]}]}"#,
+        r#"{"principals":[{"principal":"anonymous","publish":["acl/safe/#"],"subscribe":["acl/safe/#"]}]}"#,
     )
     .unwrap();
     let config = BrokerConfig {
@@ -2411,7 +2411,7 @@ async fn acl_file_grants_configured_operations_and_denies_others() {
                 .entries
                 .iter()
                 .any(|entry| matches!(entry.reason, ReasonCode::GrantedQoS1)),
-            "configured exact subscription filter should be granted: {suback:?}"
+            "configured subscription grant should cover narrower filter: {suback:?}"
         ),
         other => panic!("expected SUBACK, got {other:?}"),
     }

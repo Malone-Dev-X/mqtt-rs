@@ -6,6 +6,15 @@ use std::task::Poll;
 use std::time::Duration;
 
 use super::super::{Counters, PublisherCfg, Xorshift, bench_publisher};
+use crate::conn::{ClientConnection, ClientOptions};
+
+fn connection(uri: String) -> Result<Arc<ClientConnection>, crate::error::CliError> {
+    Ok(Arc::new(ClientConnection::resolve(
+        Some(uri),
+        None,
+        &ClientOptions::default(),
+    )?))
+}
 
 #[tokio::test]
 async fn delayed_publisher_spreads_recovery_and_repays_the_budget()
@@ -19,7 +28,7 @@ async fn delayed_publisher_spreads_recovery_and_repays_the_budget()
     let broker = tokio::spawn(mqtt_broker::accept_loop(listener, shared.clone()));
     let counters = Arc::new(Counters::new());
     let mut publisher = std::pin::pin!(bench_publisher(PublisherCfg {
-        uri,
+        connection: connection(uri)?,
         rate: 10,
         duration: 3,
         payload: vec![1],
@@ -72,7 +81,7 @@ async fn low_rate_publisher_limits_wakeups_while_sustaining_traffic()
     let mut polls = 0;
     let result = {
         let mut publisher = std::pin::pin!(bench_publisher(PublisherCfg {
-            uri,
+            connection: connection(uri)?,
             rate: 10,
             duration: 2,
             payload: vec![1],
@@ -122,7 +131,7 @@ async fn delayed_low_rate_tick_cannot_extend_the_publisher_deadline()
     let counters = Arc::new(Counters::new());
     let (ready, finished) = {
         let mut publisher = std::pin::pin!(bench_publisher(PublisherCfg {
-            uri,
+            connection: connection(uri)?,
             rate: 1,
             duration: 2,
             payload: vec![1],

@@ -17,9 +17,10 @@ status: new
 ### Broker 配置
 
 向 `mqtt broker` 传入 `--config broker.toml`。缺失字段采用 `BrokerConfig::default()`。
-命令行显式给出的 `--listen`、`--max-clients`、`--auth-file`、`--acl-file`、`--tls-cert`、
-`--tls-key`、`--tls-client-ca` 与 `--publish-rate-limit-*` 会覆盖对应 TOML 字段。
-非空的 `auth_file` 或 `--auth-file` 会启用 `require_auth`。配置在绑定任何监听器前校验。
+命令行显式给出的 `--listen`、`--max-clients`、`--max-packet-size`、`--auth-file`、
+`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca` 与 `--publish-rate-limit-*`
+会覆盖对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用 `require_auth`。
+配置在绑定任何监听器前校验。
 
 持续时间字段必须使用包含 `secs` 和 `nanos` 的 TOML 内联表，不能写成整数。
 
@@ -38,6 +39,7 @@ retained_max_entries = 10000
 retained_max_bytes = 67108864
 overflow_policy = "disconnect"
 connect_timeout = { secs = 10, nanos = 0 }
+max_packet_size = 1048576
 receive_maximum = 64
 topic_alias_max = 0
 max_subscriptions = 1024
@@ -69,6 +71,7 @@ require_auth = true
 | `retained_max_bytes` | `67108864` | 全局保留数据字节预算；0 表示关闭此维度限制。 |
 | `overflow_policy` | `"disconnect"` | 慢消费者策略：`"disconnect"`、`"drop_new"` 或 `"drop_old"`。 |
 | `connect_timeout` | `{ secs = 10, nanos = 0 }` | 从接受到准入（含认证）的时间预算。 |
+| `max_packet_size` | `1048576` | 入站完整 MQTT 报文最大字节数（默认 1 MiB）；必须大于 0。限制初始 CONNECT／认证及后续报文，并在 MQTT 5 CONNACK 中声明。 |
 | `receive_maximum` | `64` | 本端 MQTT 5 Receive Maximum；必须大于 0。 |
 | `topic_alias_max` | `0` | 本端 MQTT 5 Topic Alias Maximum；0 关闭入站别名。 |
 | `max_subscriptions` | `1024` | 每会话订阅上限；必须大于 0。 |
@@ -122,18 +125,25 @@ ca = "./ca.pem"
 | `default` | 未显式指定 URI 或 `--profile` 时使用的默认档案名。 |
 | `profiles.<name>.name` | 条目内保存的档案名。 |
 | `profiles.<name>.uri` | 应用到客户端命令的 MQTT 连接 URI。 |
-| `profiles.<name>.ca` | 档案中保存的 CA 证书路径。 |
-| `profiles.<name>.cert` | 档案中保存的客户端证书路径。 |
-| `profiles.<name>.key` | 档案中保存的客户端私钥路径。 |
-| `profiles.<name>.username` | 档案中保存的用户名。 |
+| `profiles.<name>.ca` | 客户端 TLS 信任根 CA 证书路径（按当前工作目录解析）。 |
+| `profiles.<name>.cert` | 双向 TLS 客户端证书路径；必须与 `key` 配对。 |
+| `profiles.<name>.key` | 双向 TLS 客户端私钥路径；必须与 `cert` 配对。 |
+| `profiles.<name>.username` | 生效 URI 不含 userinfo 时应用的用户名（无密码显式用户名）。 |
 
-对 `pub`、`sub`、`bench`，URI 优先级为：显式 `-u/--uri` → `-p/--profile` → `default` →
-`mqtt://127.0.0.1:1883`。`broker`、`config`、`auth-hash` 与 `completions` 不解析档案 URI。
+对 `pub`、`sub`、`bench`，连接选择规则如下：
 
-!!! note "档案元数据与应用行为"
-    当前 CLI 客户端命令只应用档案中的 `uri`。可选字段 `ca`、`cert`、`key` 与 `username`
-    仅作为档案元数据保存，不会自动应用为 TLS 或认证设置。自定义客户端 TLS 材料请使用
-    Python 或 Rust 客户端 API；CLI 连接凭据通过 URI userinfo 传入。
+- 显式 `-u/--uri` 且无 `-p/--profile` 时跳过档案加载（包括默认档案），只使用显式 URI
+  与命令行 TLS／用户名选项。
+- 显式 `-p/--profile NAME` 要求该档案存在；其 `ca`、`cert`、`key` 与 `username` 作为
+  默认值应用，`-u/--uri` 只覆盖档案 URI，命令行 TLS／用户名参数按字段覆盖档案字段。
+- 既无 `-u` 也无 `-p` 时，若配置了默认档案则应用它；否则使用
+  `mqtt://127.0.0.1:1883` 且无档案元数据。
+- 档案 `ca`/`cert`/`key` 路径按当前工作目录解析。命令行参数在连接前读取文件；
+  只提供 `--cert` 或 `--key` 之一时以参数错误 2 退出。
+- URI userinfo 凭据优先于档案 `username`；仅当生效 URI 无 userinfo 时才应用档案
+  用户名。显式 `--username` 遵循客户端“显式凭据覆盖整个 URI 凭据对”的规则。
+
+`broker`、`config`、`auth-hash` 与 `completions` 不解析档案 URI 或字段。
 
 ### 相关
 

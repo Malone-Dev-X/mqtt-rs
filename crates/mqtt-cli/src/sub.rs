@@ -1,10 +1,10 @@
 //! Subscribe and write received messages to stdout.
 
 use clap::Args;
-use mqtt_client::{Client, ClientConfig, ClientEvent};
+use mqtt_client::{Client, ClientEvent};
 use mqtt_proto::qos::QoS;
 
-use crate::conn::wait_connected;
+use crate::conn::{ClientConnection, wait_connected};
 use crate::error::{CliError, from_client};
 use crate::format::{Format, encode_payload};
 use crate::style::{color_qos_label, color_retain, color_topic};
@@ -36,24 +36,24 @@ pub struct SubArgs {
     /// Connection timeout in seconds; failures exit with code 3.
     #[arg(long, value_name = "S", default_value_t = 10)]
     pub connect_timeout: u64,
+    /// TLS and authentication options for the client connection.
+    #[command(flatten)]
+    pub client: crate::conn::ClientOptions,
 }
 
 /// Subscribe and print received messages to stdout.
 ///
 /// # Errors
 /// Return [`CliError`] for invalid filters or connection failures.
-pub async fn run(args: &SubArgs, global_uri: &Option<String>) -> Result<(), CliError> {
+pub async fn run(args: &SubArgs, connection: &ClientConnection) -> Result<(), CliError> {
     if args.filters.is_empty() {
         // Fail immediately rather than waiting forever with no subscriptions.
         return Err(CliError::Usage(crate::i18n::t("cli-no-filters")));
     }
-    let uri = global_uri
-        .clone()
-        .unwrap_or_else(|| "mqtt://127.0.0.1:1883".to_string());
     let qos = parse_qos(&args.qos.to_string())?;
     let fmt: Format = args.format.parse().map_err(|e: CliError| e)?;
 
-    let cfg = ClientConfig::new(uri, args.client_id.clone());
+    let cfg = connection.client_config(args.client_id.clone());
     let (client, mut events) = Client::connect(cfg).await.map_err(from_client)?;
     wait_connected(&mut events, args.connect_timeout).await?;
 
