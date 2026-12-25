@@ -23,14 +23,14 @@ pub(crate) async fn handle_cmd(engine: &EngineClient, cmd: PycCommand) {
                     .map(|_| ())
                     .map_err(|e| e.into());
                 if let Some(rt) = reply {
-                    let _ = rt.send(r);
+                    rt.send(r);
                 }
             });
         }
         PycCommand::Unsubscribe { filter, reply } => {
             let r = engine.unsubscribe(filter).await.map_err(|e| e.into());
             if let Some(rt) = reply {
-                let _ = rt.send(r);
+                rt.send(r);
             }
         }
         PycCommand::Publish {
@@ -50,7 +50,7 @@ pub(crate) async fn handle_cmd(engine: &EngineClient, cmd: PycCommand) {
                 Err(e) => Err(e.into()),
             };
             if let Some(rt) = reply {
-                let _ = rt.send(r);
+                rt.send(r);
             }
         }
     }

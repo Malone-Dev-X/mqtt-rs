@@ -8,12 +8,13 @@ from contextlib import contextmanager
 from typing import Generator
 
 import pyrs_mqtt
+from async_support import resolve
 
 
-def receive_messages(events: pyrs_mqtt.Events, count: int, consumed: threading.Event | None = None) -> None:
+async def receive_messages(events: pyrs_mqtt.Events, count: int, consumed: threading.Event | None = None) -> None:
     """Consume the bounded Python queue while acknowledgment calls are pending."""
     for _ in range(count):
-        message = events.next()
+        message = await resolve(events.next())
         assert message is not None, 'event stream closed before every delivery'
         assert message.topic == 'suback/test'
         assert message.payload == b'retained'

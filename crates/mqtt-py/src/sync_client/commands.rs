@@ -3,7 +3,7 @@
 use super::Client;
 use crate::callback::{AnyError, command_err, publish_err, to_runtime_err};
 use crate::callback_worker::Callback;
-use crate::command::{PySubscribeOptions, PycCommand};
+use crate::command::{PySubscribeOptions, PycCommand, Reply};
 use mqtt_client::PublishResult;
 use pyo3::prelude::*;
 use std::sync::mpsc;
@@ -48,7 +48,7 @@ impl Client {
         tx.try_send(PycCommand::Subscribe {
             filter: filter.clone(),
             options,
-            reply: Some(rt),
+            reply: Some(Reply::Sync(rt)),
         })
         .map_err(|error| command_err(&self.localizer, error))?;
         let result = py
@@ -90,7 +90,7 @@ impl Client {
             tx.try_send(PycCommand::Subscribe {
                 filter: filter.clone(),
                 options,
-                reply: Some(rt),
+                reply: Some(Reply::Sync(rt)),
             })
             .map_err(|error| command_err(&self.localizer, error))?;
             let ok = py
@@ -118,7 +118,7 @@ impl Client {
         let (rt, rr) = mpsc::channel::<Result<(), AnyError>>();
         tx.try_send(PycCommand::Unsubscribe {
             filter,
-            reply: Some(rt),
+            reply: Some(Reply::Sync(rt)),
         })
         .map_err(|error| command_err(&self.localizer, error))?;
         py.detach(move || rr.recv())
@@ -159,7 +159,7 @@ impl Client {
             qos,
             retain,
             props,
-            reply: Some(rt),
+            reply: Some(Reply::Sync(rt)),
         })
         .map_err(|error| command_err(&self.localizer, error))?;
         let out = py.detach(move || rr.recv());

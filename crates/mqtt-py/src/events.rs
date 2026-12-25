@@ -1,10 +1,10 @@
-//! Events delivered to Python; consume blocking reads with `asyncio.to_thread`.
+//! Native asyncio event stream delivered to Python.
 
 use pyo3::prelude::*;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use crate::message::Message;
-use mqtt_py_core::lock_or_recover;
+use crate::queue::AsyncReceiver;
 
 use mqtt_proto::Message as EngineMessage;
 
@@ -15,10 +15,24 @@ pub(crate) enum PyEvent {
     Disconnected,
 }
 
-/// Blocking message stream consumed with `next()`.
+fn into_message(event: PyEvent) -> Message {
+    match event {
+        PyEvent::Message(message) => Message::from(&message),
+        PyEvent::Disconnected => Message::default(),
+    }
+}
+
+/// Asynchronous message stream consumed with `await next()` or `async for`.
 #[pyclass]
 pub struct Events {
-    pub(crate) rx: Arc<Mutex<crate::queue::Receiver<PyEvent>>>,
+    pub(crate) rx: Arc<tokio::sync::Mutex<AsyncReceiver<PyEvent>>>,
+}
+
+impl Events {
+    async fn receive(&self) -> Option<Message> {
+        let mut receiver = self.rx.lock().await;
+        receiver.recv().await.map(into_message)
+    }
 }
 
 #[pymethods]
@@ -27,12 +41,27 @@ impl Events {
     ///
     /// A background disconnect yields an empty `Message`; connect and publish
     /// notifications use callbacks.
-    fn next(&self, py: Python) -> Option<Message> {
-        let rx = self.rx.clone();
-        let ev = py.detach(move || lock_or_recover(rx.as_ref()).recv());
-        ev.map(|ev| match ev {
-            PyEvent::Message(m) => Message::from(&m),
-            PyEvent::Disconnected => Message::default(),
+    async fn next(&self) -> Option<Message> {
+        self.receive().await
+    }
+
+    /// Return this asynchronous iterator.
+    fn __aiter__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// Wait for the next event; raise `StopAsyncIteration` after the channel closes.
+    fn __anext__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let rx = Arc::clone(&self.rx);
+        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+            let event = {
+                let mut receiver = rx.lock().await;
+                receiver.recv().await
+            };
+            Python::attach(|py| match event {
+                Some(event) => Py::new(py, into_message(event)),
+                None => Err(pyo3::exceptions::PyStopAsyncIteration::new_err(())),
+            })
         })
     }
 }

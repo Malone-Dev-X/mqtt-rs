@@ -1,6 +1,7 @@
 """Per-client diagnostics keep language, exception categories, and MQTT data independent."""
 
 from concurrent.futures import ThreadPoolExecutor
+import asyncio
 import ast
 import inspect
 from pathlib import Path
@@ -11,6 +12,7 @@ import uuid
 import pytest
 import pyrs_mqtt
 
+from async_support import resolve
 from conftest import BROKER_URI
 
 
@@ -20,20 +22,21 @@ def client(kind, language='en', **kwargs):
     return pyrs_mqtt.AsyncClient(language=language, **kwargs)
 
 
-def connect(c, kind):
+async def connect(c, kind):
     if kind == 'sync':
         c.connect()
     else:
-        c.connect(BROKER_URI, f'i18n-{uuid.uuid4().hex}')
+        await c.connect(BROKER_URI, f'i18n-{uuid.uuid4().hex}')
 
 
 def is_chinese(text):
     return any('\u4e00' <= ch <= '\u9fff' for ch in text)
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
-def test_language_is_read_only_and_controls_disconnected_errors(kind, language):
+async def test_language_is_read_only_and_controls_disconnected_errors(kind, language):
     c = client(kind, language)
     assert c.language == language
     with pytest.raises(AttributeError):
@@ -46,7 +49,7 @@ def test_language_is_read_only_and_controls_disconnected_errors(kind, language):
         lambda: c.unsubscribe('topic'),
     ]:
         with pytest.raises(ConnectionError) as error:
-            operation()
+            await resolve(operation())
         assert is_chinese(str(error.value)) == (language == 'zh-CN')
     if kind == 'async':
         with pytest.raises(ConnectionError) as error:
@@ -63,9 +66,10 @@ def test_constructor_resolves_language_before_will_validation(kind, language, wi
     assert is_chinese(str(error.value)) == (language == 'zh-CN')
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
-def test_protocol_will_and_subscription_validation_use_instance_language(kind, language):
+async def test_protocol_will_and_subscription_validation_use_instance_language(kind, language):
     c = client(kind, language)
     for operation in [
         lambda: c.set_protocol_version('unsupported'),
@@ -75,7 +79,7 @@ def test_protocol_will_and_subscription_validation_use_instance_language(kind, l
         lambda: c.subscribe_many([('topic', {'qos': 3})]),
     ]:
         with pytest.raises(ValueError) as error:
-            operation()
+            await resolve(operation())
         assert is_chinese(str(error.value)) == (language == 'zh-CN')
 
 
@@ -121,26 +125,38 @@ def test_default_is_english_and_auto_excludes_cli_language(kind, monkeypatch):
     assert client(kind, 'auto').language == 'en'
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
-def test_simultaneous_clients_do_not_share_language(kind):
+async def test_simultaneous_clients_do_not_share_language(kind):
     clients = [client(kind, 'en'), client(kind, 'zh-CN')]
+    if kind == 'sync':
 
-    def failure(index):
-        with pytest.raises(ConnectionError) as error:
-            clients[index % 2].publish('unchanged/中文', b'\x00\xff')
-        return is_chinese(str(error.value))
+        def failure(index):
+            with pytest.raises(ConnectionError) as error:
+                clients[index % 2].publish('unchanged/中文', b'\x00\xff')
+            return is_chinese(str(error.value))
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        assert list(pool.map(failure, range(64))) == [bool(i % 2) for i in range(64)]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            assert list(pool.map(failure, range(64))) == [bool(i % 2) for i in range(64)]
+    else:
+
+        async def async_failure(index):
+            with pytest.raises(ConnectionError) as error:
+                await clients[index % 2].publish('unchanged/中文', b'\x00\xff')
+            return is_chinese(str(error.value))
+
+        results = await asyncio.gather(*(async_failure(index) for index in range(64)))
+        assert results == [bool(i % 2) for i in range(64)]
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
-def test_log_context_and_arbitrary_callback_exceptions(kind, language):
+async def test_log_context_and_arbitrary_callback_exceptions(kind, language):
     c = client(kind, language)
     logs = []
     c.set_on_log(lambda level, text: logs.append((level, text)))
-    c.disconnect()
+    await resolve(c.disconnect())
     assert len(logs) == 1 and logs[0][0] == 'INFO'
     assert is_chinese(logs[0][1]) == (language == 'zh-CN')
 
@@ -148,7 +164,7 @@ def test_log_context_and_arbitrary_callback_exceptions(kind, language):
         raise LookupError('user callback stays original')
 
     c.set_on_log(callback)
-    c.disconnect()  # Existing callback exceptions stay contained.
+    await resolve(c.disconnect())  # Existing callback exceptions stay contained.
 
 
 @pytest.mark.parametrize(
@@ -204,7 +220,7 @@ def test_stub_public_call_signatures_match_the_extension():
             continue
         obj = runtime[definition.name]
         for method in definition.body:
-            if not isinstance(method, ast.FunctionDef):
+            if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             if any(
                 isinstance(decorator, ast.Name) and decorator.id == 'property' for decorator in method.decorator_list
@@ -233,9 +249,10 @@ def test_stub_public_call_signatures_match_the_extension():
             ] == stub_defaults
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
-def test_subscription_object_qos_is_validated_in_the_client(kind, language):
+async def test_subscription_object_qos_is_validated_in_the_client(kind, language):
     class Options:
         qos = 3
         no_local = False
@@ -244,49 +261,51 @@ def test_subscription_object_qos_is_validated_in_the_client(kind, language):
         subscription_id = None
 
     with pytest.raises(ValueError) as error:
-        client(kind, language).subscribe('topic', Options())
+        await resolve(client(kind, language).subscribe('topic', Options()))
     assert is_chinese(str(error.value)) == (language == 'zh-CN')
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
-def test_python_extraction_errors_keep_original_categories(kind, language):
+async def test_python_extraction_errors_keep_original_categories(kind, language):
     c = client(kind, language)
     with pytest.raises(OverflowError):
-        c.subscribe('topic', {'qos': 256})
+        await resolve(c.subscribe('topic', {'qos': 256}))
     with pytest.raises(OverflowError):
-        c.publish('topic', b'x', -1)
+        await resolve(c.publish('topic', b'x', -1))
     with pytest.raises(TypeError):
         c.set_protocol_version(None)
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
-def test_background_errors_keep_causes_and_log_language(broker, kind, language):
+async def test_background_errors_keep_causes_and_log_language(broker, kind, language):
     c = client(kind, language, **({'client_id': f'i18n-{uuid.uuid4().hex}'} if kind == 'sync' else {}))
     connected = threading.Event()
     logs = []
     c.set_on_connect(connected.set)
     c.set_on_log(lambda level, text: logs.append((level, text)))
     try:
-        connect(c, kind)
+        await connect(c, kind)
         assert connected.wait(5)
         for operation, expected in [
-            # Invalid QoS is a synchronous argument error; engine failures are RuntimeError.
+            # Invalid QoS is a validation error; engine failures are RuntimeError.
             (lambda: c.publish('topic', b'payload', 3), ValueError),
             (lambda: c.publish('invalid/+', b'payload'), RuntimeError),
             (lambda: c.subscribe('bad/#/filter', {'qos': 1}), RuntimeError),
             (lambda: c.unsubscribe('bad/#/filter'), RuntimeError),
         ]:
             with pytest.raises(expected) as error:
-                operation()
+                await resolve(operation())
             assert is_chinese(str(error.value)) == (language == 'zh-CN')
             if expected is RuntimeError:
                 assert isinstance(error.value.__cause__, RuntimeError)
         assert logs and logs[0][0] == 'INFO'
         assert is_chinese(logs[0][1]) == (language == 'zh-CN')
     finally:
-        c.disconnect()
+        await resolve(c.disconnect())
 
 
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
@@ -304,8 +323,9 @@ def test_helper_background_errors_use_forwarded_language(broker, language, helpe
     assert isinstance(error.value.__cause__, RuntimeError)
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
-def test_background_logs_of_simultaneous_clients_keep_originating_language(broker, kind):
+async def test_background_logs_of_simultaneous_clients_keep_originating_language(broker, kind):
     clients = [
         client(kind, tag, **({'client_id': f'i18n-{uuid.uuid4().hex}'} if kind == 'sync' else {}))
         for tag in ['en', 'zh-CN']
@@ -316,30 +336,31 @@ def test_background_logs_of_simultaneous_clients_keep_originating_language(broke
         for index, c in enumerate(clients):
             c.set_on_log(lambda level, text, index=index: logs[index].append((level, text)))
             c.set_on_connect(ready[index].set)
-            connect(c, kind)
+            await connect(c, kind)
         assert all(event.wait(5) for event in ready)
         for c in clients:
-            c.publish('unchanged/topic', b'\x00\xff')
+            await resolve(c.publish('unchanged/topic', b'\x00\xff'))
         assert all(logs)
         assert not is_chinese(logs[0][0][1])
         assert is_chinese(logs[1][0][1])
     finally:
         for c in clients:
-            c.disconnect()
+            await resolve(c.disconnect())
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
-def test_runtime_errors_redact_dynamic_protocol_details(kind, language):
+async def test_runtime_errors_redact_dynamic_protocol_details(kind, language):
     credential = 'sample_' + uuid.uuid4().hex
     c = client(kind, language)
     ready = threading.Event()
     c.set_on_connect(ready.set)
     try:
-        connect(c, kind)
+        await connect(c, kind)
         assert ready.wait(5)
         with pytest.raises(RuntimeError) as caught:
-            c.publish(f'password={credential}/+', b'unchanged-payload')
+            await resolve(c.publish(f'password={credential}/+', b'unchanged-payload'))
         error = caught.value
         assert is_chinese(str(error)) == (language == 'zh-CN')
         assert isinstance(error.__cause__, RuntimeError)
@@ -348,4 +369,4 @@ def test_runtime_errors_redact_dynamic_protocol_details(kind, language):
             assert 'REDACTED' in str(error)
             error = error.__cause__
     finally:
-        c.disconnect()
+        await resolve(c.disconnect())

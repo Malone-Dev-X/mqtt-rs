@@ -10,6 +10,7 @@ from typing import Generator
 
 import pyrs_mqtt
 import pytest
+from async_support import resolve
 from control_peer import recv_packet
 
 
@@ -59,7 +60,7 @@ def capability_peer(properties: bytes, identifier: int | None = None) -> Generat
                 raise errors[0]
 
 
-def connect(kind: str, uri: str, language: str):
+async def connect(kind: str, uri: str, language: str):
     client = (
         pyrs_mqtt.Client(uri, client_id='capabilities-sync', language=language)
         if kind == 'sync'
@@ -69,10 +70,7 @@ def connect(kind: str, uri: str, language: str):
     client.set_connect_timeout(3)
     ready = threading.Event()
     client.set_on_connect(ready.set)
-    if kind == 'sync':
-        client.connect()
-    else:
-        client.connect(uri, 'capabilities-async')
+    await resolve(client.connect() if kind == 'sync' else client.connect(uri, 'capabilities-async'))
     assert ready.wait(3), 'client did not receive CONNACK'
     return client
 
@@ -88,6 +86,7 @@ def subscription_options(form, identifier):
     return options if form == 'dict' else SimpleNamespace(**options)
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('language', ['en', 'zh-CN'])
 @pytest.mark.parametrize(
@@ -100,47 +99,55 @@ def subscription_options(form, identifier):
         (0x2A, 'SharedSubscriptionsNotSupported'),
     ],
 )
-def test_unavailable_feature_fails_locally_and_preserves_connection(kind, language, property_id, reason):
+async def test_unavailable_feature_fails_locally_and_preserves_connection(
+    kind, language, property_id, reason
+):
     with capability_peer(bytes([property_id, 0])) as uri:
-        client = connect(kind, uri, language)
+        client = await connect(kind, uri, language)
         subscribed = []
         client.set_on_subscribe(lambda *args: subscribed.append(args))
+
+        async def reject():
+            if property_id == 0x24:
+                await resolve(client.publish('capabilities/forbidden', b'data', qos=1))
+            elif property_id == 0x25:
+                await resolve(client.publish('capabilities/forbidden', b'', retain=True))
+            else:
+                topic = {
+                    0x28: 'capabilities/+',
+                    0x29: 'capabilities/exact',
+                    0x2A: '$share/group/capabilities/exact',
+                }[property_id]
+                options = {'qos': 1, 'subscription_id': 7} if property_id == 0x29 else {'qos': 1}
+                await resolve(client.subscribe(topic, options))
+
         try:
             with pytest.raises(RuntimeError, match=reason) as error:
-                if property_id == 0x24:
-                    client.publish('capabilities/forbidden', b'data', qos=1)
-                elif property_id == 0x25:
-                    client.publish('capabilities/forbidden', b'', retain=True)
-                else:
-                    topic = {
-                        0x28: 'capabilities/+',
-                        0x29: 'capabilities/exact',
-                        0x2A: '$share/group/capabilities/exact',
-                    }[property_id]
-                    options = {'qos': 1, 'subscription_id': 7} if property_id == 0x29 else {'qos': 1}
-                    client.subscribe(topic, options)
+                await reject()
             assert any('\u4e00' <= ch <= '\u9fff' for ch in str(error.value)) == (language == 'zh-CN')
             assert subscribed == []
             # Maximum QoS limits PUBLISH only; the SUBSCRIBE still requests QoS 2.
-            client.subscribe('capabilities/exact', {'qos': 2})
-            assert client.publish('capabilities/exact', b'data') == 0
+            await resolve(client.subscribe('capabilities/exact', {'qos': 2}))
+            assert await resolve(client.publish('capabilities/exact', b'data')) == 0
         finally:
-            client.disconnect()
+            await resolve(client.disconnect())
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('form', ['dict', 'attributes'])
-def test_supported_subscription_identifier_is_written(kind, form):
+async def test_supported_subscription_identifier_is_written(kind, form):
     properties = bytes([0x24, 1, 0x25, 1, 0x28, 1, 0x29, 1, 0x2A, 1])
     with capability_peer(properties, identifier=7) as uri:
-        client = connect(kind, uri, 'en')
+        client = await connect(kind, uri, 'en')
         try:
-            client.subscribe('capabilities/exact', subscription_options(form, 7))
-            assert client.publish('capabilities/exact', b'data') == 0
+            await resolve(client.subscribe('capabilities/exact', subscription_options(form, 7)))
+            assert await resolve(client.publish('capabilities/exact', b'data')) == 0
         finally:
-            client.disconnect()
+            await resolve(client.disconnect())
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('form', ['dict', 'attributes'])
 @pytest.mark.parametrize(
@@ -154,30 +161,33 @@ def test_supported_subscription_identifier_is_written(kind, form):
         (2**32 - 1, RuntimeError),
     ],
 )
-def test_invalid_identifier_is_rejected_without_losing_connection(kind, form, identifier, error_type):
+async def test_invalid_identifier_is_rejected_without_losing_connection(
+    kind, form, identifier, error_type
+):
     with capability_peer(b'\x29\x00') as uri:
-        client = connect(kind, uri, 'en')
+        client = await connect(kind, uri, 'en')
         try:
             rejected = False
             try:
-                client.subscribe('capabilities/exact', subscription_options(form, identifier))
+                await resolve(client.subscribe('capabilities/exact', subscription_options(form, identifier)))
             except error_type:
                 rejected = True
-                client.subscribe('capabilities/exact', {'qos': 2})
+                await resolve(client.subscribe('capabilities/exact', {'qos': 2}))
             # Complete the accepted exchange even if invalid input was silently stripped.
-            assert client.publish('capabilities/exact', b'data') == 0
+            assert await resolve(client.publish('capabilities/exact', b'data')) == 0
             assert rejected, f'invalid subscription identifier {identifier!r} was accepted'
         finally:
-            client.disconnect()
+            await resolve(client.disconnect())
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['sync', 'async'])
 @pytest.mark.parametrize('form', ['dict', 'attributes'])
-def test_none_subscription_identifier_is_absent(kind, form):
+async def test_none_subscription_identifier_is_absent(kind, form):
     with capability_peer(b'\x29\x00') as uri:
-        client = connect(kind, uri, 'en')
+        client = await connect(kind, uri, 'en')
         try:
-            client.subscribe('capabilities/exact', subscription_options(form, None))
-            assert client.publish('capabilities/exact', b'data') == 0
+            await resolve(client.subscribe('capabilities/exact', subscription_options(form, None)))
+            assert await resolve(client.publish('capabilities/exact', b'data')) == 0
         finally:
-            client.disconnect()
+            await resolve(client.disconnect())

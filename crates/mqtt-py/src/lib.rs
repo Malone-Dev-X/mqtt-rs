@@ -1,13 +1,15 @@
 //! Python clients, event streams, callback marshaling, and immutable localization.
 //!
 //! Protocol-independent helpers live in `mqtt-py-core`; this crate owns the FFI
-//! boundary. Blocking waits use `Python::detach`, and no Python token crosses an
-//! await. Callbacks attach to Python and contain arbitrary user exceptions.
+//! boundary. `Client` releases Python during blocking waits via `Python::detach`;
+//! `AsyncClient` and `Events.next()` are native awaitables that never hold a Python
+//! token across an await. Callbacks attach to Python and contain arbitrary user exceptions.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 mod async_client;
+mod async_util;
 mod callback;
 mod callback_worker;
 mod cmd_handler;
@@ -26,15 +28,6 @@ mod sync_client;
 
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
-
-/// Drive a Tokio future on the host's asyncio bridge, initializing it lazily.
-pub fn drive_future<F, T>(py: Python, fut: F) -> PyResult<T>
-where
-    F: std::future::Future<Output = PyResult<T>> + Send + 'static,
-    T: Send + Sync + 'static,
-{
-    pyo3_async_runtimes::tokio::run(py, fut)
-}
 
 /// MQTT clients, messages, event streams, and one-shot publish helpers.
 #[pymodule]

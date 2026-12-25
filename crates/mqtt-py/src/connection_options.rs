@@ -9,6 +9,7 @@ use std::time::Duration;
 
 pub(crate) const DEFAULT_PY_CLIENT_ID: &str = "mqtt-rs-py";
 
+#[derive(Clone)]
 pub(crate) struct ConnectionOptions {
     pub session_expiry_interval: Option<u32>,
     pub receive_maximum: Option<u16>,

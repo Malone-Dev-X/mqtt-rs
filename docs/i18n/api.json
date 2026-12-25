@@ -365,25 +365,25 @@
       "translation_sha256": "91b99dbc7b5fd0a9034374c28b9f9befa3c7782806ffaab54b404e973a838690"
     },
     "pyrs_mqtt.Events": {
-      "en": "Receiver for delivered messages; consume blocking reads outside the asyncio event-loop thread.",
-      "zh-CN": "投递消息接收器；阻塞读取应放到 asyncio 事件循环线程之外。",
+      "en": "Asynchronous event stream created by AsyncClient.events(); use await next() or async for without wrapping calls in asyncio.to_thread.",
+      "zh-CN": "由 AsyncClient.events() 创建的异步事件流；使用 await next() 或 async for，无需 asyncio.to_thread 包装。",
       "signature_sha256": "d2d96e6f774075851b8cfcf89dfc917ee5fcfecced62bb311479cd5c15f7829e",
-      "source_sha256": "c66372a595953ddbcd091e5804909249dcc50acea17ee41d111fbca0d174ee40",
-      "translation_sha256": "ea5516af5d42c5ea8e1ecfe49e6a3f005b8ff661e3cfc396da90feea026dcd75"
+      "source_sha256": "184b91729783728f81bbf35cba7afb8c597cd6a0792ebf5324ef7316bec5cfc0",
+      "translation_sha256": "bac0bfd50696fafc839c2ab087f53175a0029ae92de47e2b721698c376022eae"
     },
     "pyrs_mqtt.Events.next": {
-      "en": "Wait for a message. A background disconnect yields an empty Message and channel closure returns None.",
-      "zh-CN": "等待消息。后台断连返回空 Message，通道关闭返回 None。",
-      "signature_sha256": "2d535e3d7bcf761c6f14480fc7ec8bfed1f2fff37013c0a960dd5ee59c94c181",
-      "source_sha256": "c599b76decf1009bbcc69d66472ec15328623bf1e5d34feec2d1237e0959838d",
-      "translation_sha256": "a8a077d74e4856f59e641c7143ec2c9643769cd96c4064a8c14480fb1f76fde7"
+      "en": "Await the next event. A background disconnect yields an empty Message and channel closure returns None.",
+      "zh-CN": "等待下一条事件。后台断连返回空 Message，通道关闭返回 None。",
+      "signature_sha256": "d48cbeecad4301ae498bb02028f162942e7de3f597fb01892a7a1af62fd09776",
+      "source_sha256": "8b67f5a4268974730c1a231cff0d61bc621dca714b05f36af0f2a51aa0b0bf69",
+      "translation_sha256": "e6e31bfe7ab90e7982b6409333629079ab17bd00e72ab4771664ef8fb03de4e7"
     },
     "pyrs_mqtt.AsyncClient": {
-      "en": "Background client with a blocking Events stream for asyncio integration; methods are synchronous.",
-      "zh-CN": "提供阻塞 Events 流以接入 asyncio 的后台客户端；方法本身仍为同步调用。",
+      "en": "Background MQTT engine whose connection and I/O methods are native asyncio awaitables; configuration, callback accessors, properties, and events() remain synchronous.",
+      "zh-CN": "连接与 I/O 方法为原生 asyncio awaitable 的后台 MQTT 引擎；配置、回调访问器、属性与 events() 保持同步。",
       "signature_sha256": "f8462a5b994ddd0c7b473a28e29437990e5b9fc0912b5bef5c383b62350c6a87",
-      "source_sha256": "901f993429e48997c207294cd87da9dad72058b2be8ef9711a77ee94cc54f492",
-      "translation_sha256": "d25a584aec5944549c9a0da7541962d6c843f910059e30775bf98bac1488777f"
+      "source_sha256": "cc4b5f54018c887959147a3f72dc6480f412d562eef467f877f0836ed8aa0c87",
+      "translation_sha256": "7cee7e523c0c1c368ed5d6ea51636f9f605722078d3c57c3905116a660cd1e84"
     },
     "pyrs_mqtt.AsyncClient.__init__": {
       "en": "Construct AsyncClient with the signature below; client/helper language is keyword-only and defaults to en.",
@@ -400,11 +400,11 @@
       "translation_sha256": "34dbbc038a2912de185c2ae8cddfced6c38fea2f1e637c69fa756bfc40807792"
     },
     "pyrs_mqtt.AsyncClient.connect": {
-      "en": "Initialize the background engine. This does not guarantee CONNACK; on_connect confirms handshake success.",
-      "zh-CN": "初始化后台引擎；返回不代表已收到 CONNACK，通过 on_connect 确认握手成功。",
-      "signature_sha256": "462cf832ea79ab2c4411f3364a57ca7688ad2f666503b25af2c74db304e40a75",
-      "source_sha256": "791c5a6bdb8917ab6b7a79a14cd96208cbe7b0611833a375d92c12c4f1266332",
-      "translation_sha256": "1a37541963b93105ce7a1c9826c40eb42f34ebaed9c1c3de6a723e3519883228"
+      "en": "Await background engine initialization. This does not guarantee CONNACK; on_connect confirms handshake success, and connect_timeout bounds the initialization wait.",
+      "zh-CN": "等待后台引擎初始化；返回不代表已收到 CONNACK，通过 on_connect 确认握手成功，connect_timeout 限制初始化等待时间。",
+      "signature_sha256": "ae7806e0c24651cfea4980d69512d0ecbae212d152857d14aa4d6d6871120a61",
+      "source_sha256": "3eb2e17f137413994688329e3b45d85c31dd19ab35f81c2f2c580ff708584639",
+      "translation_sha256": "36b443a2dd559b43fef50dc1fe43877e3e416c01137c3dfa8caa29af5dc347c8"
     },
     "pyrs_mqtt.AsyncClient.username_pw_set": {
       "en": "Set authentication credentials before connecting. None omits the password.",
@@ -519,53 +519,53 @@
       "translation_sha256": "5f4087bb473abc8966755e9acb3a0232584a3402fb42e7fb7f1c5bdf596e800c"
     },
     "pyrs_mqtt.AsyncClient.publish": {
-      "en": "Accept bytes with QoS/retain: return 0 online or 1 queued offline. A current CONNACK QoS/retain restriction raises RuntimeError before sending; completion is reported separately.",
-      "zh-CN": "按 QoS／retain 接收字节：在线返回 0，离线入队返回 1。当前 CONNACK 禁止对应 QoS／retain 时在发送前抛出 RuntimeError；完成另行通知。",
-      "signature_sha256": "95b485f3e6aa72b3ce0a2ff2e74e4010f8f174fda5bfd1e9e81565f340f4e96b",
-      "source_sha256": "d2a50ba6b56bccf3418d970f3bfc9e9c78fe46924f69a44f9a41a02d4f625a10",
-      "translation_sha256": "acfa1824ffa069dcc272e68190ff4163123e5a05faee90035eaa08d443ab3a72"
+      "en": "Await bytes acceptance with QoS/retain: return 0 online or 1 queued offline. A current CONNACK QoS/retain restriction raises RuntimeError before sending; completion is reported separately.",
+      "zh-CN": "按 QoS／retain 等待字节接收：在线返回 0，离线入队返回 1。当前 CONNACK 禁止对应 QoS／retain 时在发送前抛出 RuntimeError；完成另行通知。",
+      "signature_sha256": "e3c7c7bb4d1198d51227cb31efc43ca1703d2b82a52d4ca27efb371b6aec7c53",
+      "source_sha256": "9e27ecc35d4a1f7d45f64070aadc51df5cbac70a666cc0699ad00873c6a19fa2",
+      "translation_sha256": "1c1defb9fbe529d11b5ee6ea2ebdb29fc015d50a1855ccd0087b1cbd1d116210"
     },
     "pyrs_mqtt.AsyncClient.publish_properties": {
-      "en": "Publish with MQTT 5 User Property pairs; returns the same send/queue status as publish.",
-      "zh-CN": "携带 MQTT 5 User Property 键值对发布，返回语义同 publish。",
-      "signature_sha256": "5efe034475c7536be4830d60f82e1fdbb7dca65d99ceb8e635da07b2afbb622f",
-      "source_sha256": "7049114840338727d964fa1454d072cfb9c0f3778c6e921a0aee80943997ac31",
-      "translation_sha256": "697349bd58a1ea202d453dbfedb5d771b069ed21cb93ab374b151b070e3af18a"
+      "en": "Await publication with MQTT 5 User Property pairs; returns the same send/queue status as publish.",
+      "zh-CN": "携带 MQTT 5 User Property 键值对等待发布，返回语义同 publish。",
+      "signature_sha256": "c16129a41276a52bdd394dae0399da53ab7fa0354b30963a35e48555687e67e2",
+      "source_sha256": "1c6d26d642b23b9883812a505a86cefda5158251460f083e6009e8d2a3b93c87",
+      "translation_sha256": "82b80b710c58893bc7579867e395b331d5aa49e175f75f2c2dff579f55f6e0e3"
     },
     "pyrs_mqtt.AsyncClient.subscribe": {
-      "en": "Wait for matching successful SUBACK. Unsupported CONNACK subscription features raise RuntimeError before sending; broker rejection, disconnect, or the 10-second SUBACK timeout also raises. Maximum QoS does not limit subscription QoS.",
-      "zh-CN": "等待匹配的成功 SUBACK。CONNACK 声明订阅功能不可用时在发送前抛出 RuntimeError；broker 拒绝、断连或十秒 SUBACK 超时也抛出异常。Maximum QoS 不限制订阅 QoS。",
-      "signature_sha256": "83ffb901bfc8e2b2f93ad8ad61c63afc4230a311a2bf9c6adad26000497fd702",
-      "source_sha256": "afe71e4a730258455ad654337810d8a170d8bba5a5199a265c921a33db5bdcf0",
-      "translation_sha256": "3a6027dfdeefc9f5d538e1a88fdb18d767695569ad6ea24a375ad8ac38bc40d4"
+      "en": "Await subscription and matching successful SUBACK. Unsupported CONNACK subscription features raise RuntimeError before sending; broker rejection, disconnect, or the 10-second SUBACK timeout also raises. Maximum QoS does not limit subscription QoS.",
+      "zh-CN": "等待订阅及匹配的成功 SUBACK。CONNACK 声明订阅功能不可用时在发送前抛出 RuntimeError；broker 拒绝、断连或十秒 SUBACK 超时也抛出异常。Maximum QoS 不限制订阅 QoS。",
+      "signature_sha256": "8a4cd0753a595b8dab84dcfd7ed3ed3efbe9bf3905b5dd01d268fca387aed589",
+      "source_sha256": "d937fd74b219e2698e4f0ad2f47a6497eddf78b4198f07bec4dafe30bc2aa4d3",
+      "translation_sha256": "46ea14fea411c4441cd1c4a836f76451903b5969e54bd4f030e1872ac6454c5c"
     },
     "pyrs_mqtt.AsyncClient.subscribe_many": {
-      "en": "Argument extraction and QoS validation precede submission. Engine failures return False per filter in input order.",
-      "zh-CN": "提交前统一完成参数转换及 QoS 校验。引擎执行失败的对应项返回 False，结果按输入顺序排列。",
-      "signature_sha256": "7a6f3f6a8bc489cf828eb79d226eceadce1016742ddf90f32eb6dc0076b92ac2",
-      "source_sha256": "15d541b374d3dd4dbee03aa0640b1f7b7870d57f25dfc976a3dd86adcf9e433e",
-      "translation_sha256": "75a147dd31e63e26717b87c65aa617c9cd86578e81731c3f030680c7b40e21da"
+      "en": "Await a batch of subscriptions; argument extraction and QoS validation precede submission. Engine failures return False per filter in input order.",
+      "zh-CN": "等待批量订阅；提交前统一完成参数转换及 QoS 校验。引擎执行失败的对应项返回 False，结果按输入顺序排列。",
+      "signature_sha256": "88793ca42503ff7e6c96db34085611d3c067ed33785a1f810ef627acce276f59",
+      "source_sha256": "9fcf159f529d652e6ba368a88b41d21691a81940a475775bbe0860b045af160c",
+      "translation_sha256": "ca5257d44b0c83518f8897c6c2b71ef677dfbba50f90e91ee80e5c36d9d45d84"
     },
     "pyrs_mqtt.AsyncClient.unsubscribe": {
-      "en": "Wait for matching successful UNSUBACK. Rejection, disconnect, malformed reason count, or the 10-second acknowledgment timeout raises; No Subscription Existed succeeds.",
+      "en": "Await matching successful UNSUBACK. Rejection, disconnect, malformed reason count, or the 10-second acknowledgment timeout raises; No Subscription Existed succeeds.",
       "zh-CN": "等待匹配的成功 UNSUBACK；拒绝、断连、原因条目数不符或十秒确认等待超时均抛出异常，No Subscription Existed 视为成功。",
-      "signature_sha256": "cc8e2914e200aa99fee3695809d315f19e92ed0850f3ad5c64aeeb2c71df5e7e",
-      "source_sha256": "4472a8cc6e703beec82f519eeabdbac34bd079f061b37336fd63742cab4f6d89",
+      "signature_sha256": "b6c9c835267ed1c9c2f267e4f869c3a7d4b044a0c4b459b9888db1ef5c3b7e6a",
+      "source_sha256": "ec6eb891f679c26037b57c61c1b6f892b715780107f8fc3ff071ab767aab4be1",
       "translation_sha256": "94c84c96894ab682e8da02a07f7fff709cb4a68540010aa1857d2cb27939b099"
     },
     "pyrs_mqtt.AsyncClient.disconnect": {
-      "en": "Request a normal disconnect and stop the background client; normal disconnect suppresses the Will.",
-      "zh-CN": "请求正常断连并停止后台客户端；正常断连抑制遗嘱。",
-      "signature_sha256": "d1bf1ae06794bfd37879f98e5b6097dc2a4b8d4930192fa743d6fd01bb11edb7",
-      "source_sha256": "0363b847ef823e6416beb416a3abb92010a97c91b557b501bec76f3d48b3d903",
-      "translation_sha256": "47ef036146d72c4f034b290cdf2f651439b0779c8099ca639ea7de5f01d2967a"
+      "en": "Await normal disconnect and background shutdown (up to three seconds), close the event stream, and invoke disconnect callbacks; normal disconnect suppresses the Will.",
+      "zh-CN": "等待正常断连及后台关闭（最多三秒），关闭事件流并触发断连回调；正常断连抑制遗嘱。",
+      "signature_sha256": "ba547d107b7392bdc8a2f7d8e70bd90201aa4f41a7ca176f99917798d956ee81",
+      "source_sha256": "4e8b6c5fd6685b3acb3541aefce6ea4ab67fff648579e98d376508226e05ae72",
+      "translation_sha256": "d244ffbea879df43b90c1c02630efe6c88c6453dd011d798f6c8f7c9c0d52f56"
     },
     "pyrs_mqtt.AsyncClient.events": {
-      "en": "Return the blocking delivered-message receiver used by asyncio integration.",
-      "zh-CN": "返回用于 asyncio 集成的阻塞投递消息接收器。",
+      "en": "Take the asynchronous event stream once; consume it with await next() or async for, and a second call on a live client raises RuntimeError.",
+      "zh-CN": "一次性取用异步事件流，可通过 await next() 或 async for 消费；在活动连接上重复调用抛出 RuntimeError。",
       "signature_sha256": "f8919e5ec997418df344e48b8016f3a5a7e0a5818b1209135c3256203619a980",
-      "source_sha256": "e8fbf0d28ae5ac64167836a701be270b0c91a116419a1e127a381be4036c5bd5",
-      "translation_sha256": "33d593507979bafd7b6012be6b552ec0349c3142a69cc45d89fb3b4d43097d3a"
+      "source_sha256": "54ad68803e58d137146680c6638946f9d13cd72d32ed493d680e1745916180a0",
+      "translation_sha256": "a892bddde60035422a05534b5205a4a9493481132b0fde8b87910fd776ad114c"
     },
     "pyrs_mqtt.publish": {
       "en": "Runtime instance of _PublishNamespace exposing one-shot publish.single/multiple helpers; no persistent client is required.",
@@ -636,6 +636,20 @@
       "signature_sha256": "ec7f0afaa5b0d9a72fe97e1af3e1c2df0eb3be55d1e4a7f7bf7e5ed1f0684c8d",
       "source_sha256": "24b6eac51f62bab366b33092a33d5fb4c1e279c4343ac0f3bc117a9449908dd5",
       "translation_sha256": "59410a9d8ae0cf398cba2ce62fec9b417ae588fa367529c822f4385617f88d93"
+    },
+    "pyrs_mqtt.Events.__aiter__": {
+      "en": "Return this asynchronous iterator.",
+      "zh-CN": "返回该异步迭代器。",
+      "signature_sha256": "f1010af1e420947e32615ad629929ba33bb277886271cc564be751477ee8c144",
+      "source_sha256": "f3a2fd0ae21a3a32710331ecf5b9eee57c4f4f3284883a4e41a0b63a6561f5bf",
+      "translation_sha256": "1bbc725824bfe619e2020f7ad3c55fd6fdf9c747a6e0645b7a8aa3fc3b0ff5b1"
+    },
+    "pyrs_mqtt.Events.__anext__": {
+      "en": "Await the next event; raise StopAsyncIteration after the channel closes.",
+      "zh-CN": "等待下一条事件；通道关闭后抛出 StopAsyncIteration。",
+      "signature_sha256": "a63fc1ad3afeb10785622a6d1661f8f2a1353030861a84c882acdee5ed59f02f",
+      "source_sha256": "c7bdb4b758574bac2c85599d9534d82446b474b2bc268f153c6c49ca608d9fe5",
+      "translation_sha256": "facc95235603dfbb9c1e485381eb80c2d4e8652fe70898749a7dcb4e1b49227a"
     }
   },
   "rust": [

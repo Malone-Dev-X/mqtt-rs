@@ -1,62 +1,119 @@
-//! Blocking publication and subscription command bridges for asyncio hosts.
+//! Native coroutine publication and subscription command bridges.
 
-use super::AsyncClient;
-use crate::callback::{AnyError, command_err, publish_err, to_runtime_err};
+use super::{AsyncClient, AsyncState, capture};
+use crate::callback::{command_err, publish_err, to_runtime_err};
 use crate::callback_worker::Callback;
-use crate::command::{PySubscribeOptions, PycCommand};
-use mqtt_client::PublishResult;
+use crate::command::{PySubscribeOptions, PycCommand, Reply, publish_status};
+use mqtt_i18n::Localizer;
+use mqtt_py_core::lock_or_recover;
 use pyo3::prelude::*;
+use std::sync::{Arc, Mutex};
+use tokio::sync::mpsc as tokio_mpsc;
+
+fn command_tx(
+    state: &Arc<Mutex<AsyncState>>,
+    localizer: &Localizer,
+) -> PyResult<tokio_mpsc::Sender<PycCommand>> {
+    let sender = lock_or_recover(state).cmd_tx.clone();
+    sender.ok_or_else(|| publish_err(localizer))
+}
+
+async fn send_publish(
+    state: Arc<Mutex<AsyncState>>,
+    localizer: Localizer,
+    topic: String,
+    payload: Vec<u8>,
+    qos: u8,
+    retain: bool,
+    props: Vec<(String, String)>,
+) -> PyResult<u8> {
+    // Reject invalid QoS before sending a command, using the same ValueError as the sync facade.
+    mqtt_proto::qos::QoS::parse_strict(qos).map_err(|source| {
+        pyo3::exceptions::PyValueError::new_err(crate::localization::qos_message(
+            &localizer,
+            "py-invalid-qos",
+            qos,
+            &source,
+        ))
+    })?;
+    let tx = command_tx(&state, &localizer)?;
+    let (rt, rr) = tokio::sync::oneshot::channel();
+    tx.try_send(PycCommand::Publish {
+        topic,
+        payload,
+        qos,
+        retain,
+        props,
+        reply: Some(Reply::Async(rt)),
+    })
+    .map_err(|error| command_err(&localizer, error))?;
+    let result = rr.await.map_err(|_| publish_err(&localizer))?;
+    let status = result.map_err(|error| to_runtime_err(&localizer, error))?;
+    Ok(publish_status(status))
+}
 
 #[pymethods]
 impl AsyncClient {
-    /// Accept a publication: 0 online or 1 queued offline; completion uses `on_publish`.
+    /// Await command acceptance: 0 online or 1 queued offline; completion uses `on_publish`.
     #[pyo3(signature = (topic, payload, qos = 0, retain = false))]
-    fn publish(
-        &self,
-        py: Python,
+    async fn publish(
+        slf: Py<Self>,
         topic: String,
         payload: Vec<u8>,
         qos: u8,
         retain: bool,
     ) -> PyResult<u8> {
-        Self::send_publish(self, py, topic, payload, qos, retain, Vec::new())
+        let (state, localizer) = capture(&slf, |client| {
+            (Arc::clone(&client.state), client.localizer.clone())
+        })?;
+        drop(slf);
+        send_publish(state, localizer, topic, payload, qos, retain, Vec::new()).await
     }
 
-    /// Publish with explicit MQTT 5 User Properties.
+    /// Await publication with explicit MQTT 5 User Properties.
     #[pyo3(signature = (topic, payload, qos, retain, properties))]
-    fn publish_properties(
-        &self,
-        py: Python,
+    async fn publish_properties(
+        slf: Py<Self>,
         topic: String,
         payload: Vec<u8>,
         qos: u8,
         retain: bool,
         properties: Vec<(String, String)>,
     ) -> PyResult<u8> {
-        Self::send_publish(self, py, topic, payload, qos, retain, properties)
+        let (state, localizer) = capture(&slf, |client| {
+            (Arc::clone(&client.state), client.localizer.clone())
+        })?;
+        drop(slf);
+        send_publish(state, localizer, topic, payload, qos, retain, properties).await
     }
 
-    /// Subscribe to a filter with MQTT 5 options; wait for the matching successful SUBACK.
-    fn subscribe(&self, py: Python, filter: String, options: PySubscribeOptions) -> PyResult<()> {
-        let options = options.validate(&self.localizer)?;
-        let tx = self
-            .cmd_tx
-            .as_ref()
-            .ok_or_else(|| publish_err(&self.localizer))?;
-        let (rt, rr) = std::sync::mpsc::channel::<Result<(), AnyError>>();
+    /// Await subscription and the matching successful SUBACK.
+    async fn subscribe(slf: Py<Self>, filter: String, options: PySubscribeOptions) -> PyResult<()> {
+        let (state, localizer, on_subscribe, worker) = capture(&slf, |client| {
+            (
+                Arc::clone(&client.state),
+                client.localizer.clone(),
+                Arc::clone(&client.on_subscribe),
+                Arc::clone(&client.worker),
+            )
+        })?;
+        drop(slf);
+        let options = options.validate(&localizer)?;
+        let tx = command_tx(&state, &localizer)?;
+        let (rt, rr) = tokio::sync::oneshot::channel();
         tx.try_send(PycCommand::Subscribe {
             filter: filter.clone(),
             options,
-            reply: Some(rt),
+            reply: Some(Reply::Async(rt)),
         })
-        .map_err(|error| command_err(&self.localizer, error))?;
-        let result = py
-            .detach(move || rr.recv())
-            .map_err(|_| publish_err(&self.localizer))
-            .and_then(|r| r.map_err(|error| to_runtime_err(&self.localizer, error)));
+        .map_err(|error| command_err(&localizer, error))?;
+        let result = rr
+            .await
+            .map_err(|_| publish_err(&localizer))
+            .and_then(|result| result.map_err(|error| to_runtime_err(&localizer, error)));
         if result.is_ok() {
-            let _ = self.worker.send(Callback::Subscribe(
-                self.on_subscribe.clone(),
+            let _ = worker.send(Callback::Subscribe(
+                on_subscribe,
                 filter,
                 options.qos.bits(),
             ));
@@ -64,41 +121,43 @@ impl AsyncClient {
         result
     }
 
-    /// Subscribe to multiple filters; extraction and QoS errors raise before submission, and engine failures return False per filter.
+    /// Await a batch of subscriptions; extraction and QoS errors raise before submission, and engine failures return False per filter.
     #[pyo3(signature = (filters))]
-    fn subscribe_many(
-        &self,
-        py: Python,
+    async fn subscribe_many(
+        slf: Py<Self>,
         filters: Vec<(String, PySubscribeOptions)>,
     ) -> PyResult<Vec<bool>> {
+        let (state, localizer, on_subscribe, worker) = capture(&slf, |client| {
+            (
+                Arc::clone(&client.state),
+                client.localizer.clone(),
+                Arc::clone(&client.on_subscribe),
+                Arc::clone(&client.worker),
+            )
+        })?;
+        drop(slf);
         let filters = filters
             .into_iter()
             .map(|(filter, options)| {
                 options
-                    .validate(&self.localizer)
+                    .validate(&localizer)
                     .map(|options| (filter, options))
             })
             .collect::<PyResult<Vec<_>>>()?;
-        let tx = self
-            .cmd_tx
-            .as_ref()
-            .ok_or_else(|| publish_err(&self.localizer))?;
+        let tx = command_tx(&state, &localizer)?;
         let mut results = Vec::with_capacity(filters.len());
         for (filter, options) in filters {
-            let (rt, rr) = std::sync::mpsc::channel::<Result<(), AnyError>>();
+            let (rt, rr) = tokio::sync::oneshot::channel();
             tx.try_send(PycCommand::Subscribe {
                 filter: filter.clone(),
                 options,
-                reply: Some(rt),
+                reply: Some(Reply::Async(rt)),
             })
-            .map_err(|error| command_err(&self.localizer, error))?;
-            let ok = py
-                .detach(move || rr.recv())
-                .map_err(|_| publish_err(&self.localizer))?
-                .is_ok();
+            .map_err(|error| command_err(&localizer, error))?;
+            let ok = rr.await.map_err(|_| publish_err(&localizer))?.is_ok();
             if ok {
-                let _ = self.worker.send(Callback::Subscribe(
-                    self.on_subscribe.clone(),
+                let _ = worker.send(Callback::Subscribe(
+                    on_subscribe.clone(),
                     filter,
                     options.qos.bits(),
                 ));
@@ -108,62 +167,20 @@ impl AsyncClient {
         Ok(results)
     }
 
-    /// Wait up to ten seconds for the matching successful UNSUBACK; rejection or disconnect raises.
-    fn unsubscribe(&self, py: Python, filter: String) -> PyResult<()> {
-        let tx = self
-            .cmd_tx
-            .as_ref()
-            .ok_or_else(|| publish_err(&self.localizer))?;
-        let (rt, rr) = std::sync::mpsc::channel::<Result<(), AnyError>>();
+    /// Await successful UNSUBACK; rejection, disconnect, or a ten-second wait timeout raises.
+    async fn unsubscribe(slf: Py<Self>, filter: String) -> PyResult<()> {
+        let (state, localizer) = capture(&slf, |client| {
+            (Arc::clone(&client.state), client.localizer.clone())
+        })?;
+        drop(slf);
+        let tx = command_tx(&state, &localizer)?;
+        let (rt, rr) = tokio::sync::oneshot::channel();
         tx.try_send(PycCommand::Unsubscribe {
             filter,
-            reply: Some(rt),
+            reply: Some(Reply::Async(rt)),
         })
-        .map_err(|error| command_err(&self.localizer, error))?;
-        py.detach(move || rr.recv())
-            .map_err(|_| publish_err(&self.localizer))
-            .and_then(|r| r.map_err(|error| to_runtime_err(&self.localizer, error)))
-    }
-}
-
-impl AsyncClient {
-    pub(super) fn send_publish(
-        &self,
-        py: Python,
-        topic: String,
-        payload: Vec<u8>,
-        qos: u8,
-        retain: bool,
-        props: Vec<(String, String)>,
-    ) -> PyResult<u8> {
-        // Reject invalid QoS synchronously with the same ValueError used by
-        // subscribe and Message, instead of a background RuntimeError.
-        mqtt_proto::qos::QoS::parse_strict(qos).map_err(|source| {
-            pyo3::exceptions::PyValueError::new_err(crate::localization::qos_message(
-                &self.localizer,
-                "py-invalid-qos",
-                qos,
-                &source,
-            ))
-        })?;
-        let tx = self
-            .cmd_tx
-            .as_ref()
-            .ok_or_else(|| publish_err(&self.localizer))?;
-        let (rt, rr) = std::sync::mpsc::channel::<Result<PublishResult, AnyError>>();
-        tx.try_send(PycCommand::Publish {
-            topic,
-            payload,
-            qos,
-            retain,
-            props,
-            reply: Some(rt),
-        })
-        .map_err(|error| command_err(&self.localizer, error))?;
-        let status = py
-            .detach(move || rr.recv())
-            .map_err(|_| publish_err(&self.localizer))?
-            .map_err(|error| to_runtime_err(&self.localizer, error))?;
-        Ok(crate::command::publish_status(status))
+        .map_err(|error| command_err(&localizer, error))?;
+        let result = rr.await.map_err(|_| publish_err(&localizer))?;
+        result.map_err(|error| to_runtime_err(&localizer, error))
     }
 }

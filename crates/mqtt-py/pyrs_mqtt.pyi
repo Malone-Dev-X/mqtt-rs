@@ -1,8 +1,9 @@
 """Public Python API, manually synchronized with the Rust bindings.
 
-Clients use a background Tokio runtime. Blocking calls release Python while
-waiting and can be wrapped with asyncio.to_thread by asyncio applications.
-Build with maturin build or install with pip install .
+Clients use a background Tokio runtime. The synchronous Client releases Python
+while waiting; AsyncClient I/O methods and Events.next() are native asyncio
+awaitables without to_thread wrappers. Build with maturin build or install with
+pip install .
 """
 
 import builtins
@@ -242,26 +243,33 @@ class Client:
         ...
 
 class Events:
-    """Blocking event stream created by AsyncClient.events().
+    """Asynchronous event stream created by AsyncClient.events().
 
-    It is not directly constructible; asyncio hosts should wrap next with
-    asyncio.to_thread.
+    It is not directly constructible. Await next() or consume it with
+    async for; cancelling a pending wait does not discard queued events.
     """
 
-    def next(self) -> Optional[Message]:
+    async def next(self) -> Optional[Message]:
         """Wait for an event, returning None when the engine channel closes.
 
         A background disconnect yields an empty Message. Connect and publish use callbacks.
         """
         ...
+    def __aiter__(self) -> 'Events':
+        """Return this asynchronous iterator."""
+        ...
+    async def __anext__(self) -> Message:
+        """Await the next event; raise StopAsyncIteration after the channel closes."""
+        ...
 
 class AsyncClient:
-    """Background MQTT engine with blocking command bridges and an event stream.
+    """Background MQTT engine with native asyncio awaitables and an event stream.
 
-    Wrap blocking methods with asyncio.to_thread in asyncio applications.
-    Keyword-only language has the same choices, English default, immutable
-    snapshot, and automatic discovery rules as Client.language. Arbitrary
-    callback exceptions and interpreter conversion errors are not translated.
+    Connection and I/O methods are coroutines; configuration, callback
+    accessors, properties, and events() remain synchronous. Keyword-only
+    language has the same choices, English default, immutable snapshot, and
+    automatic discovery rules as Client.language. Arbitrary callback exceptions
+    and interpreter conversion errors are not translated.
     """
 
     def __init__(
@@ -282,8 +290,8 @@ class AsyncClient:
     def language(self) -> str:
         """Read-only resolved tag: en or zh-CN, snapshotted during construction."""
         ...
-    def connect(self, uri: str, client_id: Optional[str]) -> None:
-        """Initialize the background engine; on_connect confirms the network handshake."""
+    async def connect(self, uri: str, client_id: Optional[str]) -> None:
+        """Await background engine initialization; on_connect confirms the network handshake."""
         ...
     def username_pw_set(self, username: str, password: Optional[str]) -> None:
         """Set authentication credentials before connecting."""
@@ -335,28 +343,28 @@ class AsyncClient:
     ) -> None:
         """Set optional TLS CA, client certificate, and private key PEM bytes."""
         ...
-    def publish(self, topic: str, payload: bytes, qos: int = 0, retain: bool = False) -> Literal[0, 1]:
-        """Accept through the blocking bridge: 0 online or 1 queued offline; completion uses on_publish."""
+    async def publish(self, topic: str, payload: bytes, qos: int = 0, retain: bool = False) -> Literal[0, 1]:
+        """Await command acceptance: 0 online or 1 queued offline; completion uses on_publish."""
         ...
-    def publish_properties(
+    async def publish_properties(
         self, topic: str, payload: bytes, qos: int, retain: bool, properties: list[Tuple[str, str]]
     ) -> Literal[0, 1]:
-        """Publish with explicit MQTT 5 User Properties."""
+        """Await publication with explicit MQTT 5 User Properties."""
         ...
-    def subscribe(self, filter: str, options: _Options) -> None:
-        """Subscribe to a filter with MQTT 5 options; wait for the matching successful SUBACK."""
+    async def subscribe(self, filter: str, options: _Options) -> None:
+        """Await subscription and the matching successful SUBACK."""
         ...
-    def subscribe_many(self, filters: list[Tuple[str, _Options]]) -> list[bool]:
-        """Subscribe to multiple filters; extraction and QoS errors raise before submission, and engine failures return False per filter."""
+    async def subscribe_many(self, filters: list[Tuple[str, _Options]]) -> list[bool]:
+        """Await a batch of subscriptions; extraction and QoS errors raise before submission, and engine failures return False per filter."""
         ...
-    def unsubscribe(self, filter: str) -> None:
-        """Wait for successful UNSUBACK; rejection, disconnect, or a ten-second wait timeout raises."""
+    async def unsubscribe(self, filter: str) -> None:
+        """Await successful UNSUBACK; rejection, disconnect, or a ten-second wait timeout raises."""
         ...
-    def disconnect(self) -> None:
-        """Wait for network/driver shutdown and close the event stream."""
+    async def disconnect(self) -> None:
+        """Await shutdown (up to three seconds), close the event stream, and invoke disconnect callbacks."""
         ...
     def events(self) -> Events:
-        """Take the event stream once; a second call raises RuntimeError."""
+        """Take the asynchronous event stream once; a second call on a live client raises RuntimeError."""
         ...
 
 class _PublishNamespace:

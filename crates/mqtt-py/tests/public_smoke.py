@@ -16,10 +16,11 @@ async def round_trip(broker_uri: str, protocol: str, client_kind: str) -> None:
     root = f'mqtt-rs/smoke/{run}'
     received: queue.Queue[pyrs_mqtt.Message] = queue.Queue()
     peer_received: queue.Queue[pyrs_mqtt.Message] = queue.Queue()
-    client = pyrs_mqtt.Client(broker_uri, client_id=f'mqr{run}s') if client_kind == 'sync' else pyrs_mqtt.AsyncClient()
+    is_async = client_kind == 'async'
+    client = pyrs_mqtt.AsyncClient() if is_async else pyrs_mqtt.Client(broker_uri, client_id=f'mqr{run}s')
     peer = pyrs_mqtt.Client(broker_uri, client_id=f'mqr{run}p')
     peer.set_on_message(peer_received.put)
-    if client_kind == 'sync':
+    if not is_async:
         client.set_on_message(received.put)
     # A slow TLS handshake must not consume the SUBACK deadline.
     client_ready = threading.Event()
@@ -30,33 +31,45 @@ async def round_trip(broker_uri: str, protocol: str, client_kind: str) -> None:
         current.set_protocol_version(protocol)
         current.set_connect_timeout(30)
     try:
-        if client_kind == 'sync':
-            client.connect()
-        else:
-            client.connect(broker_uri, f'mqr{run}a')
+        if is_async:
+            await client.connect(broker_uri, f'mqr{run}a')
             events = client.events()
+        else:
+            client.connect()
         peer.connect()
         ready = await asyncio.gather(*(asyncio.to_thread(event.wait, 30) for event in (client_ready, peer_ready)))
         assert all(ready), f'CONNACK timeout for {broker_uri} (client, peer): {ready}'
-        client.subscribe(f'{root}/client/#', {'qos': 2})
+        if is_async:
+            await client.subscribe(f'{root}/client/#', {'qos': 2})
+        else:
+            client.subscribe(f'{root}/client/#', {'qos': 2})
         peer.subscribe(f'{root}/peer/#', {'qos': 2})
         # Publish from another connection immediately after subscribe returns, without extra waits.
         for qos in (0, 1, 2):
             payload = f'public-smoke-qos-{qos}'.encode()
             topic = f'{root}/client/{qos}'
             assert peer.publish(topic, payload, qos=qos, retain=False) == 0
-            if client_kind == 'sync':
-                message = await asyncio.to_thread(received.get, True, 8)
+            if is_async:
+                message = await asyncio.wait_for(events.next(), timeout=8)
             else:
-                message = await asyncio.wait_for(asyncio.to_thread(events.next), timeout=8)
+                message = await asyncio.to_thread(received.get, True, 8)
             assert message is not None
             assert (message.topic, message.payload, message.qos, message.retain) == (topic, payload, qos, False)
             topic = f'{root}/peer/{qos}'
-            assert client.publish(topic, payload, qos=qos, retain=False) == 0
+            if is_async:
+                assert await client.publish(topic, payload, qos=qos, retain=False) == 0
+            else:
+                assert client.publish(topic, payload, qos=qos, retain=False) == 0
             message = await asyncio.to_thread(peer_received.get, True, 8)
             assert (message.topic, message.payload, message.qos, message.retain) == (topic, payload, qos, False)
-        client.unsubscribe(f'{root}/client/#')
+        if is_async:
+            await client.unsubscribe(f'{root}/client/#')
+        else:
+            client.unsubscribe(f'{root}/client/#')
         peer.unsubscribe(f'{root}/peer/#')
     finally:
-        client.disconnect()
+        if is_async:
+            await client.disconnect()
+        else:
+            client.disconnect()
         peer.disconnect()

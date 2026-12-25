@@ -7,6 +7,7 @@ import threading
 
 import pytest
 
+from async_support import run_call
 from publish_support import complete, connected, publication
 from control_peer import recv_packet
 
@@ -17,7 +18,7 @@ def exercise(kind, command):
 
         def callback(_message):
             if command == 'unsubscribe':
-                client.unsubscribe('callback/commands')
+                run_call(client.unsubscribe, 'callback/commands')
             else:
                 client.set_on_publish(None)
             returned.set()
@@ -25,7 +26,7 @@ def exercise(kind, command):
         client.set_on_publish(callback)
         for index in range(2 if command == 'unsubscribe' else 1):
             returned.clear()
-            assert client.publish('callback/commands', bytes([index]), 1) == 0
+            assert run_call(client.publish, 'callback/commands', bytes([index]), 1) == 0
             packet_id = publication(conn, 1)
             complete(conn, 1, packet_id)
             if command == 'unsubscribe':
