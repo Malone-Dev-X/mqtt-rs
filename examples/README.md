@@ -8,7 +8,7 @@
 | `bench_mpub.sh` | bash | 多发布进程 QoS0 吞吐门禁（N 进程并发打 broker，汇总 msg/s + p99） | WSL/Linux；release 构建；可用 `MQTT_BIN` / `MQTT_BENCH_LOG_DIR` 覆盖默认路径 |
 | `interop_paho.py` | Python | paho-mqtt ↔ 本仓 broker 互操作（明文 18883 + TLS 18884 双通道） | WSL/Linux；`pip install paho-mqtt`；双端口 broker；CA 默认用仓库测试证书，可用 `MQTT_CA_CERT` 覆盖 |
 | `python/sync_example.py` | Python | 同步 `Client`（Paho 风格：`on_message` 回调 + 订阅/发布） | 安装 wheel（`maturin build` + `uv pip install`）+ 本地 1883 broker |
-| `python/async_example.py` | Python | `AsyncClient` + `Events`（阻塞 `next()` 经 `asyncio.to_thread` 消费） | 同上 |
+| `python/async_example.py` | Python | `AsyncClient` + `Events`（原生 `await next()`／`async for`） | 同上 |
 | `python/pub_sub_retain.py` | Python | 保留消息（paho `pub_sub_retain`：保留值 → 新订阅即得 → 空载荷清除） | 同上（1883） |
 | `python/pub_sub_lwt.py` | Python | 遗嘱（paho `pub_sub_lwt`：子进程异常退出 → broker 代理发布 will） | 同上（1883） |
 | `python/pub_sub_shared.py` | Python | 共享订阅（`$share/<group>/<topic>` 组内 round-robin 择一，任务队列范式） | 同上（1883） |

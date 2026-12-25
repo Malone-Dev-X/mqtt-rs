@@ -15,20 +15,29 @@ Descriptions here are maintained separately from canonical English runtime docst
 
 ### Connection and waiting semantics
 
-`Client.connect()` and `AsyncClient.connect()` wait for background runtime/engine
-initialization, not necessarily a successful broker CONNACK. Use `on_connect` to
-observe successful network connection. `connect_timeout` limits the initialization
-result wait, not the total network handshake duration.
+`Client.connect()` blocks and `await AsyncClient.connect(...)` awaits background
+runtime/engine initialization, not necessarily a successful broker CONNACK. Use
+`on_connect` to observe successful network connection. `connect_timeout` limits the
+initialization result wait, not the total network handshake duration.
+
+`AsyncClient` I/O methods are native asyncio coroutines:
+`await client.connect(...)`, `publish()`, `publish_properties()`, `subscribe()`,
+`subscribe_many()`, `unsubscribe()`, and `disconnect()`. Configuration, callback
+accessors, read-only properties, and `events()` remain synchronous. The synchronous
+`Client` remains the blocking facade with Paho-style loop methods.
 
 Subscriptions and unsubscriptions wait for matching successful SUBACK and UNSUBACK,
 respectively; rejection, connection loss, malformed reason counts, or a 10-second
 acknowledgment wait timeout raises. MQTT 5 No Subscription Existed also succeeds.
 The background pump continues receiving messages during either wait.
-`Events.next()` blocks until a message arrives
-or the stream closes (`None`). Use `asyncio.to_thread` for blocking operations in asyncio.
+`await events.next()` waits until a message arrives, a background disconnect yields
+an empty `Message`, or the stream closes (`None`). `async for message in events`
+yields the same events and ends cleanly when the stream closes; breaking the loop
+does not close the stream. Cancelling or timing out a pending `next()` does not
+discard queued events, and awaiting never blocks the asyncio event loop.
 
-`publish()` and `publish_properties()` return acceptance status: 0 online or 1 queued
-offline. They do not wait for acknowledgment. `on_publish(Message)` runs on the
+`await AsyncClient.publish()` / `publish_properties()` and blocking `Client.publish()`
+return acceptance status: 0 online or 1 queued offline. They do not wait for acknowledgment. `on_publish(Message)` runs on the
 background event path after a successful QoS 0 write, QoS 1 PUBACK, or QoS 2 PUBCOMP;
 PUBREC alone and rejected publications never report success. The callback preserves
 the original topic, payload, QoS, retain flag, and User Properties. Duplicate ACKs
@@ -62,12 +71,18 @@ queue holds at most 256 queued items and 64 MiB; overflow closes the engine.
 Background callbacks execute serially on a separate native worker and may call
 client commands. One executing callback is outside the queued budget.
 
-`disconnect()` waits up to three seconds for network and driver shutdown, wakes
-`loop_forever()` and closes the event stream after queued events are consumed.
-The same client can connect again after shutdown. Pending background callbacks
-are discarded; an executing callback cannot be cancelled and may retain its
-worker until it returns. Explicit disconnect callbacks run on the caller's thread
-after driver completion, so their own execution time is controlled by the application.
+`disconnect()` (and `await AsyncClient.disconnect()`) waits up to three seconds for
+network and driver shutdown, wakes `loop_forever()` and closes the event stream after
+queued events are consumed. The same client can connect again after shutdown. Pending
+background callbacks are discarded; an executing callback cannot be cancelled and may
+retain its worker until it returns. Explicit disconnect callbacks run after driver
+completion, so their own execution time is controlled by the application.
+
+Cancelling a pending publish/subscribe/unsubscribe await raises `asyncio.CancelledError`
+(or `asyncio.TimeoutError` from `asyncio.wait_for`) without recalling an MQTT packet
+already submitted; the connection remains usable. Cancelling `connect()` stops the
+attempted background driver and allows a later connect. Cancelling `disconnect()` does
+not stop shutdown; a later `disconnect()` awaits its completion.
 
 `publish.single()` and `publish.multiple()` wait for the successful QoS 0 write,
 QoS 1 PUBACK or QoS 2 PUBCOMP before disconnecting. Their `connect_timeout`
@@ -83,8 +98,9 @@ All `SubscribeOptions` dictionary keys are optional. Both clients accept
 `subscribe_many()` validates argument extraction and QoS before sending the batch.
 Engine failures return `False` for the affected filter. `on_subscribe` reports requested QoS.
 Retain Handling accepts 0, 1 or 2. Shared subscriptions reject No Local.
-`Events.next()` yields an empty `Message` on background disconnect. Connection and publication
-completion use callbacks. Closing the channel returns `None`.
+`await Events.next()` yields an empty `Message` on background disconnect. Connection and
+publication completion use callbacks. Closing the channel returns `None`; `async for`
+raises no error at closure and simply finishes iteration.
 
 ### Language and error boundaries
 

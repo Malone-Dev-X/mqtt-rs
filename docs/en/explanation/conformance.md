@@ -351,6 +351,7 @@ the previous generator dependency was removed. Documentation reads that stub at 
 | A3 one-shot single/multiple | Temporary Client connect→publish→disconnect, connect_timeout | `test_a3_helpers.py`, 10 cases |
 | A4 `$SYS/#` | `sys_topic.rs` + four broker_shared atomics | `sys_topic_subscribable_and_delivers_metrics` |
 | A5 MQTT 3.1 `MQIsdp` /3 | `ProtocolVersion::V31`, illegal protocol-name/level pairs rejected; codec v3 body without properties, version preserved | `version_negotiation`, `v31_connect_wire_probe`, `mqtt31_client_connect_and_roundtrip` |
+| A6 Native asyncio client | `AsyncClient` connect/publish/publish_properties/subscribe/subscribe_many/unsubscribe/disconnect are native coroutines; `Events.next()` is awaitable and `Events` supports `async for`; sync configuration/accessors and `Client` unchanged | `test_async_client.py`, `test_async_awaitables.py`, `test_suback.py`, `test_unsuback.py`, `test_i18n.py`: await/async-for round trips, loop responsiveness, cancellation/timeout, concurrent gather, reconnect, and localized errors |
 | Exception cause chains across threads | Typed `AnyError` (`Box<dyn Error + Send + Sync>`) replaces String channel payloads; `attach_cause_chain`, runtime/connection adapters | `runtime_err_carries_source_chain` two-level `__cause__`; `test_single_invalid_qos_error_cause_chain` RuntimeError plus protocol cause |
 
 !!! note "Historical acceptance and environment"

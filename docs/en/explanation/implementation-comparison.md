@@ -63,14 +63,15 @@ implementation, loop ownership, and completion semantics.
 | Network loop | `loop_start`, `loop_forever`, or external-loop integration | Background driver; network callbacks can run on background threads, some callbacks on API-call paths |
 | Subscription completion | `(result, mid)` return; matching `on_subscribe` confirms SUBACK | Waits for successful matching SUBACK; rejection, disconnect, or 10-second timeout raises |
 | Publication callback | QoS 1/2 `on_publish` after PUBACK/PUBCOMP | Background `on_publish(Message)` after a successful QoS 0 write, QoS 1 PUBACK, or QoS 2 PUBCOMP; publish returns acceptance status |
-| asyncio | Socket callbacks, `loop_read/write/misc`, asyncio examples | `AsyncClient.connect/subscribe/publish` and `Events.next` block; use `asyncio.to_thread` |
+| asyncio | Socket callbacks, `loop_read/write/misc`, asyncio examples | Native asyncio coroutines for `AsyncClient.connect/publish/subscribe/subscribe_many/unsubscribe/disconnect` and `Events.next()`/`async for`; synchronous configuration accessors and blocking `Client` remain |
 | Transports | TCP/TLS/WebSocket and Unix sockets on some platforms | TCP/TLS/WebSocket layer; local Python TCP/TLS/mTLS tests and the public TCP/TLS/WS/WSS matrix (72/72 on 2026-12-14) in [interop](interop.md) |
 | State after process restart | Officially, `clean_session=False` state is memory-only | Pending client exchanges/queues survive network reconnects in memory; Session Present resumes phases/IDs, a new session republishes messages; broker redb does not persist client state |
 | Package/platform | Established independent ecosystem; check release-specific support | Candidate locally tested on Windows CPython 3.9 and 3.15t; Linux/macOS artifacts unverified |
 
 Migrate constructor parameters, callbacks, returns, exceptions, and completion
 timing individually. Paho `MQTT_ERR_SUCCESS` is not broker subscription acceptance;
-the name `AsyncClient` does not mean every method is awaitable.
+`AsyncClient` exposes awaitable I/O methods and events while its configuration,
+callback accessors, and synchronous `Client` facade keep their blocking surface.
 
 QoS 2 handling or one passing test does not establish application end-to-end
 exactly-once behavior across arbitrary crashes. No common workload/hardware

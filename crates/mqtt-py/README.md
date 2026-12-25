@@ -63,10 +63,13 @@ Set the protocol before connecting. Invalid version strings raise `ValueError`.
 
 ## asyncio integration
 
-`AsyncClient` supplies a background driver and an `Events` message stream.
-Its `connect`, `subscribe` and `publish` methods are synchronous. Run blocking
-operations and `Events.next()` through `asyncio.to_thread` when the event loop
-must remain responsive. `Events.next()` returns `None` after the stream closes.
+`AsyncClient` supplies a background driver, native asyncio coroutine methods
+(`connect`, `publish`, `publish_properties`, `subscribe`, `subscribe_many`, `unsubscribe`,
+and `disconnect`), and an asynchronous `Events` message stream. Configuration and
+callback accessors remain synchronous. Await `Events.next()` or iterate with
+`async for`; `await events.next()` returns `None` after the stream closes, and a
+background disconnect yields an empty `Message`. Cancelling a pending `next()` does
+not discard queued events.
 
 ## Diagnostic language
 

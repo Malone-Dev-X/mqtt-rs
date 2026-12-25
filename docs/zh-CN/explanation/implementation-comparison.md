@@ -62,14 +62,14 @@ Actix 编解码器发布版本的元数据较旧，不足以证明整个 Actix M
 | 网络循环 | 应用使用 `loop_start()`、`loop_forever()` 或外部循环接口 | 后台驱动处理网络和事件；网络事件可触发后台回调，部分回调在 API 调用路径触发 |
 | 订阅完成 | `subscribe()` 返回 `(result, mid)`；通过 `on_subscribe` 的相同 `mid` 确认 SUBACK | `subscribe()` 等待匹配的成功 SUBACK；拒绝、断连或 10 秒超时会报错 |
 | 发布完成回调 | QoS 1／2 的 `on_publish` 在收到 PUBACK／PUBCOMP 后触发 | `on_publish(Message)` 在后台于 QoS 0 成功写出、QoS 1 成功 PUBACK 或 QoS 2 成功 PUBCOMP 后触发；publish 返回接收状态 |
-| asyncio | 提供 socket 回调与 `loop_read/write/misc` 接入外部循环，有 asyncio 示例 | 当前 `AsyncClient.connect/subscribe/publish` 仍为同步方法；需要时用 `asyncio.to_thread`，`Events.next()` 也是阻塞读取 |
+| asyncio | 提供 socket 回调与 `loop_read/write/misc` 接入外部循环，有 asyncio 示例 | `AsyncClient` 的 connect/publish/subscribe/subscribe_many/unsubscribe/disconnect 为原生 asyncio 协程，`Events.next()` 可 await 且支持 `async for`；配置访问器与阻塞 `Client` 保持同步外观 |
 | 传输 | 官方提供 TCP、TLS、WebSocket 及部分平台 Unix socket 支持 | 传输层有 TCP／TLS／WebSocket；本地 Python TCP、TLS、mTLS 有测试，公网 TCP／TLS／WS／WSS 矩阵（2026-12-14，72/72）见[互操作](interop.md) |
 | 进程重启后的客户端状态 | 官方列明 `clean_session=False` 会话仅保存在内存，重建进程会丢失 | 客户端在内存中跨网络重连保留未完成交换与队列；Session Present 恢复阶段／编号，新会话重新发布应用消息；broker redb 不提供客户端磁盘持久化 |
 | 包与平台 | 成熟的独立 Python 客户端生态；具体版本需按官方发布说明核对 | 当前候选本地验证 Windows CPython 3.9 与 3.15t；Linux／macOS 产物尚待验证 |
 
 方法名称相似不代表可以直接替换。构造参数、回调签名、返回值、异常与订阅完成时机
-需要逐项迁移；尤其不能把 Paho 的 `MQTT_ERR_SUCCESS` 返回值当成 broker 已接受订阅，
-也不能把本项目的 `AsyncClient` 名称理解为所有方法均可直接 `await`。
+需要逐项迁移；尤其不能把 Paho 的 `MQTT_ERR_SUCCESS` 返回值当成 broker 已接受订阅。
+`AsyncClient` 的 I/O 与事件接口可 await，配置、回调访问器及同步 `Client` 保持原有同步外观。
 
 客户端 QoS 2 处理和单次测试通过都不能证明应用端在任意崩溃后仍有端到端恰好一次保证。
 两者之间也没有统一工作负载、硬件和参数下的性能数据，因此本页不比较吞吐或延迟高低。

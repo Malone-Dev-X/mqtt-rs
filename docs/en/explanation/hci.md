@@ -71,13 +71,16 @@ individual fields. See [configuration files](../guides/configuration.md).
 ### 6. Python API expectations
 
 `Client` supplies synchronous methods and Paho-style loop/callback registration;
-`AsyncClient` integrates a blocking event stream with asyncio. Both expose
-connect/publish/subscribe/unsubscribe/disconnect and the documented message model
-`Message{topic,payload,qos,retain,properties}`. The bridge releases the GIL via
-`Python::detach` for blocking waits and attaches for callbacks. `connect()` waits
-for engine initialization; `on_connect` confirms the network handshake. Subscribe
-waits for a matching successful SUBACK. Keyword-only `language="en"` snapshots
-client diagnostics; read-only `language` exposes the resolved choice.
+`AsyncClient` exposes native asyncio coroutines for connect, publish, subscribe,
+unsubscribe, and disconnect, plus an `Events` stream with awaitable `next()` and
+`async for`. Configuration and callback accessors remain synchronous. Both expose
+the documented message model `Message{topic,payload,qos,retain,properties}`.
+The synchronous bridge releases the GIL via `Python::detach` for blocking waits;
+asyncio coroutines never hold the GIL across await and attach for callbacks.
+Awaiting `connect()` waits for engine initialization; `on_connect` confirms the
+network handshake. Awaiting subscribe waits for a matching successful SUBACK.
+Keyword-only `language="en"` snapshots client diagnostics; read-only `language`
+exposes the resolved choice.
 
 ### 7. Defects found and fixed (historical)
 

@@ -34,8 +34,11 @@ make them public APIs. Rustdoc remains the comprehensive member-level reference.
 
 `Client` supports connect/publish/subscribe/subscribe_many/unsubscribe/disconnect,
 Paho-style loop methods, callback setters, TLS, timeout/backoff, credentials, and
-Will configuration. `AsyncClient` methods remain synchronous; `Events.next()` is
-blocking. One-shot helpers are available as `pyrs_mqtt.publish.single/multiple`.
+Will configuration. `AsyncClient` exposes native asyncio coroutines for
+connect/publish/publish_properties/subscribe/subscribe_many/unsubscribe/disconnect;
+configuration, callback accessors, properties, and `events()` remain synchronous.
+`Events.next()` is awaitable and `Events` supports `async for`. One-shot helpers are
+available as `pyrs_mqtt.publish.single/multiple`.
 The authoritative signatures and every
 member's paired description are in the [Python reference](python.md).
 

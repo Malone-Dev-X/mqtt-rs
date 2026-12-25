@@ -32,8 +32,10 @@ status: new
 ### Python 边界
 
 `Client` 支持 connect/publish/subscribe/subscribe_many/unsubscribe/disconnect、Paho 风格循环方法、
-回调设置、TLS、超时／退避、凭据及遗嘱。`AsyncClient` 的方法仍为同步调用，`Events.next()`
-为阻塞读取。一次性辅助函数通过 `pyrs_mqtt.publish.single/multiple` 调用。
+回调设置、TLS、超时／退避、凭据及遗嘱。`AsyncClient` 的
+connect/publish/publish_properties/subscribe/subscribe_many/unsubscribe/disconnect 为原生
+asyncio 协程；配置、回调访问器、属性与 `events()` 保持同步。`Events.next()` 为可 await 方法，
+`Events` 支持 `async for`。一次性辅助函数通过 `pyrs_mqtt.publish.single/multiple` 调用。
 唯一签名来源与每个成员的中英说明见 [Python 参考](python.md)。
 
 构建：`maturin build -m crates/mqtt-py/Cargo.toml`；安装兼容 wheel：

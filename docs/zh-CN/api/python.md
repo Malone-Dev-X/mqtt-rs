@@ -15,16 +15,24 @@ status: new
 
 ### 连接与等待语义
 
-`Client.connect()` 与 `AsyncClient.connect()` 等待后台运行时和引擎初始化，返回时不保证
-已收到 broker 的成功 CONNACK。应用可通过 `on_connect` 回调确认连接成功。
+`Client.connect()` 阻塞等待，`await AsyncClient.connect(...)` 异步等待后台运行时和引擎初始化，
+返回时不保证已收到 broker 的成功 CONNACK。应用可通过 `on_connect` 回调确认连接成功。
 当前 `connect_timeout` 限制的是初始化结果的等待时间，不是网络握手的总时限。
+
+`AsyncClient` 的 I/O 方法为原生 asyncio 协程：
+`await client.connect(...)`、`publish()`、`publish_properties()`、`subscribe()`、
+`subscribe_many()`、`unsubscribe()` 与 `disconnect()`。配置、回调访问器、只读属性与
+`events()` 保持同步。同步 `Client` 仍是带 Paho 风格循环方法的阻塞外观。
 
 订阅与退订分别等待匹配的成功 SUBACK 和 UNSUBACK；拒绝、断连、原因条目数不符或十秒
 确认等待超时均抛出异常。MQTT 5 的 No Subscription Existed 同样视为退订成功，
-两种等待期间后台事件泵均继续接收消息。`Events.next()` 会阻塞到消息到达或事件流关闭，
-asyncio 中应通过 `asyncio.to_thread` 消费。Python API 的参数与回调签名以下方类型存根为准。
+两种等待期间后台事件泵均继续接收消息。`await events.next()` 等待下一条消息、后台断连
+产生的空 `Message` 或事件流关闭后的 `None`；`async for message in events` 逐条产出并
+在通道关闭后正常结束，提前 `break` 不会关闭事件流。取消或超时等待中的 `next()` 不会
+丢失已入队事件，任何 await 都不会阻塞 asyncio 事件循环。
 
-`publish()` 与 `publish_properties()` 返回接收状态：在线为 0，离线入队为 1；调用不等待确认。
+`await AsyncClient.publish()`／`publish_properties()` 与阻塞 `Client.publish()` 返回接收状态：
+在线为 0，离线入队为 1；调用不等待确认。
 `on_publish(Message)` 在后台事件路径触发：QoS 0 成功写出后、QoS 1 收到成功 PUBACK 后、
 QoS 2 收到成功 PUBCOMP 后。PUBREC 和拒绝确认不会触发成功回调。回调保留原主题、载荷、QoS、
 retain 标志与 User Properties；重复确认不重复回调。订阅接收通过 `on_message` 或 `Events` 处理。
@@ -49,10 +57,15 @@ MQTT 5 命令使用 CONNACK 声明不可用的功能时，抛出带标准原因�
 限制为 256 条及 64 MiB，溢出关闭引擎。后台回调在独立原生线程串行执行，可重入客户端命令；
 正在执行的一条回调不计入待执行队列预算。
 
-`disconnect()` 最多等待三秒完成网络与驱动关闭，唤醒 `loop_forever()`；事件流消费完
-已入队事件后关闭。同一客户端关闭后可重新连接。待执行后台回调被丢弃，正在执行的回调
-不能强制取消，可能持续占用该线程直到返回。显式关闭回调在驱动完成后于调用方线程执行，
-其耗时由应用自身控制。
+`disconnect()`（及 `await AsyncClient.disconnect()`）最多等待三秒完成网络与驱动关闭，
+唤醒 `loop_forever()`；事件流消费完已入队事件后关闭。同一客户端关闭后可重新连接。
+待执行后台回调被丢弃，正在执行的回调不能强制取消，可能持续占用该线程直到返回。
+显式关闭回调在驱动完成后执行，其耗时由应用自身控制。
+
+取消等待中的发布／订阅／退订 await 会抛出 `asyncio.CancelledError`（或由
+`asyncio.wait_for` 抛出 `asyncio.TimeoutError`），不会撤回已提交的 MQTT 报文，连接仍可继续使用。
+取消 `connect()` 会停止本次尝试启动的后台驱动并允许稍后重新连接。取消 `disconnect()`
+不会中止关闭流程；稍后再次 `disconnect()` 会等待其完成。
 
 `publish.single()` 与 `publish.multiple()` 等待 QoS 0 成功写出、QoS 1 PUBACK 或
 QoS 2 PUBCOMP 后才关闭；其 `connect_timeout` 参数限制整个连接与发布等待过程，默认十秒。
@@ -62,8 +75,8 @@ QoS 2 PUBCOMP 后才关闭；其 `connect_timeout` 参数限制整个连接与�
 `Client` 的 `client_id`、`session_expiry_interval`、`receive_maximum`、`max_packet_size` 和 `topic_alias_max` 只读。
 `Message` 的 QoS 和订阅的 Retain Handling 均只接受 0、1、2。共享订阅禁止 No Local。
 `subscribe_many()` 在整批提交前检查参数转换和 QoS，引擎执行失败的项返回 `False`。
-`on_subscribe` 报告请求的 QoS。`Events.next()` 在后台断开时返回空 `Message`，通道关闭时返回 `None`。
-连接成功和发布完成通过回调通知。
+`on_subscribe` 报告请求的 QoS。`await Events.next()` 在后台断开时返回空 `Message`，通道关闭时返回 `None`；
+`async for` 在通道关闭时正常结束而不报错。连接成功和发布完成通过回调通知。
 `SubscribeOptions` 字典的全部键均可省略。两种客户端均支持仅指定 CA 的
 `tls_set(ca_pem=...)`，`cert_pem`、`key_pem` 默认为 `None`。
 
