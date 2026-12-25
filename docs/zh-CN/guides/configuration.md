@@ -18,9 +18,9 @@ status: new
 
 向 `mqtt broker` 传入 `--config broker.toml`。缺失字段采用 `BrokerConfig::default()`。
 命令行显式给出的 `--listen`、`--max-clients`、`--max-packet-size`、`--auth-file`、
-`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca` 与 `--publish-rate-limit-*`
-会覆盖对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用 `require_auth`。
-配置在绑定任何监听器前校验。
+`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca`、`--publish-rate-limit-*`
+与 `--ops-listen` 会覆盖对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用
+`require_auth`。配置在绑定任何监听器前校验。
 
 持续时间字段必须使用包含 `secs` 和 `nanos` 的 TOML 内联表，不能写成整数。
 
@@ -52,6 +52,7 @@ tls_client_ca = "./certs/ca.crt"
 auth_file = "./users.json"
 acl_file = "./acl.json"
 require_auth = true
+# ops_listen = "127.0.0.1:9090"  # 启用 HTTP /metrics、/healthz 与 /readyz
 # store_backend = { redb = "data.mqtt.redb" }  # 需启用 redb-store feature
 ```
 
@@ -85,10 +86,15 @@ require_auth = true
 | `store_backend` | `"memory"` | `"memory"` 或 `{ redb = "path" }`；redb 需启用 `redb-store` feature。 |
 | `publish_rate_limit_per_conn` | 省略 | 每连接入站 PUBLISH 限速（条/秒）；省略或 0 表示关闭。 |
 | `publish_rate_limit_global` | 省略 | 全局入站 PUBLISH 限速（条/秒）；省略或 0 表示关闭。 |
+| `ops_listen` | 省略 | 可选 HTTP 运维监听地址（`IP:port`），提供 `/metrics`、`/healthz` 与 `/readyz`；启用时会安装 metrics 记录器。该端点使用明文且无鉴权：仅应绑定回环或受信网络。 |
 | `allow_insecure_listener` | `false` | 库层监听守卫的显式豁免；CLI 在自身 `--production`／警告检查后设置它。 |
 
-无效的资源上限、缺失服务端证书／私钥配对或不安全的 `--production` 配置都会在绑定任何监听器前失败。
-凭据格式与生产守卫见[认证与 TLS](auth-tls.md)和[安全态势](../explanation/security-posture.md)。
+无效的资源上限、缺失服务端证书／私钥配对、无效的 `ops_listen` 地址、无法绑定的运维端口
+或不安全的 `--production` 配置都会在 MQTT 监听器开始服务前失败。启用
+`ops_listen`／`--ops-listen` 即使未提供 `--metrics` 也会安装 `SnapshotRecorder`；
+`--metrics` 单独使用仍只保留周期日志快照，不启动 HTTP。运维端点使用明文且无内建鉴权，
+仅应限制在回环或受信网络；它默认关闭，且不会放宽 MQTT 的 `--production` 检查。
+凭据格式与生产守卫见[认证与 TLS](auth-tls.md)、[CLI](cli.md)和[安全态势](../explanation/security-posture.md)。
 
 ### CLI 连接档案
 

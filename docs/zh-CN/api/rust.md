@@ -85,6 +85,25 @@ Session 时须选择对应版本。`max_packet_size(max)` builder 和
 `SessionError` 和 `ClientError` 新增同名变体。下游穷举匹配和字段模式可能需要更新。
 CLI 与 Python 沿用已有错误／异常路径提供本地化诊断，行为见[资源上限与重连](../explanation/architecture.md#_5)。
 
+### 运维 HTTP API
+
+`BrokerConfig.ops_listen: Option<SocketAddr>`（默认 `None`；TOML `ops_listen`；CLI
+`--ops-listen <ADDR>`）配置可选 HTTP 运维地址。CLI 在启用该地址时即使没有 `--metrics`
+也会安装全局 metrics 记录器，并在 MQTT 监听器开始服务前绑定运维端口；无效地址与绑定失败
+会输出 stderr 诊断并终止启动。
+
+`mqtt_broker::ops::serve(listener, shared, recorder)` 通过有界 HTTP/1.1 提供
+`GET/HEAD /metrics`、`/healthz` 与 `/readyz`（请求头字节上限、每连接超时与并发上限）。
+`/metrics` 以 Prometheus 文本格式渲染已记录的 `mqtt_*` 序列与实时 `$SYS` 样本；
+`/healthz` 运行期间返回 200；`/readyz` 在 `BrokerShared::request_shutdown()` 后返回 503。
+该服务使用明文且无鉴权，仅应绑定回环或受信网络。调用方按 broker 生命周期启动并取消任务。
+未安装全局 `SnapshotRecorder` 的库调用方可传入 `SnapshotRecorder::new()`，健康检查与
+`$SYS` 样本仍可用。
+
+`SnapshotRecorder::snapshot()` 的键是含排序标签的规范序列标识
+（`name{label="value",...}`），仅标签不同的序列保持独立。运维端点按 Prometheus 规则转义
+标签值，使用 `# TYPE` 分组 counter、gauge 与 summary 形式的直方图，并按确定性顺序输出。
+
 ### 类型化错误详情与源码兼容性
 
 库错误通过 `thiserror` 保留类型变体和原始 `source()` 原因链。CLI 命令失败由独立的安全

@@ -18,9 +18,9 @@ status: new
 Pass `--config broker.toml` to `mqtt broker`. Missing fields use `BrokerConfig::default()`.
 CLI options that are present override matching TOML values: `--listen`, `--max-clients`,
 `--max-packet-size`, `--auth-file`, `--acl-file`, `--tls-cert`, `--tls-key`,
-`--tls-client-ca`, and `--publish-rate-limit-*` replace the corresponding fields.
-A non-empty `auth_file` or `--auth-file` enables `require_auth`. Configuration is validated
-before listeners bind.
+`--tls-client-ca`, `--publish-rate-limit-*`, and `--ops-listen` replace the corresponding
+fields. A non-empty `auth_file` or `--auth-file` enables `require_auth`. Configuration is
+validated before listeners bind.
 
 Duration fields use a TOML inline table with `secs` and `nanos`, not an integer.
 
@@ -52,6 +52,7 @@ tls_client_ca = "./certs/ca.crt"
 auth_file = "./users.json"
 acl_file = "./acl.json"
 require_auth = true
+# ops_listen = "127.0.0.1:9090"  # enables HTTP /metrics, /healthz, and /readyz
 # store_backend = { redb = "data.mqtt.redb" }  # requires the redb-store feature
 ```
 
@@ -85,12 +86,18 @@ require_auth = true
 | `store_backend` | `"memory"` | `"memory"` or `{ redb = "path" }`; redb requires the `redb-store` feature. |
 | `publish_rate_limit_per_conn` | omitted | Per-connection inbound PUBLISH limit in messages/second; omit or 0 disables. |
 | `publish_rate_limit_global` | omitted | Global inbound PUBLISH limit in messages/second; omit or 0 disables. |
+| `ops_listen` | omitted | Optional HTTP operations listen address (`IP:port`) serving `/metrics`, `/healthz`, and `/readyz`; enabling it installs the metrics recorder. Plaintext and unauthenticated: bind loopback or a trusted network only. |
 | `allow_insecure_listener` | `false` | Library listener-guard opt-out; the CLI sets it after its own `--production`/warning check. |
 
-Invalid resource limits, a missing TLS certificate/key pair, or an unsafe `--production`
-configuration fail before any listener binds. See [authentication and TLS](auth-tls.md)
-and [security posture](../explanation/security-posture.md) for credential formats and the
-production guard.
+Invalid resource limits, a missing TLS certificate/key pair, an invalid `ops_listen`
+address, an unavailable operations port, or an unsafe `--production` configuration fail
+before MQTT listeners start serving. Enabling `ops_listen`/`--ops-listen` installs the
+`SnapshotRecorder` even without `--metrics`; `--metrics` alone keeps periodic log snapshots
+and does not start HTTP. The operations endpoint is plaintext and unauthenticated:
+restrict it to loopback or a trusted network. It is disabled by default and does not relax
+the MQTT `--production` checks. See [authentication and TLS](auth-tls.md),
+[CLI](cli.md), and [security posture](../explanation/security-posture.md) for credential
+formats and the production guard.
 
 ### CLI connection profiles
 

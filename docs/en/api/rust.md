@@ -98,6 +98,28 @@ matches and field patterns may require updates. CLI and Python render localized
 diagnostics through their existing error/exception paths. See
 [limits and reconnect behavior](../explanation/architecture.md#backpressure-and-limits).
 
+### Operations HTTP API
+
+`BrokerConfig.ops_listen: Option<SocketAddr>` (default `None`; TOML `ops_listen`; CLI
+`--ops-listen <ADDR>`) configures the optional HTTP operations address. The CLI installs
+the global metrics recorder when it is enabled, even without `--metrics`, and binds the
+operations port before MQTT listeners start serving. Invalid addresses and bind failures
+fail startup with diagnostics on stderr.
+
+`mqtt_broker::ops::serve(listener, shared, recorder)` serves `GET/HEAD /metrics`,
+`/healthz`, and `/readyz` over bounded HTTP/1.1 (header byte limit, per-connection timeout,
+and concurrency cap). `/metrics` renders recorded `mqtt_*` series and live `$SYS` samples in
+Prometheus text format; `/healthz` returns 200 while running; `/readyz` returns 200 or 503
+after `BrokerShared::request_shutdown()`. The service is plaintext and unauthenticated:
+bind loopback or a trusted network. Callers spawn and cancel the task with their broker
+lifecycle. A library caller that has not installed a global `SnapshotRecorder` can pass
+`SnapshotRecorder::new()`; health checks and `$SYS` samples still work.
+
+`SnapshotRecorder::snapshot()` is keyed by canonical series identifiers containing sorted
+labels (`name{label="value",...}`), so series that differ only by labels stay distinct.
+The operations endpoint escapes label values, groups counters, gauges, and summary-style
+histograms with `# TYPE`, and sorts output deterministically.
+
 ### Typed error details and source compatibility
 
 Library errors use `thiserror` for typed variants and original `source()` chains.

@@ -21,6 +21,26 @@ The broker periodically publishes system metrics to `$SYS/#` for MQTT 3.1/3.1.1/
 | `$SYS/broker/bytes/received` | Cumulative received bytes |
 | `$SYS/broker/bytes/sent` | Cumulative sent bytes |
 
+### Prometheus endpoint
+
+Configure `ops_listen` in TOML or pass `--ops-listen <ADDR>` to expose these counters on
+the optional HTTP operations endpoint. `GET /metrics` returns Prometheus text format
+including the same live `$SYS` values and recorded `mqtt_*` series (labels preserved):
+
+| `$SYS` topic | Prometheus sample |
+| --- | --- |
+| `$SYS/broker/connections` | `mqtt_sys_connections` (gauge) |
+| `$SYS/broker/messages/received` | `mqtt_sys_messages_received_total` |
+| `$SYS/broker/messages/sent` | `mqtt_sys_messages_sent_total` |
+| `$SYS/broker/bytes/received` | `mqtt_sys_bytes_received_total` |
+| `$SYS/broker/bytes/sent` | `mqtt_sys_bytes_sent_total` |
+
+The metrics endpoint reads live broker state, whereas `$SYS` messages are published on the
+periodic system-topic interval. The HTTP endpoint is disabled by default, plaintext, and
+unauthenticated; bind loopback or a trusted network. It also serves `/healthz` and
+`/readyz`; see [configuration](../guides/configuration.md) and
+[architecture](../explanation/architecture.md#observability).
+
 ### Subscribe
 
 ```bash
