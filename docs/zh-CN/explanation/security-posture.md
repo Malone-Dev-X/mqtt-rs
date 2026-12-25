@@ -95,6 +95,8 @@ status: new
 - 库入口 `accept_loop`／`accept_loop_tls` 施加同一守卫：非 production-safe 配置会返回
   `BrokerError::UnsafeListener`，除非置 `BrokerConfig.allow_insecure_listener`（仅限本地开发
   与测试）；CLI 在其（已警告的）开发路径自行置位。
+- 可选 HTTP 运维端点（`ops_listen`／`--ops-listen`）使用明文且无鉴权。它默认关闭，且不会
+  放宽 MQTT 生产安全守卫；仅应绑定回环或受信网络。
 
 CLI 对外监听应使用 `--auth-file`、`--acl-file` 和 TLS，并启用 `--production`。回环监听可使用明文。
 此守卫检查声明的文件路径与监听配置，不会验证自定义 Rust trait 实现。

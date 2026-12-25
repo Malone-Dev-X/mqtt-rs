@@ -21,6 +21,24 @@ broker 周期采集并发布系统指标到 `$SYS/#`（MQTT 3.1/3.1.1/5.0；A4�
 | `$SYS/broker/bytes/received` | 累计接收字节数 |
 | `$SYS/broker/bytes/sent` | 累计发送字节数 |
 
+### Prometheus 端点
+
+在 TOML 配置 `ops_listen` 或传入 `--ops-listen <ADDR>` 可通过可选 HTTP 运维端点暴露这些计数。
+`GET /metrics` 返回 Prometheus 文本格式，包含相同的实时 `$SYS` 数值与已记录的 `mqtt_*`
+序列（保留标签）：
+
+| `$SYS` 主题 | Prometheus 样本 |
+| --- | --- |
+| `$SYS/broker/connections` | `mqtt_sys_connections`（gauge） |
+| `$SYS/broker/messages/received` | `mqtt_sys_messages_received_total` |
+| `$SYS/broker/messages/sent` | `mqtt_sys_messages_sent_total` |
+| `$SYS/broker/bytes/received` | `mqtt_sys_bytes_received_total` |
+| `$SYS/broker/bytes/sent` | `mqtt_sys_bytes_sent_total` |
+
+指标端点读取 broker 实时状态，而 `$SYS` 消息按系统主题周期间隔发布。HTTP 端点默认关闭、
+使用明文且无鉴权，仅应绑定回环或受信网络。它同时提供 `/healthz` 与 `/readyz`；详见
+[配置](../guides/configuration.md)与[架构](../explanation/architecture.md#_5)。
+
 ### 订阅
 
 ```bash

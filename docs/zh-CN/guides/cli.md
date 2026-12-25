@@ -77,8 +77,9 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 | `--max-clients <N>` | 最大并发客户端数 |
 | `--max-packet-size <BYTES>` | 入站完整 MQTT 报文的最大字节数（默认 1048576）；覆盖 TOML；0 在绑定前拒绝 |
 | `--workers <N>` | Tokio 工作线程数；默认取配置 `worker_threads`，0 使用系统默认值 |
-| `--metrics` | 安装 metrics 记录器，使 `mqtt_*` 计数与量表可观测 |
+| `--metrics` | 安装 metrics 记录器，使 `mqtt_*` 计数与量表可观测（仅周期日志快照，不启动 HTTP） |
 | `--metrics-interval <SECONDS>` | metrics 快照日志间隔秒数（需配合 `--metrics`） |
+| `--ops-listen <ADDR>` | 可选 HTTP 运维监听地址（`IP:port`），提供 `/metrics`、`/healthz` 与 `/readyz`；覆盖 TOML 并自动安装 metrics 记录器 |
 | `--publish-rate-limit-per-conn <RATE>` | 每连接入站 PUBLISH 限速（条/秒）；0 或省略表示关闭 |
 | `--publish-rate-limit-global <RATE>` | 全局入站 PUBLISH 限速（条/秒）；0 或省略表示关闭 |
 
@@ -87,6 +88,13 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 明文监听也会被拒绝。配置认证文件会启用 `require_auth`；若已启用 `require_auth` 但没有认证文件则报错。
 认证仅验证凭据，不授予主题访问权限。认证档案须为 `mqtt auth-hash` 生成的加盐迭代 SHA-256
 条目；加载时含明文 `password` 的旧条目会被拒绝。
+
+`--ops-listen <ADDR>`（或 TOML `ops_listen`）启动可选 HTTP/1.1 运维端点，无需同时提供
+`--metrics`；绑定失败会在 MQTT 监听器开始服务前退出。端点包括 `GET/HEAD /metrics`
+（Prometheus 文本 `text/plain; version=0.0.4; charset=utf-8`，含带标签 `mqtt_*` 序列与
+`$SYS` 计数）、`GET/HEAD /healthz`（200 `ok`）以及 `GET/HEAD /readyz`（运行中 200，
+关闭后 503）。该端点默认关闭、使用明文且无鉴权：仅应绑定回环或受信网络，不要公开暴露。
+详见[配置](configuration.md)、[`$SYS`](sys-topic.md)与[架构](../explanation/architecture.md#_5)。
 
 ### `pub`
 

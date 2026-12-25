@@ -250,6 +250,21 @@ Broker 指标均以 `mqtt_` 为前缀：
 指标假定每个 recorder 只有一个 broker。存储快照可能滞后一个 sweep 周期，活跃 gauge
 不包含已断开连接的持久交换。离线淘汰／过期有独立存储行为，不能由在线拒绝计数推导。
 
+可选 HTTP 运维端点通过 `BrokerConfig.ops_listen`（TOML `ops_listen`）或
+`--ops-listen <ADDR>` 配置，默认关闭。`mqtt_broker::ops::serve` 提供有界 HTTP/1.1 服务
+（请求头上限 `8 KiB`、每连接 5 秒期限、最多 64 个并发连接）。`GET/HEAD /metrics` 返回
+Prometheus 文本（`text/plain; version=0.0.4; charset=utf-8`），已记录的 `mqtt_*` 序列按
+`# TYPE` 分组（counter、gauge，直方图以带 `_count`／`_sum` 的 summary 输出），并附带
+`$SYS` 样本：`mqtt_sys_connections`（gauge）、`mqtt_sys_messages_received_total`、
+`mqtt_sys_messages_sent_total`、`mqtt_sys_bytes_received_total` 与
+`mqtt_sys_bytes_sent_total`。`SnapshotRecorder` 按指标名与标签集区分序列；标签值转义且
+输出按确定性顺序排列。`GET/HEAD /healthz` 返回 200 `ok`；`GET/HEAD /readyz` 在运行中返回
+200，`BrokerShared::request_shutdown()` 后返回 503。未知路径返回 404，不支持的方法返回
+405 并带 `Allow: GET, HEAD`，畸形请求返回 400，所有响应均带 `Content-Length` 与
+`Connection: close`。CLI 启用该端点时无需 `--metrics` 即安装 metrics 记录器；
+`--metrics` 单独使用仅记录周期日志快照。端点使用明文且无鉴权，仅应绑定回环或受信网络；
+它不会放宽 MQTT 的 `--production` 守卫。CLI 在关闭时停止运维任务并释放端口。
+
 ### 边界与扩展点
 
 - 集群/跨节点路由、规则引擎：`Router` 的 `Recipient` 抽象 + 存储 trait。

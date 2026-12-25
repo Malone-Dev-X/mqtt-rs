@@ -328,6 +328,25 @@ Metrics assume one broker per recorder. Store snapshots can lag one sweep interv
 live gauges exclude disconnected durable exchanges. Offline eviction/expiry have
 separate storage behavior and are not inferred from the online refusal counter.
 
+The optional HTTP operations endpoint is configured with `BrokerConfig.ops_listen`
+(TOML `ops_listen`) or `--ops-listen <ADDR>` and is disabled by default. `mqtt_broker::ops::serve`
+runs a bounded HTTP/1.1 service (`8 KiB` header limit, 5-second per-connection deadline, at
+most 64 concurrent connections). `GET/HEAD /metrics` returns Prometheus text
+(`text/plain; version=0.0.4; charset=utf-8`) with recorded `mqtt_*` series grouped by `# TYPE`
+(counters, gauges, and histograms as summaries with `_count`/`_sum`) plus `$SYS` samples:
+`mqtt_sys_connections` (gauge), `mqtt_sys_messages_received_total`,
+`mqtt_sys_messages_sent_total`, `mqtt_sys_bytes_received_total`, and
+`mqtt_sys_bytes_sent_total`. `SnapshotRecorder` distinguishes series by metric name and labels;
+label values are escaped and output is sorted deterministically. `GET/HEAD /healthz` returns
+200 `ok`, and `GET/HEAD /readyz` returns 200 while running or 503 after
+`BrokerShared::request_shutdown()`. Unknown paths return 404, unsupported methods 405 with
+`Allow: GET, HEAD`, malformed requests 400, and all responses carry `Content-Length` and
+`Connection: close`. Enabling the endpoint through the CLI installs the metrics recorder
+without requiring `--metrics`; `--metrics` alone only logs periodic snapshots. The endpoint is
+plaintext and unauthenticated, so bind loopback or a trusted network; it does not relax the
+MQTT `--production` guard. The CLI stops the operations task during shutdown and releases its
+port.
+
 ### Extension points
 
 - Clustering/cross-node routing/rules: `Router`'s `Recipient` abstraction and storage traits.

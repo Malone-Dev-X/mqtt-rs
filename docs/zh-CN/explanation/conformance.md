@@ -300,6 +300,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 | 交互输入（CLI 规范 §2）：`pub` 无载荷来源时，stdin 为 TTY 且非 `--quiet` 经 `dialoguer` 提示输入（提示写 stderr：`interact_text` → `Term::stderr()`）；非交互环境缺输入 → 用法错误（rc 2），不得阻塞 | `publisher.rs`（`dialoguer::Input`，`-q`/非 TTY 门控） | 源码核验（dialoguer 0.12 `input.rs` 提示经 stderr）+ `cli::missing_required_arg_exits_2`（非交互缺参 rc 2） |
 | 应用层诊断（CLI 规范 §2/§5）：顶层错误经 `miette` 图形化渲染写 stderr；退出码用 `std::process::ExitCode`；库层保持 `thiserror` | `error.rs`（`CliError` 派生 `Diagnostic`），`exit.rs`/`main.rs`（`miette::Report`+`set_hook`） | `cli::connect_failure_exits_3_with_hint`（`× connect failed` 图形诊断 + hint，rc 3） |
 | BrokenPipe 不 panic（CLI 规范 §3）：业务输出经 `output::emit_line` 写 stdout，管道关闭停止输出并正常收尾 | `crates/mqtt-cli/src/output.rs`，`sub.rs`/`bench.rs` 业务行 | 源码核验（sub 管道提前关闭 → break，rc 0） |
+| Broker HTTP 运维端点（`ops_listen`、`--ops-listen`） | `mqtt_broker::ops`、broker CLI | `crates/mqtt-broker/tests/ops_http.rs`、`crates/mqtt-cli/tests/ops.rs`：健康／就绪、Prometheus 标签与 `$SYS` 样本、HEAD/404/405/400、超长／畸形请求隔离、绑定失败顺序，以及无 `--metrics` 时发布驱动指标更新 |
 | 连接失败人话提示（clig.dev）：pub/sub/bench 连接错误（退出码 3）附下一步建议 | `exit.rs` `report_client` | `cli::connect_failure_exits_3_with_hint`（错误 + hint 写 stderr，rc 3） |
 | Shell 补全（CLI 规范 §7）：`mqtt completions bash\|zsh\|fish\|powershell`，脚本写 stdout、零日志污染 | `crates/mqtt-cli/src/completions.rs`（clap_complete） | `cli::completion_scripts_stdout_only`（4 shell：rc 0、stdout 非空、stderr 零污染） |
 | CLI 验收集成测试（CLI 规范 §8：成功/错误/流隔离/非 TTY 降级/NO_COLOR/补全/参数错误） | `crates/mqtt-cli/tests/cli.rs`（spawn 构建产物 + 子进程 broker，7 用例） | `cargo test -p rs-mqtt-cli --test cli`（7/7） |

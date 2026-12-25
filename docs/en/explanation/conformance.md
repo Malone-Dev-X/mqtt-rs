@@ -323,6 +323,7 @@ distinct recorded values are preserved, not reconciled into a new result.
 | Interactive missing pub payload | `dialoguer::Input` on stderr, only TTY/nonquiet | Source audit; noninteractive `missing_required_arg_exits_2` does not block |
 | miette application diagnostics, thiserror library errors | `error.rs` Diagnostic, `exit.rs/main.rs` Report/hook/ExitCode | `connect_failure_exits_3_with_hint` checks diagram/error/hint on stderr |
 | BrokenPipe does not panic | `output::emit_line`, sub/bench | Source check: closed sub pipe breaks and exits 0 |
+| Broker HTTP operations endpoints (`ops_listen`, `--ops-listen`) | `mqtt_broker::ops`, broker CLI | `crates/mqtt-broker/tests/ops_http.rs`, `crates/mqtt-cli/tests/ops.rs`: health/readiness, Prometheus labels and `$SYS` samples, HEAD/404/405/400, oversized/malformed isolation, bind-failure ordering, and live publish metrics without `--metrics` |
 | Human recovery hints for connect failure | `exit.rs::report_client` | Same connect failure integration test |
 | bash/zsh/fish/powershell completion stdout only | `completions.rs`, clap_complete | `completion_scripts_stdout_only`, four shells |
 | CLI acceptance suite | `tests/cli.rs`, spawned binary/broker | Historical 7/7 via `cargo test -p rs-mqtt-cli --test cli` |

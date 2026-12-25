@@ -101,6 +101,9 @@ tests alone cannot establish client security.
   configuration that is not production-safe is refused with `BrokerError::UnsafeListener`
   unless `BrokerConfig.allow_insecure_listener` is set. That opt-out is for local
   development and tests; the CLI sets it for its own (already-warned) development path.
+- The optional operations HTTP endpoint (`ops_listen` / `--ops-listen`) is plaintext and
+  unauthenticated. It is disabled by default and does not relax the MQTT production-safety
+  guard; bind it to loopback or a trusted network only.
 
 For the CLI, use `--auth-file`, `--acl-file`, and TLS for public listeners, then
 enable `--production`. Loopback may remain plaintext. The guard checks configured
