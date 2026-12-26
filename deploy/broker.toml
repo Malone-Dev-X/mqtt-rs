@@ -1,0 +1,4 @@
+# Development/container smoke configuration. Public deployments must add
+# authentication, ACL, TLS material, and --production instead of this file.
+listeners = ["mqtt://0.0.0.0:1883"]
+ops_listen = "0.0.0.0:9090"

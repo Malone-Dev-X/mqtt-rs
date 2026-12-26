@@ -1,0 +1,10 @@
+target
+.git
+.gitignore
+.venv-uv
+.comet
+.planning
+docs
+scripts
+fuzz
+*.log
