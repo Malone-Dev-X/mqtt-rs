@@ -133,8 +133,10 @@ CodSpeed CLI 运行会写入 local-runs 项目，而不是仓库面板。
 
 以下 Rust 优先工具仍是手工诊断，不属于 CodSpeed 基准：
 
-- `mqtt bench`（简单/随机/多进程负载，输出吞吐和 p50/p99）、`examples/bench_mpub.sh`、
-  `scripts/bench-regress.ps1` 与 `scripts/persistent_ack.py`：网络负载/SLO 观测。
+- `mqtt bench`（简单/随机/多进程/接收端时间戳 `--e2e` 负载，输出吞吐和 p50/p99）、
+  `scripts/bench-regress.ps1`、`scripts/persistent_ack.py` 与可重复的 8C/16G 对比
+  harness `scripts/benchmark_matrix.py`（mqtt-rs/Mosquitto/NanoMQ 的 50k 连接、QoS1
+  端到端与 24h 浸泡）：网络负载/SLO 观测。
 - `cargo run --release -p rs-mqtt-broker --example soak`：纯引擎浸泡不变量
   （无泄漏、会话状态有界），保持 100k 消息 × 400 订阅者。
 - `crates/mqtt-broker/examples/retained_perf.rs`：redb 磁盘观测。
