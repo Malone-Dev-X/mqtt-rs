@@ -5,6 +5,7 @@ use tokio::{net::TcpListener, task::JoinSet};
 use tracing::debug;
 
 use super::connection::run_pending;
+use crate::auth::{Acl, Authenticator};
 use crate::{broker_shared::BrokerShared, error::BrokerError};
 
 /// Library-level production-safety guard: refuse to accept connections for a configuration that is
@@ -25,6 +26,24 @@ pub async fn accept_loop(
     listener: TcpListener,
     shared: Arc<BrokerShared>,
 ) -> Result<(), BrokerError> {
+    accept_loop_with_security(listener, shared, None).await
+}
+
+/// Accept TCP connections using the policy configured for a specific listener URI.
+pub async fn accept_loop_for_listener(
+    listener: TcpListener,
+    shared: Arc<BrokerShared>,
+    listener_uri: impl Into<String>,
+) -> Result<(), BrokerError> {
+    let listener_uri = listener_uri.into();
+    accept_loop_with_security(listener, shared, Some(listener_uri)).await
+}
+
+async fn accept_loop_with_security(
+    listener: TcpListener,
+    shared: Arc<BrokerShared>,
+    listener_uri: Option<String>,
+) -> Result<(), BrokerError> {
     check_listener_safety(&shared)?;
     super::will::recover(&shared).await?;
     let mut tasks = JoinSet::new();
@@ -44,8 +63,10 @@ pub async fn accept_loop(
             } => match accepted {
                 Ok((stream, peer, permit)) => {
                     let shared = shared.clone();
+                    let listener_uri = listener_uri.clone();
                     tasks.spawn(async move {
-                        connection(Box::new(stream), peer.to_string(), shared, permit).await;
+                        let (auth, acl) = shared.listener_security(listener_uri.as_deref());
+                        connection(Box::new(stream), peer.to_string(), shared, permit, auth, acl).await;
                     });
                 }
                 Err(source) => break Err(BrokerError::Listen {
@@ -62,6 +83,24 @@ pub async fn accept_loop(
 pub async fn accept_loop_tls(
     listener: mqtt_transport::Listener,
     shared: Arc<BrokerShared>,
+) -> Result<(), BrokerError> {
+    accept_loop_tls_with_security(listener, shared, None).await
+}
+
+/// Accept TLS/WebSocket connections using the policy configured for a specific listener URI.
+pub async fn accept_loop_tls_for_listener(
+    listener: mqtt_transport::Listener,
+    shared: Arc<BrokerShared>,
+    listener_uri: impl Into<String>,
+) -> Result<(), BrokerError> {
+    let listener_uri = listener_uri.into();
+    accept_loop_tls_with_security(listener, shared, Some(listener_uri)).await
+}
+
+async fn accept_loop_tls_with_security(
+    listener: mqtt_transport::Listener,
+    shared: Arc<BrokerShared>,
+    listener_uri: Option<String>,
 ) -> Result<(), BrokerError> {
     check_listener_safety(&shared)?;
     super::will::recover(&shared).await?;
@@ -80,6 +119,7 @@ pub async fn accept_loop_tls(
             } => match accepted {
                 Ok((pending, handshake)) => {
                     let shared = shared.clone();
+                    let listener_uri = listener_uri.clone();
                     tasks.spawn(async move {
                         let negotiated = tokio::select! {
                             biased;
@@ -87,7 +127,10 @@ pub async fn accept_loop_tls(
                             result = tokio::time::timeout(shared.config.connect_timeout, pending.handshake()) => result,
                         };
                         match negotiated {
-                            Ok(Ok((stream, peer))) => connection(stream, peer.to_string(), shared, handshake).await,
+                            Ok(Ok((stream, peer))) => {
+                                let (auth, acl) = shared.listener_security(listener_uri.as_deref());
+                                connection(stream, peer.to_string(), shared, handshake, auth, acl).await;
+                            }
                             _ => debug!(i18n_id = "cli-log-handshake-skipped", "transport handshake failed or timed out"),
                         }
                     });
@@ -107,8 +150,10 @@ async fn connection(
     peer: String,
     shared: Arc<BrokerShared>,
     pending: tokio::sync::OwnedSemaphorePermit,
+    auth: Arc<dyn Authenticator>,
+    acl: Arc<dyn Acl>,
 ) {
-    if let Err(error) = run_pending(stream, peer, shared, Some(pending)).await {
+    if let Err(error) = run_pending(stream, peer, shared, Some(pending), auth, acl).await {
         debug!(i18n_id = "cli-log-connection-ended", %error, "connection ended");
     }
 }

@@ -5,12 +5,12 @@ use mqtt_proto::packet::{Auth, Connect, Disconnect};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::{Packet, ProtocolVersion};
+use std::sync::Arc;
 use tokio_util::codec::FramedWrite;
 
 use super::actions::send_packet;
 
-use crate::auth::{AuthResult, Identity};
-use crate::broker_shared::BrokerShared;
+use crate::auth::{AuthResult, Authenticator, Identity};
 use crate::error::BrokerError;
 
 enum Phase {
@@ -55,7 +55,7 @@ impl Reauthentication {
     /// Validate protocol state before exposing client data to the credential policy.
     pub(super) async fn handle(
         &mut self,
-        shared: &BrokerShared,
+        authenticator: &Arc<dyn Authenticator>,
         identity: &Identity,
         auth: &Auth,
         write: &mut FramedWrite<impl tokio::io::AsyncWrite + Unpin, MqttCodec>,
@@ -64,7 +64,7 @@ impl Reauthentication {
             crate::metrics::incr_counter("mqtt_protocol_errors_total", &[]);
             (disconnect(ReasonCode::ProtocolError), true)
         } else {
-            let reply = shared.auth.auth_challenge(identity, auth.data.as_ref());
+            let reply = authenticator.auth_challenge(identity, auth.data.as_ref());
             match reply.result {
                 AuthResult::Reject => (disconnect(ReasonCode::NotAuthorized), true),
                 _ if reply.data.len() > usize::from(u16::MAX) => {

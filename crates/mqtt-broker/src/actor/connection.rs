@@ -9,7 +9,7 @@ use tokio::sync::mpsc;
 use tokio_util::codec::FramedWrite;
 use tracing::{info, instrument};
 
-use super::actions::{apply, send_packet};
+use super::actions::{apply_with_acl, send_packet};
 use super::admission::{Admission, admit};
 use super::authentication::Reauthentication;
 use super::connection_loop::{ConnEnd, ConnectionContext, actor_loop};
@@ -17,6 +17,7 @@ use super::handshake::{build_session, read_connect};
 use super::lifecycle::{cleanup, resolve_session, restore_subscriptions, session_expiry_interval};
 use super::persistence::restore_exchanges;
 use super::will::{publish_will, resolve_pending_will, will_delay_interval};
+use crate::auth::{Acl, Authenticator};
 use crate::broker_shared::BrokerShared;
 use crate::error::BrokerError;
 use crate::metrics;
@@ -29,8 +30,9 @@ pub async fn run_connection(
     remote: String,
     shared: Arc<BrokerShared>,
 ) -> Result<(), BrokerError> {
+    let (auth, acl) = shared.listener_security(None);
     super::will::recover(&shared).await?;
-    run_pending(stream, remote, shared, None).await
+    run_pending(stream, remote, shared, None, auth, acl).await
 }
 
 pub(super) async fn run_pending(
@@ -38,6 +40,8 @@ pub(super) async fn run_pending(
     remote: String,
     shared: Arc<BrokerShared>,
     pending: Option<tokio::sync::OwnedSemaphorePermit>,
+    auth: Arc<dyn Authenticator>,
+    acl: Arc<dyn Acl>,
 ) -> Result<(), BrokerError> {
     let (rd, wr) = tokio::io::split(stream);
     let (mut read, connect) = tokio::select! {
@@ -57,7 +61,10 @@ pub(super) async fn run_pending(
         lease,
         slot: _slot,
         mut connack,
-    } = admit(&shared, &connect, &remote, &mut read, &mut write).await?;
+    } = admit(
+        &shared, &connect, &remote, &mut read, &mut write, &auth, &acl,
+    )
+    .await?;
     // The authenticated connection now owns an active slot instead of a handshake slot.
     drop(pending);
     let client_id = identity.client_id.clone();
@@ -107,8 +114,11 @@ pub(super) async fn run_pending(
         let off = shared.off.clone();
         let shared2 = Arc::clone(&shared);
         let identity2 = identity.clone();
-        off.run(move || restore_subscriptions(shared2.as_ref(), &identity2, session_present))
-            .await?;
+        let acl2 = Arc::clone(&acl);
+        off.run(move || {
+            restore_subscriptions(shared2.as_ref(), &identity2, session_present, &acl2)
+        })
+        .await?;
     }
     let actions = if session_present {
         restore_exchanges(shared.as_ref(), &client_id, &mut session).await?
@@ -118,11 +128,14 @@ pub(super) async fn run_pending(
 
     // Persistent session: replay the offline outbound queue and in-flight messages after a crash.
     if session_present {
-        apply(
+        apply_with_acl(
             actions,
-            &shared,
-            &client_id,
-            &identity,
+            super::actions::ApplyInput {
+                shared: &shared,
+                client_id: &client_id,
+                identity: &identity,
+                acl: &acl,
+            },
             &mut write,
             &mut RecipientBuffers::new(),
             &mut session,
@@ -158,6 +171,8 @@ pub(super) async fn run_pending(
         cmd_rx,
         ConnectionContext {
             shared: shared.clone(),
+            auth: Arc::clone(&auth),
+            acl: Arc::clone(&acl),
             client_id: client_id.clone(),
             identity: identity.clone(),
             version,

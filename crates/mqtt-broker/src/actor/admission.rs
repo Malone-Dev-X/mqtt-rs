@@ -1,5 +1,7 @@
 //! Authenticate and serialize an authorized connection handoff before changing session state.
 
+use std::sync::Arc;
+
 use mqtt_codec::MqttCodec;
 use mqtt_proto::packet::{Connack, Connect};
 use mqtt_proto::properties::{Property, PropertyId};
@@ -9,7 +11,7 @@ use tokio_util::codec::{FramedRead, FramedWrite};
 
 use super::handshake::{assign_client_id, connack_properties};
 use super::initial_auth::{authenticate, packet_fits, reject};
-use crate::auth::{AclDecision, Identity};
+use crate::auth::{Acl, AclDecision, Authenticator, Identity};
 use crate::broker_shared::BrokerShared;
 use crate::error::{BrokerError, BrokerProtocolError};
 use crate::registry::AdmissionLease;
@@ -27,12 +29,14 @@ pub(super) async fn admit<'a>(
     remote: &str,
     read: &mut FramedRead<impl AsyncRead + Unpin, MqttCodec>,
     write: &mut FramedWrite<impl AsyncWrite + Unpin, MqttCodec>,
+    auth: &Arc<dyn Authenticator>,
+    acl: &Arc<dyn Acl>,
 ) -> Result<Admission<'a>, BrokerError> {
     tokio::select! {
         biased;
             _ = shared.stopping() => Err(BrokerError::Protocol(BrokerProtocolError::ConnectionAdmissionStopped)),
         result = tokio::time::timeout(shared.config.connect_timeout,
-            authorize(shared, connect, remote, read, write)) => {
+            authorize(shared, connect, remote, read, write, auth, acl)) => {
                 result.map_err(|_| BrokerError::Protocol(BrokerProtocolError::ConnectionAdmissionTimeout))?
         }
     }
@@ -44,6 +48,8 @@ async fn authorize<'a>(
     remote: &str,
     read: &mut FramedRead<impl AsyncRead + Unpin, MqttCodec>,
     write: &mut FramedWrite<impl AsyncWrite + Unpin, MqttCodec>,
+    auth: &Arc<dyn Authenticator>,
+    acl: &Arc<dyn Acl>,
 ) -> Result<Admission<'a>, BrokerError> {
     if connect.protocol_version == ProtocolVersion::V5 {
         let max = match connect.props.get(PropertyId::MaximumPacketSize) {
@@ -58,7 +64,7 @@ async fn authorize<'a>(
         write.encoder_mut().set_outbound_max_packet_size(max);
     }
     // The exchange must finish before acquiring a lease or disturbing an old connection.
-    let auth_data = authenticate(shared, connect, read, write).await?;
+    let auth_data = authenticate(shared, connect, read, write, auth).await?;
     connect
         .validate_client_id()
         .map_err(|_| BrokerError::Protocol(BrokerProtocolError::InvalidClientId))?;
@@ -88,9 +94,11 @@ async fn authorize<'a>(
         return reject(connect, write, ReasonCode::PacketTooLarge).await;
     }
     let lease = shared.registry.admission(&identity.client_id).await;
-    if connect.will.as_ref().is_some_and(|will| {
-        shared.acl.allow_publish(&identity, will.topic.as_str()) == AclDecision::Deny
-    }) {
+    if connect
+        .will
+        .as_ref()
+        .is_some_and(|will| acl.allow_publish(&identity, will.topic.as_str()) == AclDecision::Deny)
+    {
         return reject(connect, write, ReasonCode::NotAuthorized).await;
     }
     let active = shared.registry.get(&identity.client_id);

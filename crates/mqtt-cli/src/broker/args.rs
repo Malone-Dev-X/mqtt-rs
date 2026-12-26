@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args;
 
 /// Broker command arguments.
-#[derive(Debug, Args)]
+#[derive(Debug, Clone, Args)]
 pub struct BrokerArgs {
     /// Listening URI; may be repeated.
     #[arg(long)]

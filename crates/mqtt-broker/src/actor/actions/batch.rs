@@ -6,9 +6,8 @@ use mqtt_session::session::{Action, PersistRecord, Session};
 use std::sync::Arc;
 
 use super::super::persistence::persist;
-use super::super::routing::{expiry_from_props, fanout};
+use super::super::routing::{expiry_from_props, fanout_with_acl};
 use super::policy::skip_persist_after_rejection;
-use crate::auth::Identity;
 use crate::broker_shared::BrokerShared;
 use crate::error::BrokerError;
 
@@ -80,13 +79,17 @@ impl RetainedBatch {
     pub(super) async fn execute_deliver(
         &mut self,
         delivery: mqtt_proto::Message,
-        shared: &Arc<BrokerShared>,
-        client_id: &str,
-        identity: &Identity,
+        context: super::PublishContext<'_>,
         match_buf: &mut RecipientBuffers,
         session: &mut Session,
     ) -> Result<(), BrokerError> {
-        match fanout(shared, client_id, identity, &delivery, match_buf).await {
+        let super::PublishContext {
+            shared,
+            client_id,
+            identity,
+            acl,
+        } = context;
+        match fanout_with_acl(shared, client_id, identity, &delivery, match_buf, acl).await {
             Ok(()) => {}
             Err(BrokerError::RetainedQuota) => {
                 self.retained_rejected = true;

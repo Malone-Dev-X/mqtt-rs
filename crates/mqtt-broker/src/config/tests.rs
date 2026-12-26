@@ -101,6 +101,33 @@ fn default_config_validates() {
 }
 
 #[test]
+fn listener_security_requires_a_configured_listener_and_tls_pair() {
+    let mut config = BrokerConfig {
+        listeners: vec!["mqtts://127.0.0.1:8883".into()],
+        ..BrokerConfig::default()
+    };
+    config.listener_security.insert(
+        "mqtts://127.0.0.1:8883".into(),
+        ListenerSecurityConfig {
+            tls_cert: Some("listener.crt".into()),
+            tls_key: None,
+            ..ListenerSecurityConfig::default()
+        },
+    );
+    assert_eq!(config.validate(), Err(BrokerConfigError::TlsMaterialPair));
+
+    config.listener_security.clear();
+    config.listener_security.insert(
+        "mqtts://127.0.0.1:9999".into(),
+        ListenerSecurityConfig::default(),
+    );
+    assert!(matches!(
+        config.validate(),
+        Err(BrokerConfigError::UnknownListenerOverride(_))
+    ));
+}
+
+#[test]
 fn validate_reports_the_invalid_field() {
     let c = BrokerConfig {
         outbound_queue: 0,

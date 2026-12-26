@@ -1,19 +1,6 @@
 use super::*;
 
 #[cfg(feature = "redb-store")]
-struct DenyPublish;
-
-#[cfg(feature = "redb-store")]
-impl crate::auth::Acl for DenyPublish {
-    fn allow_publish(&self, _: &Identity, _: &str) -> crate::auth::AclDecision {
-        crate::auth::AclDecision::Deny
-    }
-    fn allow_subscribe(&self, _: &Identity, _: &str) -> crate::auth::AclDecision {
-        crate::auth::AclDecision::Deny
-    }
-}
-
-#[cfg(feature = "redb-store")]
 fn stored(id: u64, client_id: &str, topic: &str) -> Result<StoredWill, Box<dyn std::error::Error>> {
     Ok(StoredWill {
         id,
@@ -35,13 +22,16 @@ fn stored(id: u64, client_id: &str, topic: &str) -> Result<StoredWill, Box<dyn s
 #[tokio::test]
 async fn durable_acl_denial_cancels_only_its_own_will() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::temp_dir().join(format!("mqtt-acl-will-{}.redb", std::process::id()));
-    let mut shared = crate::shared_with_backend(crate::BrokerConfig {
+    let acl_path = std::env::temp_dir().join(format!("mqtt-acl-will-{}.json", std::process::id()));
+    std::fs::write(
+        &acl_path,
+        r#"{"mode":"denylist","principals":[{"principal":"anonymous","publish":["state/test"]}]}"#,
+    )?;
+    let shared = crate::shared_with_backend(crate::BrokerConfig {
         store_backend: crate::StoreBackend::Redb(path.clone()),
+        acl_file: Some(acl_path.to_string_lossy().into_owned()),
         ..crate::BrokerConfig::default()
     })?;
-    Arc::get_mut(&mut shared)
-        .ok_or("shared not uniquely held")?
-        .acl = Arc::new(DenyPublish);
     let record = stored(5, "owner", "state/test")?;
     let other = stored(9, "other-owner", "state/other")?;
     shared.sessions.save_will(&record)?;
@@ -75,6 +65,7 @@ async fn durable_acl_denial_cancels_only_its_own_will() -> Result<(), Box<dyn st
     commit::resolve(&shared, &record).await?;
     drop(shared);
     std::fs::remove_file(path)?;
+    std::fs::remove_file(acl_path)?;
     Ok(())
 }
 

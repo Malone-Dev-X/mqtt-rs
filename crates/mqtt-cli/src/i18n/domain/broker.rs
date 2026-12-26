@@ -9,6 +9,7 @@ pub(super) fn private_protocol(error: &mqtt_broker::BrokerProtocolError) -> bool
             | E::AclFileDuplicatePrincipal
             | E::AclFileInvalidPublishFilter
             | E::AclFileInvalidSubscribeFilter
+            | E::InvalidReloadConfig
             | E::InitialAuthenticationCancelled
             | E::MalformedAuthenticationPacket
             | E::InvalidAuthenticationOutput
@@ -61,6 +62,7 @@ impl Presenter<'_> {
             E::AclFileDuplicatePrincipal => "cli-acl-file-duplicate",
             E::AclFileInvalidPublishFilter => "cli-acl-file-publish-filter",
             E::AclFileInvalidSubscribeFilter => "cli-acl-file-subscribe-filter",
+            E::InvalidReloadConfig => "cli-broker-invalid-reload",
             E::ConnectionAdmissionStopped => "cli-broker-admission-stopped",
             E::ConnectionAdmissionTimeout => "cli-broker-admission-timeout",
             E::ZeroMaximumPacketSize => "cli-broker-zero-packet-size",

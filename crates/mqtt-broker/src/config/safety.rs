@@ -20,18 +20,38 @@ impl BrokerConfig {
     pub fn is_production_safe(&self) -> bool {
         let configured =
             |path: &Option<String>| path.as_deref().is_some_and(|p| !p.trim().is_empty());
-        if !self.require_auth || !configured(&self.auth_file) || !configured(&self.acl_file) {
+        if !configured(&self.acl_file) || self.listeners.is_empty() {
             return false;
         }
-        if self.listeners.is_empty() {
-            return false;
-        }
+        let global_auth = self.require_auth && configured(&self.auth_file);
         let has_tls_material = configured(&self.tls_cert) && configured(&self.tls_key);
         self.listeners.iter().all(|listener| {
+            let security = self.listener_security.get(listener);
+            let listener_has_tls_material = security
+                .and_then(|entry| {
+                    (configured(&entry.tls_cert) && configured(&entry.tls_key)).then_some(true)
+                })
+                .unwrap_or(has_tls_material);
+            let listener_has_auth = security
+                .and_then(|entry| match entry.require_auth {
+                    Some(true) => Some(
+                        entry
+                            .auth_file
+                            .as_deref()
+                            .is_some_and(|path| !path.trim().is_empty())
+                            || configured(&self.auth_file),
+                    ),
+                    Some(false) => Some(false),
+                    None => None,
+                })
+                .unwrap_or(global_auth);
+            if !listener_has_auth {
+                return false;
+            }
             if is_plaintext_listener(listener) {
                 is_loopback_listener(listener)
             } else if is_tls_listener(listener) {
-                has_tls_material
+                listener_has_tls_material
             } else {
                 false
             }

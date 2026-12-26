@@ -5,7 +5,6 @@ use std::sync::Arc;
 use mqtt_router::{Router, SharedStrategy};
 
 use super::{BrokerShared, BrokerSharedBuilder};
-use crate::auth::{Acl, Authenticator};
 use crate::config::{BrokerConfig, StoreBackend};
 use crate::error::BrokerError;
 use crate::store::{InMemoryMessageStore, InMemoryRetainedStore, InMemorySessionStore};
@@ -21,44 +20,18 @@ pub fn default_shared(config: BrokerConfig) -> Result<Arc<BrokerShared>, BrokerE
 }
 
 fn configured_builder(config: BrokerConfig) -> Result<BrokerSharedBuilder, BrokerError> {
-    let auth = auth_profile_from_config(&config)?;
-    let acl = acl_profile_from_config(&config)?;
+    let (auth, acl) = super::security::load_global_security(&config)?;
     let retained_limits = RetainedLimits {
         max_entries: config.retained_max_entries,
         max_bytes: config.retained_max_bytes,
     };
-    let mut builder = BrokerShared::builder(config)
+    Ok(BrokerShared::builder(config)
         .router(Arc::new(Router::new(SharedStrategy::RoundRobin)))
         .retained(Arc::new(InMemoryRetainedStore::with_limits(
             retained_limits,
-        )));
-    if let Some(auth) = auth {
-        builder = builder.auth(auth);
-    }
-    if let Some(acl) = acl {
-        builder = builder.acl(acl);
-    }
-    Ok(builder)
-}
-
-fn auth_profile_from_config(
-    config: &BrokerConfig,
-) -> Result<Option<Arc<dyn Authenticator>>, BrokerError> {
-    match &config.auth_file {
-        Some(path) => Ok(Some(crate::auth_file::load_auth_file(
-            std::path::Path::new(path),
-        )?)),
-        None => Ok(None),
-    }
-}
-
-fn acl_profile_from_config(config: &BrokerConfig) -> Result<Option<Arc<dyn Acl>>, BrokerError> {
-    match &config.acl_file {
-        Some(path) => Ok(Some(Arc::new(crate::acl_file::load_acl_file(
-            std::path::Path::new(path),
-        )?))),
-        None => Ok(None),
-    }
+        )))
+        .auth(auth)
+        .acl(acl))
 }
 
 /// Construct shared state using `config.store_backend` (ADR-0012).

@@ -30,7 +30,7 @@ mod websocket;
 pub use accept::PendingConnection;
 pub use connect::connect;
 pub use error::{TlsConfigError, TransportError};
-pub use listener::{Listener, listen};
+pub use listener::{Listener, PreparedTlsAcceptor, TlsAcceptorSlot, listen};
 pub use stream::{Stream, WsByteStream};
 pub use uri::{MqttUri, Scheme};
 pub use websocket::WsStreamSocket;

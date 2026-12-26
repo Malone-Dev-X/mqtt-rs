@@ -24,6 +24,20 @@ use send::record_notice;
 pub(super) use send::send_packet;
 
 /// Apply a session action: send, route, store, or close on the writer side; return the close reason (`None` means continue).
+pub(super) struct PublishContext<'a> {
+    pub(super) shared: &'a Arc<BrokerShared>,
+    pub(super) client_id: &'a str,
+    pub(super) identity: &'a Identity,
+    pub(super) acl: &'a Arc<dyn crate::auth::Acl>,
+}
+
+pub(super) struct ApplyInput<'a> {
+    pub(super) shared: &'a Arc<BrokerShared>,
+    pub(super) client_id: &'a str,
+    pub(super) identity: &'a Identity,
+    pub(super) acl: &'a Arc<dyn crate::auth::Acl>,
+}
+
 pub(super) async fn apply<W>(
     actions: Vec<Action>,
     shared: &Arc<BrokerShared>,
@@ -36,6 +50,57 @@ pub(super) async fn apply<W>(
 where
     W: tokio::io::AsyncWrite + Unpin,
 {
+    let acl = shared.current_acl();
+    apply_with_acl(
+        actions,
+        ApplyInput {
+            shared,
+            client_id,
+            identity,
+            acl: &acl,
+        },
+        write,
+        match_buf,
+        session,
+    )
+    .await
+}
+
+pub(super) async fn apply_with_acl<W>(
+    actions: Vec<Action>,
+    input: ApplyInput<'_>,
+    write: &mut FramedWrite<W, MqttCodec>,
+    match_buf: &mut RecipientBuffers,
+    session: &mut Session,
+) -> Result<Option<CloseReason>, BrokerError>
+where
+    W: tokio::io::AsyncWrite + Unpin,
+{
+    let context = PublishContext {
+        shared: input.shared,
+        client_id: input.client_id,
+        identity: input.identity,
+        acl: input.acl,
+    };
+    apply_context(actions, context, write, match_buf, session).await
+}
+
+async fn apply_context<W>(
+    actions: Vec<Action>,
+    context: PublishContext<'_>,
+    write: &mut FramedWrite<W, MqttCodec>,
+    match_buf: &mut RecipientBuffers,
+    session: &mut Session,
+) -> Result<Option<CloseReason>, BrokerError>
+where
+    W: tokio::io::AsyncWrite + Unpin,
+{
+    let PublishContext {
+        shared,
+        client_id,
+        identity,
+        acl,
+    } = context;
     let mut batch = RetainedBatch::new(&actions);
     batch.check_retained(&actions, shared).await?;
     for action in actions {
@@ -43,7 +108,17 @@ where
             Action::Send(packet) => batch.execute_send(packet, shared, write).await?,
             Action::Deliver(delivery) => {
                 batch
-                    .execute_deliver(delivery, shared, client_id, identity, match_buf, session)
+                    .execute_deliver(
+                        delivery,
+                        PublishContext {
+                            shared,
+                            client_id,
+                            identity,
+                            acl,
+                        },
+                        match_buf,
+                        session,
+                    )
                     .await?;
             }
             Action::Persist(record) => {

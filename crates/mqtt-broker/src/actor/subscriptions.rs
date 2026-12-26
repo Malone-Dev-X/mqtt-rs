@@ -39,6 +39,7 @@ pub(super) async fn handle_subscribe(
     identity: &Identity,
     sub: Subscribe,
     write: &mut FramedWrite<impl tokio::io::AsyncWrite + Unpin, MqttCodec>,
+    acl: &Arc<dyn crate::auth::Acl>,
 ) -> Result<(), BrokerError> {
     let mut entries = Vec::with_capacity(sub.requests.len());
     let subscription_id = sub
@@ -53,8 +54,7 @@ pub(super) async fn handle_subscribe(
         });
     for mut req in sub.requests {
         req.options.subscription_id = subscription_id;
-        let allowed =
-            shared.acl.allow_subscribe(identity, req.filter.as_str()) == AclDecision::Allow;
+        let allowed = acl.allow_subscribe(identity, req.filter.as_str()) == AclDecision::Allow;
         // Per-session subscription limit (max_subscriptions): reject a new filter at the limit to prevent resource exhaustion.
         let filters = shared.router.client_filters(client_id);
         let is_new = !filters.iter().any(|f| f == req.filter.as_str());

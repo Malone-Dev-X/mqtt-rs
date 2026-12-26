@@ -52,8 +52,8 @@ mod store_thread;
 pub mod sys_topic;
 
 pub use actor::{
-    RouterStrategy, SweepCounts, accept_loop, accept_loop_tls, expiry_sweep_loop, run_connection,
-    sweep_once,
+    RouterStrategy, SweepCounts, accept_loop, accept_loop_for_listener, accept_loop_tls,
+    accept_loop_tls_for_listener, expiry_sweep_loop, run_connection, sweep_once,
 };
 pub use auth::{
     Acl, AclDecision, AllowAllAcl, AllowAllAuth, AuthReply, AuthResult, Authenticator, DenyAllAcl,
@@ -61,7 +61,9 @@ pub use auth::{
 };
 pub use auth_file::{UserListAuth, load_auth_file};
 pub use broker_shared::{BrokerShared, BrokerSharedBuilder, default_shared, shared_with_backend};
-pub use config::{BrokerConfig, BrokerConfigError, OverflowPolicy, StoreBackend};
+pub use config::{
+    BrokerConfig, BrokerConfigError, ListenerSecurityConfig, OverflowPolicy, StoreBackend,
+};
 pub use error::{
     BrokerBuilderError, BrokerError, BrokerProtocolError, BrokerStoreError, BrokerTransportError,
 };

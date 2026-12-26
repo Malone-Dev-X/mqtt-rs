@@ -28,11 +28,12 @@ pub fn init_tracing(verbose: u8, quiet: bool) {
         _ => "trace",
     };
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default));
-    let _ = tracing_subscriber::fmt()
+    let subscriber = tracing_subscriber::fmt()
         .event_format(crate::i18n::tracing::Localized)
         .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        .try_init();
+        .with_writer(std::io::stderr);
+    use tracing_subscriber::util::SubscriberInitExt;
+    let _ = subscriber.finish().try_init();
 }
 
 /// Execute the CLI and map the result to an exit code.

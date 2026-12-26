@@ -3,27 +3,42 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use mqtt_proto::topic::{TopicFilter, TopicLevel, TopicName};
-use mqtt_proto::validate::MAX_TOPIC_LEVELS;
+use mqtt_proto::topic::{TopicFilter, TopicName};
+mod filters;
+use filters::{filter_covers, overlaps};
 
 use crate::auth::{Acl, AclDecision, Identity};
 use crate::error::{BrokerError, BrokerProtocolError};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AclMode {
+    #[default]
+    Allowlist,
+    Denylist,
+}
+
 #[derive(Debug)]
 pub(crate) struct FileAcl {
+    mode: AclMode,
     principals: HashMap<String, PrincipalGrants>,
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 struct PrincipalGrantsFile {
     principal: String,
     publish: Vec<String>,
     subscribe: Vec<String>,
+    deny_publish: Vec<String>,
+    deny_subscribe: Vec<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AclFile {
+    #[serde(default)]
+    mode: AclMode,
     principals: Vec<PrincipalGrantsFile>,
 }
 
@@ -31,6 +46,8 @@ struct AclFile {
 struct PrincipalGrants {
     publish: Vec<TopicFilter>,
     subscribe: Vec<TopicFilter>,
+    deny_publish: Vec<TopicFilter>,
+    deny_subscribe: Vec<TopicFilter>,
 }
 
 impl Acl for FileAcl {
@@ -41,34 +58,46 @@ impl Acl for FileAcl {
         let Ok(topic) = TopicName::new(topic) else {
             return AclDecision::Deny;
         };
-
-        if grants.publish.iter().any(|filter| filter.matches(&topic)) {
-            AclDecision::Allow
-        } else {
-            AclDecision::Deny
+        if grants.deny_publish.iter().any(|rule| rule.matches(&topic)) {
+            return AclDecision::Deny;
         }
+        self.decide(grants.publish.iter().any(|rule| rule.matches(&topic)))
     }
 
     fn allow_subscribe(&self, identity: &Identity, filter: &str) -> AclDecision {
         let Some(grants) = self.principals.get(&identity.principal) else {
             return AclDecision::Deny;
         };
-        // Preserve legacy exact grants, including literal $share/... strings.
-        if grants
-            .subscribe
-            .iter()
-            .any(|grant| grant.as_str() == filter)
-        {
-            return AclDecision::Allow;
-        }
         let Some(requested) = effective_subscription_filter(filter) else {
             return AclDecision::Deny;
         };
-        if grants
-            .subscribe
-            .iter()
-            .any(|grant| filter_covers(grant, &requested))
-        {
+        let denied = |rule: &TopicFilter| {
+            if let Some(rest) = rule.as_str().strip_prefix("$share/") {
+                let Some((group, _)) = rest.split_once('/') else {
+                    return true;
+                };
+                return filter
+                    .strip_prefix("$share/")
+                    .and_then(|s| s.split_once('/'))
+                    .is_some_and(|(g, _)| g == group)
+                    && effective_subscription_filter(rule.as_str())
+                        .is_none_or(|r| overlaps(&r, &requested));
+            }
+            overlaps(rule, &requested)
+        };
+        if grants.deny_subscribe.iter().any(denied) {
+            return AclDecision::Deny;
+        }
+        self.decide(grants.subscribe.iter().any(|rule| match self.mode {
+            AclMode::Allowlist => rule.as_str() == filter || filter_covers(rule, &requested),
+            AclMode::Denylist => denied(rule),
+        }))
+    }
+}
+
+impl FileAcl {
+    fn decide(&self, matched: bool) -> AclDecision {
+        if matched == (self.mode == AclMode::Allowlist) {
             AclDecision::Allow
         } else {
             AclDecision::Deny
@@ -76,174 +105,17 @@ impl Acl for FileAcl {
     }
 }
 
-/// Strip a valid shared-subscription prefix; invalid shared syntax stays an ordinary filter.
+/// Validate the complete wire filter before stripping the group prefix.
 fn effective_subscription_filter(raw: &str) -> Option<TopicFilter> {
-    if let Some(rest) = raw.strip_prefix("$share/")
-        && let Some((group, filter)) = rest.split_once('/')
-        && !group.is_empty()
-        && !group.contains('+')
-        && !group.contains('#')
-        && !filter.is_empty()
-        && let Ok(parsed) = TopicFilter::new(filter)
-    {
-        return Some(parsed);
-    }
-    TopicFilter::new(raw).ok()
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Segment<'a> {
-    Literal(&'a str),
-    Single,
-}
-
-struct Pattern<'a> {
-    prefix: Vec<Segment<'a>>,
-    hash: bool,
-}
-
-fn parse_pattern(filter: &TopicFilter) -> Pattern<'_> {
-    let mut prefix = Vec::new();
-    let mut hash = false;
-    for level in filter.segments() {
-        match level {
-            TopicLevel::Literal(text) => prefix.push(Segment::Literal(text)),
-            TopicLevel::Single => prefix.push(Segment::Single),
-            TopicLevel::Multi => hash = true,
+    let parsed = TopicFilter::new(raw).ok()?;
+    if let Some(rest) = raw.strip_prefix("$share/") {
+        let (group, filter) = rest.split_once('/')?;
+        if group.is_empty() || group.contains(['+', '#']) {
+            return None;
         }
+        return TopicFilter::new(filter).ok();
     }
-    Pattern { prefix, hash }
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Domain<'a> {
-    None,
-    AllNonSystem,
-    Exact(&'a str),
-}
-
-fn non_system_domain<'a>(prefix: &[Segment<'a>]) -> Domain<'a> {
-    match prefix.first() {
-        None | Some(Segment::Single) => Domain::AllNonSystem,
-        Some(Segment::Literal(text)) if text.starts_with('$') => Domain::None,
-        Some(Segment::Literal(text)) => Domain::Exact(text),
-    }
-}
-
-fn domain_covers(request: &Domain<'_>, grant: &Domain<'_>) -> bool {
-    match (request, grant) {
-        (Domain::AllNonSystem, Domain::AllNonSystem) => true,
-        (Domain::Exact(_), Domain::AllNonSystem) => true,
-        (Domain::Exact(request), Domain::Exact(grant)) => request == grant,
-        _ => false,
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Tail<'a> {
-    prefix: &'a [Segment<'a>],
-    hash: bool,
-}
-
-/// Whether every topic matched by `request` is also matched by `grant`.
-fn filter_covers(grant: &TopicFilter, request: &TopicFilter) -> bool {
-    let request = parse_pattern(request);
-    let grant = parse_pattern(grant);
-    let max_suffix = MAX_TOPIC_LEVELS.saturating_sub(1);
-
-    // System topics can only be matched by a first-level literal starting with `$`.
-    if let Some(Segment::Literal(first)) = request.prefix.first().copied()
-        && first.starts_with('$')
-    {
-        let grant_system = matches!(
-            grant.prefix.first(),
-            Some(Segment::Literal(text)) if *text == first
-        );
-        if !grant_system
-            || !suffix_covers(
-                Tail {
-                    prefix: &request.prefix[1..],
-                    hash: request.hash,
-                },
-                Tail {
-                    prefix: grant.prefix.get(1..).unwrap_or_default(),
-                    hash: grant.hash,
-                },
-                0,
-                max_suffix,
-            )
-        {
-            return false;
-        }
-    }
-
-    let request_domain = non_system_domain(&request.prefix);
-    if matches!(request_domain, Domain::None) {
-        return true;
-    }
-    let grant_domain = non_system_domain(&grant.prefix);
-    if !domain_covers(&request_domain, &grant_domain) {
-        return false;
-    }
-    let min_suffix = usize::from(matches!(request_domain, Domain::Exact("")));
-    let request_suffix = if request.prefix.is_empty() {
-        &request.prefix[..]
-    } else {
-        &request.prefix[1..]
-    };
-    let grant_suffix = if grant.prefix.is_empty() {
-        &grant.prefix[..]
-    } else {
-        &grant.prefix[1..]
-    };
-    suffix_covers(
-        Tail {
-            prefix: request_suffix,
-            hash: request.hash,
-        },
-        Tail {
-            prefix: grant_suffix,
-            hash: grant.hash,
-        },
-        min_suffix,
-        max_suffix,
-    )
-}
-
-/// Check suffix inclusion after the first topic level has been handled.
-fn suffix_covers(request: Tail<'_>, grant: Tail<'_>, min_suffix: usize, max_suffix: usize) -> bool {
-    for length in min_suffix..=max_suffix {
-        let request_accepts = if request.hash {
-            length >= request.prefix.len()
-        } else {
-            length == request.prefix.len()
-        };
-        if !request_accepts {
-            continue;
-        }
-        let grant_accepts = if grant.hash {
-            length >= grant.prefix.len()
-        } else {
-            length == grant.prefix.len()
-        };
-        if !grant_accepts {
-            return false;
-        }
-        for (index, segment) in grant.prefix.iter().enumerate() {
-            let Segment::Literal(grant_literal) = segment else {
-                continue;
-            };
-            let request_literal = match request.prefix.get(index) {
-                Some(Segment::Single) | None => None,
-                Some(Segment::Literal(text)) => Some(text),
-            };
-            let always_matches = matches!(request_literal, Some(text) if *text == *grant_literal);
-            if !always_matches {
-                return false;
-            }
-        }
-    }
-    true
+    Some(parsed)
 }
 
 /// Load and validate a JSON ACL file.
@@ -259,33 +131,55 @@ pub(crate) fn load_acl_file(path: &Path) -> Result<FileAcl, BrokerError> {
     let mut seen = HashSet::with_capacity(file.principals.len());
 
     for grants in file.principals {
+        if grants.principal.trim().is_empty() {
+            return Err(BrokerError::Protocol(BrokerProtocolError::AclFileJson(
+                serde::de::Error::custom("empty ACL principal"),
+            )));
+        }
         if !seen.insert(grants.principal.clone()) {
             return Err(BrokerError::Protocol(
                 BrokerProtocolError::AclFileDuplicatePrincipal,
             ));
         }
-        let publish = grants
-            .publish
-            .iter()
-            .map(|filter| {
-                TopicFilter::new(filter).map_err(|_| {
-                    BrokerError::Protocol(BrokerProtocolError::AclFileInvalidPublishFilter)
+        let publish = |rules: &[String]| {
+            rules
+                .iter()
+                .map(|filter| {
+                    TopicFilter::new(filter).map_err(|_| {
+                        BrokerError::Protocol(BrokerProtocolError::AclFileInvalidPublishFilter)
+                    })
                 })
-            })
-            .collect::<Result<_, _>>()?;
-        let subscribe = grants
-            .subscribe
-            .iter()
-            .map(|filter| {
-                TopicFilter::new(filter).map_err(|_| {
-                    BrokerError::Protocol(BrokerProtocolError::AclFileInvalidSubscribeFilter)
+                .collect::<Result<_, _>>()
+        };
+        let subscribe = |rules: &[String]| {
+            rules
+                .iter()
+                .map(|filter| {
+                    effective_subscription_filter(filter)
+                        .and_then(|_| TopicFilter::new(filter).ok())
+                        .ok_or_else(|| {
+                            BrokerError::Protocol(
+                                BrokerProtocolError::AclFileInvalidSubscribeFilter,
+                            )
+                        })
                 })
-            })
-            .collect::<Result<_, _>>()?;
-        principals.insert(grants.principal, PrincipalGrants { publish, subscribe });
+                .collect::<Result<_, _>>()
+        };
+        principals.insert(
+            grants.principal,
+            PrincipalGrants {
+                publish: publish(&grants.publish)?,
+                subscribe: subscribe(&grants.subscribe)?,
+                deny_publish: publish(&grants.deny_publish)?,
+                deny_subscribe: subscribe(&grants.deny_subscribe)?,
+            },
+        );
     }
 
-    Ok(FileAcl { principals })
+    Ok(FileAcl {
+        mode: file.mode,
+        principals,
+    })
 }
 
 #[cfg(test)]
