@@ -13,11 +13,11 @@ use tokio::{sync::mpsc, time};
 use tokio_util::codec::{FramedRead, FramedWrite};
 use tracing::debug;
 
-use super::actions::{apply, send_packet};
+use super::actions::{apply_with_acl, send_packet};
 use super::authentication::Reauthentication;
 use super::offline::replay_offline;
 use super::subscriptions::{handle_subscribe, handle_unsubscribe};
-use crate::auth::Identity;
+use crate::auth::{Acl, Identity};
 use crate::broker_shared::BrokerShared;
 use crate::error::BrokerError;
 use crate::registry::ConnCmd;
@@ -28,6 +28,8 @@ mod session;
 
 pub(super) struct ConnectionContext<'a> {
     pub shared: Arc<BrokerShared>,
+    pub auth: Arc<dyn crate::auth::Authenticator>,
+    pub acl: Arc<dyn Acl>,
     pub client_id: String,
     pub identity: Identity,
     pub version: ProtocolVersion,
@@ -37,6 +39,8 @@ pub(super) struct ConnectionContext<'a> {
 
 struct ActorState<'a> {
     shared: Arc<BrokerShared>,
+    auth: Arc<dyn crate::auth::Authenticator>,
+    acl: Arc<dyn Acl>,
     client_id: String,
     identity: Identity,
     version: ProtocolVersion,
@@ -66,6 +70,8 @@ where
 {
     let ConnectionContext {
         shared,
+        auth,
+        acl,
         client_id,
         identity,
         version,
@@ -74,6 +80,8 @@ where
     } = context;
     let mut state = ActorState {
         shared: Arc::clone(&shared),
+        auth,
+        acl,
         client_id,
         identity,
         version,

@@ -29,6 +29,7 @@ impl ActorState<'_> {
                     &self.identity,
                     sub,
                     write,
+                    &self.acl,
                 )
                 .await?;
             }
@@ -38,7 +39,7 @@ impl ActorState<'_> {
             Packet::Auth(auth) => {
                 let do_close = match self
                     .authentication
-                    .handle(&self.shared, &self.identity, &auth, write)
+                    .handle(&self.auth, &self.identity, &auth, write)
                     .await
                 {
                     Ok(close) => close,

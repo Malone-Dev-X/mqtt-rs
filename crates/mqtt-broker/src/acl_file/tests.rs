@@ -32,11 +32,106 @@ fn load_policy(contents: &str) -> FileAcl {
     load_acl_file(&file.0).unwrap()
 }
 
+fn load_policy_result(contents: &str) -> Result<FileAcl, crate::BrokerError> {
+    let file = PolicyFile::new(contents);
+    load_acl_file(&file.0)
+}
+
 fn alice() -> Identity {
     Identity {
         principal: "alice".into(),
         client_id: "client-1".into(),
     }
+}
+
+#[test]
+fn denylist_rejects_overlapping_and_invalid_filters() {
+    let acl = load_policy(
+        r#"{"mode":"denylist","principals":[{"principal":"alice","subscribe":["a/+/secret","b/#"]}]}"#,
+    );
+    for filter in [
+        "#",
+        "a/#",
+        "+/x/secret",
+        "$share/g/a/x/+",
+        "b",
+        "a/#/b",
+        "$share//a",
+    ] {
+        assert_eq!(
+            acl.allow_subscribe(&alice(), filter),
+            AclDecision::Deny,
+            "{filter}"
+        );
+    }
+    for filter in ["$SYS/#", "a/+", "a/+/public", "a/x/secret/more"] {
+        assert_eq!(
+            acl.allow_subscribe(&alice(), filter),
+            AclDecision::Allow,
+            "{filter}"
+        );
+    }
+}
+
+#[test]
+fn explicit_denial_precedes_broad_grants() {
+    let acl = load_policy(
+        r##"{"principals":[{"principal":"alice","publish":["#"],"subscribe":["#"],"deny_publish":["a/#"],"deny_subscribe":["a/+/secret"]}]}"##,
+    );
+    assert_eq!(acl.allow_publish(&alice(), "a/x"), AclDecision::Deny);
+    assert_eq!(acl.allow_subscribe(&alice(), "a/#"), AclDecision::Deny);
+    assert_eq!(acl.allow_subscribe(&alice(), "b/#"), AclDecision::Allow);
+}
+
+#[test]
+fn denylist_rejects_missing_principal_and_unknown_fields() {
+    for entry in [
+        r#"{}"#,
+        r#"{"principal":" "}"#,
+        r#"{"principal":"alice","publsh":["x"]}"#,
+    ] {
+        assert!(
+            load_policy_result(&format!(r#"{{"mode":"denylist","principals":[{entry}]}}"#))
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn file_acl_denylist_denies_explicit_rule_and_allows_other_topics() {
+    let acl = load_policy(
+        r#"{"mode":"denylist","principals":[{"principal":"alice","publish":["sensors/#"],"subscribe":["sensors/#"]}]}"#,
+    );
+
+    assert_eq!(acl.allow_publish(&alice(), "sensors/a"), AclDecision::Deny);
+    assert_eq!(acl.allow_publish(&alice(), "other/a"), AclDecision::Allow);
+    assert_eq!(
+        acl.allow_subscribe(&alice(), "sensors/+"),
+        AclDecision::Deny
+    );
+    assert_eq!(acl.allow_subscribe(&alice(), "other/+"), AclDecision::Allow);
+}
+
+#[test]
+fn file_acl_denylist_requires_identity_and_rejects_invalid_mode() {
+    let acl = load_policy(
+        r###"{"mode":"denylist","principals":[{"principal":"alice","publish":["#"],"subscribe":["#"]}]}"###,
+    );
+    let unknown = Identity {
+        principal: "bob".into(),
+        client_id: "client-2".into(),
+    };
+    assert_eq!(acl.allow_publish(&unknown, "any/topic"), AclDecision::Deny);
+    assert!(load_policy_result(r#"{"mode":"other","principals":[]}"#).is_err());
+}
+
+#[test]
+fn file_acl_allowlist_remains_deny_by_default() {
+    let acl = load_policy(
+        r#"{"mode":"allowlist","principals":[{"principal":"alice","publish":["sensors/#"],"subscribe":["sensors/#"]}]}"#,
+    );
+    assert_eq!(acl.allow_publish(&alice(), "sensors/a"), AclDecision::Allow);
+    assert_eq!(acl.allow_publish(&alice(), "other/a"), AclDecision::Deny);
 }
 
 #[test]

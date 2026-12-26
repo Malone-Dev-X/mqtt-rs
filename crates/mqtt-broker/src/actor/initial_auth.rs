@@ -11,15 +11,18 @@ use tokio_util::codec::{FramedRead, FramedWrite};
 
 use super::actions::send_packet;
 
-use crate::auth::AuthResult;
+use std::sync::Arc;
+
+use crate::auth::{AuthResult, Authenticator};
 use crate::broker_shared::BrokerShared;
 use crate::error::{BrokerError, BrokerProtocolError};
 
 pub(super) async fn authenticate(
-    shared: &BrokerShared,
+    _shared: &BrokerShared,
     connect: &Connect,
     read: &mut FramedRead<impl AsyncRead + Unpin, MqttCodec>,
     write: &mut FramedWrite<impl AsyncWrite + Unpin, MqttCodec>,
+    auth: &Arc<dyn Authenticator>,
 ) -> Result<Bytes, BrokerError> {
     let method = match connect.props.get(PropertyId::AuthenticationMethod) {
         Some(Property::AuthenticationMethod(method))
@@ -32,9 +35,9 @@ pub(super) async fn authenticate(
     if method.is_none() && connect.props.get(PropertyId::AuthenticationData).is_some() {
         return reject(connect, write, ReasonCode::ProtocolError).await;
     }
-    let exchange = method.and_then(|_| shared.auth.begin_enhanced_auth(connect));
+    let exchange = method.and_then(|_| auth.begin_enhanced_auth(connect));
     let Some(mut exchange) = exchange else {
-        return if shared.auth.authenticate(connect) == AuthResult::Allow {
+        return if auth.authenticate(connect) == AuthResult::Allow {
             Ok(Bytes::new())
         } else {
             reject(

@@ -181,12 +181,14 @@ async fn route_will(
     identity: &Identity,
     publish: &mqtt_proto::Message,
 ) -> StoreResult<()> {
+    let acl = shared.current_acl();
     let result = fanout_will(
         shared,
         &identity.client_id,
         identity,
         publish,
         &mut mqtt_router::RecipientBuffers::new(),
+        &acl,
     )
     .await;
     will_result(identity, result)

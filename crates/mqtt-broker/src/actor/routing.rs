@@ -19,6 +19,18 @@ mod tests;
 pub(super) use delivery::delivery_refused;
 pub(super) use delivery::route_one;
 
+#[cfg(test)]
+pub(super) async fn fanout(
+    shared: &Arc<BrokerShared>,
+    client_id: &str,
+    identity: &Identity,
+    delivery: &mqtt_proto::Message,
+    match_buf: &mut RecipientBuffers,
+) -> Result<(), BrokerError> {
+    let acl = shared.current_acl();
+    fanout_with_acl(shared, client_id, identity, delivery, match_buf, &acl).await
+}
+
 /// How a fanout treats a retained-store refusal.
 #[derive(Clone, Copy)]
 enum RetainedWrite {
@@ -29,12 +41,13 @@ enum RetainedWrite {
 }
 
 /// Fan out delivery: match routes and write through to retained storage.
-pub(super) async fn fanout(
+pub(super) async fn fanout_with_acl(
     shared: &Arc<BrokerShared>,
     client_id: &str,
     identity: &Identity,
     delivery: &mqtt_proto::Message,
     match_buf: &mut RecipientBuffers,
+    acl: &Arc<dyn crate::auth::Acl>,
 ) -> Result<(), BrokerError> {
     fanout_with(
         shared,
@@ -43,6 +56,7 @@ pub(super) async fn fanout(
         delivery,
         match_buf,
         RetainedWrite::OwnsPublication,
+        acl,
     )
     .await
 }
@@ -56,6 +70,7 @@ pub(super) async fn fanout_will(
     identity: &Identity,
     delivery: &mqtt_proto::Message,
     match_buf: &mut RecipientBuffers,
+    acl: &Arc<dyn crate::auth::Acl>,
 ) -> Result<(), BrokerError> {
     fanout_with(
         shared,
@@ -64,6 +79,7 @@ pub(super) async fn fanout_will(
         delivery,
         match_buf,
         RetainedWrite::ToleratesQuota,
+        acl,
     )
     .await
 }
@@ -75,8 +91,9 @@ async fn fanout_with(
     delivery: &mqtt_proto::Message,
     match_buf: &mut RecipientBuffers,
     retained_write: RetainedWrite,
+    acl: &Arc<dyn crate::auth::Acl>,
 ) -> Result<(), BrokerError> {
-    let publish = prepare(shared, identity, delivery)?;
+    let publish = prepare_with_acl(shared, identity, delivery, acl)?;
     if delivery.retain {
         let outcome = shared
             .off
@@ -128,8 +145,18 @@ pub(super) fn prepare(
     identity: &Identity,
     delivery: &mqtt_proto::Message,
 ) -> Result<Publish, BrokerError> {
+    let acl = shared.current_acl();
+    prepare_with_acl(shared, identity, delivery, &acl)
+}
+
+pub(super) fn prepare_with_acl(
+    shared: &BrokerShared,
+    identity: &Identity,
+    delivery: &mqtt_proto::Message,
+    acl: &Arc<dyn crate::auth::Acl>,
+) -> Result<Publish, BrokerError> {
     let topic = &delivery.topic;
-    if shared.acl.allow_publish(identity, topic.as_str()) == AclDecision::Deny {
+    if acl.allow_publish(identity, topic.as_str()) == AclDecision::Deny {
         return Err(BrokerError::AclDenied("publish denied"));
     }
 

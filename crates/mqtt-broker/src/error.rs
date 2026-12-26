@@ -38,6 +38,9 @@ pub enum BrokerProtocolError {
     /// ACL file contains an invalid subscribe topic filter.
     #[error("ACL file contains an invalid subscribe topic filter")]
     AclFileInvalidSubscribeFilter,
+    /// Reload configuration was structurally invalid.
+    #[error("reload configuration is invalid")]
+    InvalidReloadConfig,
     /// Connection admission stopped before completing.
     #[error("connection admission stopped")]
     ConnectionAdmissionStopped,

@@ -83,6 +83,11 @@ pub struct BrokerConfig {
     pub auth_file: Option<String>,
     /// Principal-specific publish/subscribe grants file (`--acl-file`).
     pub acl_file: Option<String>,
+    /// Per-listener authentication/TLS overrides keyed by listener URI.
+    ///
+    /// An entry matches a listener only when its key equals the entry in [`Self::listeners`].
+    /// Omitted entries inherit the global authentication and TLS configuration.
+    pub listener_security: std::collections::BTreeMap<String, ListenerSecurityConfig>,
     /// Background Session Expiry sweep interval (ADR-0011).
     pub expiry_sweep_interval: Duration,
     /// Broker runtime worker threads (worker concurrency; 0 = tokio default = available system cores).
@@ -105,6 +110,25 @@ pub struct BrokerConfig {
     /// plaintext). Set to `true` only for local development and tests; the CLI sets it for its
     /// development path after its own `--production` gate and warning.
     pub allow_insecure_listener: bool,
+}
+
+/// Optional per-listener authentication and TLS override.
+///
+/// Values are paths/config switches scoped to one listener URI. Fields left as
+/// `None` inherit the corresponding global broker field.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct ListenerSecurityConfig {
+    /// Require authentication for connections accepted by this listener.
+    pub require_auth: Option<bool>,
+    /// Credentials file for this listener; loading enables authentication for it.
+    pub auth_file: Option<String>,
+    /// Server certificate path for this listener.
+    pub tls_cert: Option<String>,
+    /// Server private key path for this listener.
+    pub tls_key: Option<String>,
+    /// Client CA path enabling mTLS for this listener.
+    pub tls_client_ca: Option<String>,
 }
 
 /// Storage backend selection (default memory, optional crash-persistent redb).
@@ -145,6 +169,7 @@ impl Default for BrokerConfig {
             require_auth: false,
             auth_file: None,
             acl_file: None,
+            listener_security: std::collections::BTreeMap::new(),
             expiry_sweep_interval: Duration::from_secs(30),
             worker_threads: 0,
             store_backend: StoreBackend::Memory,
@@ -160,7 +185,7 @@ impl Default for BrokerConfig {
 ///
 /// Carries the field name so diagnostics can localize it without matching
 /// English error text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BrokerConfigError {
     /// `max_clients` must be positive.
     #[error("max_clients must be > 0")]
@@ -192,12 +217,18 @@ pub enum BrokerConfigError {
     /// `tls_cert` and `tls_key` must be provided together.
     #[error("tls_cert and tls_key must be provided together")]
     TlsMaterialPair,
+    /// Listener override key does not name a configured listener.
+    #[error("listener_security key does not match a configured listener: {0}")]
+    UnknownListenerOverride(String),
+    /// Listener requires authentication but has no credentials or ACL source.
+    #[error("listener requires authentication but has no auth source")]
+    ListenerAuthSource,
 }
 
 impl BrokerConfigError {
     /// Configuration field name for localized diagnostics.
     #[must_use]
-    pub fn field(self) -> &'static str {
+    pub fn field(&self) -> &'static str {
         match self {
             Self::MaxClients => "max_clients",
             Self::MaxPendingConnections => "max_pending_connections",
@@ -209,6 +240,8 @@ impl BrokerConfigError {
             Self::MaxSubscriptions => "max_subscriptions",
             Self::ExpirySweepInterval => "expiry_sweep_interval",
             Self::TlsMaterialPair => "tls_cert / tls_key",
+            Self::UnknownListenerOverride(_) => "listener_security",
+            Self::ListenerAuthSource => "listener_security.require_auth",
         }
     }
 }
@@ -249,6 +282,26 @@ impl BrokerConfig {
         }
         if (self.tls_cert.is_some()) != (self.tls_key.is_some()) {
             return Err(BrokerConfigError::TlsMaterialPair);
+        }
+        for (listener, security) in &self.listener_security {
+            if !self.listeners.contains(listener) {
+                return Err(BrokerConfigError::UnknownListenerOverride(listener.clone()));
+            }
+            if (security.tls_cert.is_some()) != (security.tls_key.is_some()) {
+                return Err(BrokerConfigError::TlsMaterialPair);
+            }
+            if security.require_auth == Some(true)
+                && !security
+                    .auth_file
+                    .as_deref()
+                    .is_some_and(|path| !path.trim().is_empty())
+                && !self
+                    .auth_file
+                    .as_deref()
+                    .is_some_and(|path| !path.trim().is_empty())
+            {
+                return Err(BrokerConfigError::ListenerAuthSource);
+            }
         }
         Ok(())
     }

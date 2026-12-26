@@ -91,6 +91,175 @@ fn unique_temp_dir(label: &str) -> PathBuf {
 }
 
 #[test]
+fn listener_reload_changes_mtls_only_after_complete_validation() {
+    let dir = unique_temp_dir("reload");
+    let path = dir.join("broker.toml");
+    let first = free_port();
+    let second = free_port();
+    let uri = format!("mqtts://127.0.0.1:{first}");
+    let other = format!("mqtts://127.0.0.1:{second}");
+    let ca = certs().join("ca.crt");
+    let base = format!(
+        "listeners = ['{uri}', '{other}']\ntls_cert = '{}'\ntls_key = '{}'\n",
+        certs().join("server.crt").display(),
+        certs().join("server.key").display()
+    );
+    let enforce = format!(
+        "{base}[listener_security.'{uri}']\ntls_client_ca = '{}'\n",
+        ca.display()
+    );
+    std::fs::write(&path, &base).unwrap();
+    let broker = ChildGuard(
+        mqtt()
+            .args(["broker", "--config"])
+            .arg(&path)
+            .spawn()
+            .unwrap(),
+    );
+    wait_port(first);
+    wait_port(second);
+    let send = |target: &str, client: bool| {
+        let mut cmd = mqtt();
+        cmd.args(["pub", "-u", target, "--ca"]).arg(&ca);
+        if client {
+            cmd.arg("--cert")
+                .arg(certs().join("client.crt"))
+                .arg("--key")
+                .arg(certs().join("client.key"));
+        }
+        cmd.args([
+            "--connect-timeout",
+            "2",
+            "--qos",
+            "1",
+            "--wait",
+            "reload/test",
+            "ok",
+        ])
+        .output()
+        .unwrap()
+        .status
+        .success()
+    };
+    assert!(send(&uri, false));
+    std::fs::write(&path, &enforce).unwrap();
+    std::thread::sleep(Duration::from_millis(1800));
+    assert!(!send(&uri, false));
+    assert!(send(&uri, true));
+    assert!(send(&other, false));
+    std::fs::write(
+        &path,
+        format!("{base}[listener_security.'{other}']\ntls_client_ca = 'missing.pem'\n"),
+    )
+    .unwrap();
+    std::thread::sleep(Duration::from_millis(1800));
+    assert!(!send(&uri, false));
+    assert!(send(&uri, true));
+    std::fs::write(&path, base).unwrap();
+    std::thread::sleep(Duration::from_millis(1800));
+    assert!(send(&uri, false));
+    drop(broker);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn listener_auth_is_isolated_and_reload_keeps_last_valid_policy() {
+    let dir = unique_temp_dir("auth-reload");
+    let path = dir.join("broker.toml");
+    let first = free_port();
+    let second = free_port();
+    let uri = format!("mqtt://127.0.0.1:{first}");
+    let other = format!("mqtt://127.0.0.1:{second}");
+    let alice = dir.join("alice.json");
+    let bob = dir.join("bob.json");
+    std::fs::write(
+        &alice,
+        format!(
+            "{{\"users\":[{}]}}",
+            mqtt_broker::auth_hash::new_auth_entry(
+                "alice",
+                "secret",
+                mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS
+            )
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        &bob,
+        format!(
+            "{{\"users\":[{}]}}",
+            mqtt_broker::auth_hash::new_auth_entry(
+                "bob",
+                "secret",
+                mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS
+            )
+        ),
+    )
+    .unwrap();
+    let base = format!("listeners = ['{uri}', '{other}']\n");
+    let alice_only = format!(
+        "{base}[listener_security.'{uri}']\nrequire_auth = true\nauth_file = '{}'\n",
+        alice.display()
+    );
+    let bob_only = format!(
+        "{base}[listener_security.'{other}']\nrequire_auth = true\nauth_file = '{}'\n",
+        bob.display()
+    );
+    let broken = format!(
+        "{base}[listener_security.'{other}']\nrequire_auth = true\nauth_file = 'missing.json'\n"
+    );
+    std::fs::write(&path, &alice_only).unwrap();
+    let broker = ChildGuard(
+        mqtt()
+            .args(["broker", "--config"])
+            .arg(&path)
+            .spawn()
+            .unwrap(),
+    );
+    wait_port(first);
+    wait_port(second);
+    let publish = |target: &str, credentials: Option<(&str, &str)>| {
+        let uri = match credentials {
+            Some((user, password)) => target.replacen("://", &format!("://{user}:{password}@"), 1),
+            None => target.to_string(),
+        };
+        mqtt()
+            .args([
+                "pub",
+                "-u",
+                &uri,
+                "--qos",
+                "0",
+                "--connect-timeout",
+                "2",
+                "listener/auth",
+                "ok",
+            ])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+    assert!(!publish(&uri, None));
+    assert!(publish(&uri, Some(("alice", "secret"))));
+    assert!(publish(&other, None));
+
+    std::fs::write(&path, &bob_only).unwrap();
+    std::thread::sleep(Duration::from_millis(1800));
+    assert!(publish(&uri, None));
+    assert!(!publish(&other, None));
+    assert!(!publish(&other, Some(("alice", "secret"))));
+    assert!(publish(&other, Some(("bob", "secret"))));
+
+    std::fs::write(&path, &broken).unwrap();
+    std::thread::sleep(Duration::from_millis(1800));
+    assert!(publish(&other, Some(("bob", "secret"))));
+    assert!(!publish(&other, None));
+    drop(broker);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn custom_ca_connects_mqtts_and_wss_round_trip() {
     let ca = certs().join("ca.crt");
     for (scheme, suffix) in [("mqtts", ""), ("wss", "/mqtt")] {

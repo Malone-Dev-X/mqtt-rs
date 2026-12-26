@@ -80,7 +80,7 @@ fn restored_subscriptions_are_checked_against_current_acl() {
         options: SubscribeOptions::new(QoS::AtLeastOnce),
         shared_group: None,
     });
-    super::super::lifecycle::restore_subscriptions(&shared, &identity, true).unwrap();
+    super::super::lifecycle::restore_subscriptions(&shared, &identity, true, &shared.acl).unwrap();
     assert!(shared.router.client_filters("owner").is_empty());
 }
 
@@ -127,7 +127,7 @@ fn restored_subscriptions_use_file_acl_subscribe_coverage() {
                 ]),
         )
         .unwrap();
-    super::super::lifecycle::restore_subscriptions(&shared, &identity, true).unwrap();
+    super::super::lifecycle::restore_subscriptions(&shared, &identity, true, &shared.acl).unwrap();
     assert_eq!(shared.router.client_filters("owner"), ["sensors/+"]);
 }
 

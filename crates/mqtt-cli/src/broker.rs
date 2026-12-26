@@ -18,7 +18,7 @@ mod tests;
 pub use args::BrokerArgs;
 pub(crate) use config::load_base_config;
 use config::{apply_cli_overrides, validate_config, validate_security_mode};
-use listeners::{TlsMaterial, bind_listeners};
+use listeners::{TlsMaterial, bind_listeners_with_security};
 use metrics::install_metrics_recorder;
 use tokio::net::TcpListener;
 
@@ -54,6 +54,7 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         client_ca: cfg.tls_client_ca.clone(),
     };
     let sweep_interval = cfg.expiry_sweep_interval;
+    let listener_security = cfg.listener_security.clone();
     let ops_listen = cfg.ops_listen;
     let ops_recorder = if args.metrics || ops_listen.is_some() {
         install_metrics_recorder(args.metrics, args.metrics_interval).unwrap_or_default()
@@ -79,7 +80,13 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
     } else {
         None
     };
-    let listeners = bind_listeners(&listener_addrs, &tls, Arc::clone(&shared)).await?;
+    let listeners = bind_listeners_with_security(
+        &listener_addrs,
+        &tls,
+        &listener_security,
+        Arc::clone(&shared),
+    )
+    .await?;
     let ops = ops_listener.map(|(addr, listener)| {
         crate::i18n::status(&crate::i18n::detail(
             "cli-listening",
@@ -99,18 +106,62 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         Arc::clone(&shared),
         std::time::Duration::from_secs(5),
     ));
+    let reload = tokio::spawn(reload_config_loop(args.clone(), Arc::clone(&shared)));
     let _ = tokio::signal::ctrl_c().await;
     crate::i18n::status(&success_style(&crate::i18n::t("cli-shutting-down")));
     sweep.abort();
     let _ = sweep.await;
     sys.abort();
     let _ = sys.await;
+    reload.abort();
+    let _ = reload.await;
     let result = stop_listeners(listeners, &shared).await;
     if let Some(task) = ops {
         task.abort();
         let _ = task.await;
     }
     result
+}
+
+async fn reload_config_loop(args: BrokerArgs, shared: Arc<mqtt_broker::BrokerShared>) {
+    let Some(path) = args.config.clone() else {
+        return;
+    };
+    // Always apply the current file once: a write racing startup must not become the baseline.
+    let mut last_seen: Option<Vec<u8>> = None;
+    let mut interval = tokio::time::interval(std::time::Duration::from_secs(1));
+    loop {
+        interval.tick().await;
+        let Ok(current) = std::fs::read(&path) else {
+            continue;
+        };
+        if last_seen.as_ref() == Some(&current) {
+            continue;
+        }
+        last_seen = Some(current.clone());
+        if reload_once(&args, &shared, &current) {
+            crate::i18n::status(&crate::i18n::t("cli-broker-config-reloaded"));
+        } else {
+            crate::i18n::status(&warning_style(&crate::i18n::t("cli-broker-invalid-reload")));
+        }
+    }
+}
+
+/// Apply one file snapshot with the same CLI overrides and gates as startup.
+fn reload_once(args: &BrokerArgs, shared: &mqtt_broker::BrokerShared, bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return false;
+    };
+    let Ok(mut config) = toml::from_str::<mqtt_broker::BrokerConfig>(text) else {
+        return false;
+    };
+    apply_cli_overrides(&mut config, args);
+    if validate_config(&config).is_err()
+        || validate_security_mode(&config, args.production).is_err()
+    {
+        return false;
+    }
+    shared.apply_reload(&config).is_ok()
 }
 
 /// Request shutdown, then join every accept task and surface the first failure.
