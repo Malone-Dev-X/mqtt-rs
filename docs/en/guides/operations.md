@@ -1,6 +1,6 @@
 ---
 title: "Production Operations"
-description: "Run mqtt-rs with per-listener authentication/TLS, reloadable global policy, Prometheus, OpenTelemetry Collector, health checks, and container delivery."
+description: "Run mqtt-rs with per-listener authentication/TLS, reloadable global policy, Prometheus, OpenTelemetry Collector, health checks, and executable operations checks."
 tags:
   - docs
 status: new
@@ -51,7 +51,9 @@ invalid policy files, missing TLS material, or a changed listener set leave the
 previous policy and TLS acceptors active. CLI overrides and production-safety checks
 are re-applied on every reload. Existing connections retain the authentication, ACL,
 and TLS policy captured for their connection. Listener bind addresses remain fixed
-for the process lifetime; restart to change the listening set.
+for the process lifetime; restart to change the listening set. Run public deployments
+with `--production` so unsafe authentication, ACL, or plaintext listener combinations
+are rejected at startup.
 
 ### Prometheus, health, and OpenTelemetry
 
@@ -67,40 +69,21 @@ mqtt broker --config broker.toml --ops-listen 127.0.0.1:9090 --metrics --metrics
   trusted network.
 
 The broker does not open OTLP connections itself. `deploy/otel-collector.yml` uses the
-OpenTelemetry Collector Contrib Prometheus receiver to scrape `/metrics`, batch the
-samples, and print them through the `debug` exporter. Replace the exporter with an
-OTLP exporter for a production backend, and keep the Collector next to the broker:
+OpenTelemetry Collector Contrib Prometheus receiver to scrape
+`http://127.0.0.1:9090/metrics`, batch the samples, and print them through the
+`debug` exporter. Replace the exporter with an OTLP exporter for a production backend,
+and run the standalone Collector next to the broker:
 
 ```bash
-docker compose -f deploy/docker-compose.yml up --build -d
+otelcol-contrib --config deploy/otel-collector.yml
 curl -fsS http://127.0.0.1:9090/healthz
 curl -fsS http://127.0.0.1:9090/readyz
 curl -fsS http://127.0.0.1:9090/metrics | head
-docker compose -f deploy/docker-compose.yml logs otel-collector
 ```
 
 Structured broker logs still go to stderr through `tracing`; set `RUST_LOG` to choose
 log levels. OTel metrics flow through the Collector rather than a built-in trace
 exporter.
-
-### Container delivery
-
-The root `Dockerfile` builds `rs-mqtt-cli` in a Rust builder stage and runs as the
-non-root `mqtt` user (UID 10001) with a `/healthz` health check:
-
-```bash
-docker build -t mqtt-rs:local .
-docker run --rm -p 1883:1883 -p 9090:9090 \
-  -v "$PWD/deploy:/etc/mqtt-rs:ro" \
-  mqtt-rs:local broker --config /etc/mqtt-rs/broker.toml
-```
-
-`deploy/docker-compose.yml` starts the broker with `deploy/broker.toml` and an
-OpenTelemetry Collector that waits for the broker health check. The default
-`deploy/broker.toml` is a loopback/container development profile. For public
-listeners, mount credentials, ACL, and TLS files read-only and run with
-`--production`; do not bake secrets into the image. The broker image exposes MQTT
-`1883` and operations `9090`.
 
 ### Executable acceptance checks
 
@@ -111,7 +94,7 @@ uv run --no-project python scripts/operations_smoke.py --mqtt target/debug/mqtt.
 uv run --no-project python -m unittest scripts.tests.test_operations_docs
 ```
 
-`operations_smoke.py` validates the Compose and Collector configs, checks
-`/healthz`, `/readyz`, live `/metrics`, publishes a real MQTT message, and verifies
-that the Collector receives `mqtt_*` metrics. Use `--skip-collector` when Docker is
-not available; that skips only the live Collector container check.
+`operations_smoke.py` checks `/healthz`, `/readyz`, and live `/metrics` after
+publishing a real MQTT message. The OpenTelemetry Collector configuration is provided
+as a standalone `otelcol-contrib` config; adapt its scrape target and exporter for the
+deployment environment.

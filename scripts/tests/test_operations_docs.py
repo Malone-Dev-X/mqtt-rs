@@ -1,4 +1,4 @@
-"""Regression contract for production operations, OTel, and container delivery assets."""
+"""Regression contract for production operations, OTel, and executable checks."""
 
 import subprocess
 import sys
@@ -27,13 +27,13 @@ class OperationsContract(unittest.TestCase):
                 'deploy/otel-collector.yml',
                 'OpenTelemetry',
                 'Prometheus',
-                'docker build',
-                'docker compose',
                 'operations_smoke.py',
                 '--production',
             ):
                 self.assertIn(needle, text)
             self.assertNotIn('[listener_security."mqtts://0.0.0.0:8883"]\nacl_file', text)
+            self.assertNotIn('docker', text.lower())
+            self.assertNotIn('container', text.lower())
 
     def test_operations_docs_do_not_claim_builtin_otlp_trace_export(self):
         english = (ROOT / 'docs' / 'en' / 'guides' / 'operations.md').read_text(encoding='utf-8')
@@ -43,30 +43,9 @@ class OperationsContract(unittest.TestCase):
         self.assertIn('Prometheus receiver', english)
         self.assertIn('Prometheus receiver', chinese)
 
-    def test_dockerfile_is_non_root_healthy_and_exposes_ops_port(self):
-        text = (ROOT / 'Dockerfile').read_text(encoding='utf-8')
-        self.assertIn('USER mqtt', text)
-        self.assertIn('EXPOSE 1883 9090', text)
-        self.assertIn('rs-mqtt-cli', text)
-        self.assertIn('HEALTHCHECK', text)
-        self.assertIn('/healthz', text)
-        self.assertIn('--release --locked', text)
-        ignore = (ROOT / '.dockerignore').read_text(encoding='utf-8')
-        self.assertIn('target', ignore)
-        self.assertIn('.git', ignore)
-
-    def test_compose_runs_broker_healthcheck_and_collector(self):
-        text = (ROOT / 'deploy' / 'docker-compose.yml').read_text(encoding='utf-8')
-        for needle in (
-            'broker:',
-            'otel-collector:',
-            'otel/opentelemetry-collector-contrib:0.148.0',
-            'condition: service_healthy',
-            'curl',
-            '/healthz',
-            './otel-collector.yml',
-        ):
-            self.assertIn(needle, text)
+    def test_docker_delivery_assets_are_removed(self):
+        for relative in ('Dockerfile', '.dockerignore', 'deploy/docker-compose.yml', 'deploy/broker.toml'):
+            self.assertFalse((ROOT / relative).exists(), relative)
 
     def test_collector_scrapes_mqtt_prometheus_metrics(self):
         text = (ROOT / 'deploy' / 'otel-collector.yml').read_text(encoding='utf-8')
@@ -74,7 +53,7 @@ class OperationsContract(unittest.TestCase):
             'prometheus:',
             'scrape_configs:',
             'metrics_path: /metrics',
-            'targets: ["broker:9090"]',
+            'targets: ["127.0.0.1:9090"]',
             'exporters:',
             'pipelines:',
             'receivers: [prometheus]',
@@ -86,8 +65,8 @@ class OperationsContract(unittest.TestCase):
         self.assertTrue(script.is_file())
         completed = subprocess.run([sys.executable, str(script), '--help'], capture_output=True, text=True, timeout=20)
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertIn('collector-image', completed.stdout)
-        self.assertIn('skip-collector', completed.stdout)
+        self.assertIn('--mqtt', completed.stdout)
+        self.assertNotIn('docker', completed.stdout.lower())
 
 
 if __name__ == '__main__':
