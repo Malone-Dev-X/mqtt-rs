@@ -5,6 +5,7 @@ use mqtt_i18n::Localizer;
 use mqtt_proto::{ProtocolVersion, packet::LastWill};
 use mqtt_transport::TransportConfig;
 use pyo3::PyResult;
+use std::path::PathBuf;
 use std::time::Duration;
 
 pub(crate) const DEFAULT_PY_CLIENT_ID: &str = "mqtt-rs-py";
@@ -23,6 +24,8 @@ pub(crate) struct ConnectionOptions {
     pub connect_timeout: Option<u64>,
     pub reconnect_initial: Option<u64>,
     pub reconnect_max: Option<u64>,
+    pub clean_start: Option<bool>,
+    pub persistence_path: Option<PathBuf>,
     pub transport_config: Option<TransportConfig>,
 }
 
@@ -41,6 +44,8 @@ impl Default for ConnectionOptions {
             connect_timeout: None,
             reconnect_initial: None,
             reconnect_max: None,
+            clean_start: None,
+            persistence_path: None,
             transport_config: None,
         }
     }
@@ -61,6 +66,12 @@ impl ConnectionOptions {
         config.password = self.password.clone();
         config.enhanced_auth = self.enhanced_auth.clone();
         config.will = self.will.clone();
+        if let Some(clean_start) = self.clean_start {
+            config.clean_start = clean_start;
+        }
+        if let Some(path) = &self.persistence_path {
+            config.persistence_path = Some(path.clone());
+        }
         if let Some(delay) = self.reconnect_initial {
             config.reconnect_initial = Duration::from_millis(delay);
         }

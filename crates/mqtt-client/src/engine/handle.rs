@@ -11,7 +11,7 @@ use tokio::sync::{Notify, mpsc, oneshot};
 
 use super::command::{Command, QueuedCommand};
 use super::connection::AuthRequests;
-use super::reconnect::run_driver;
+use super::reconnect::run_driver_with_persistence;
 use super::subscriptions::{SUBACK_TIMEOUT, UNSUBACK_TIMEOUT};
 use crate::config::ClientConfig;
 use crate::error::ClientError;
@@ -38,6 +38,12 @@ impl Client {
         config: ClientConfig,
     ) -> Result<(Client, crate::EventReceiver), ClientError> {
         super::authentication::validate_config(&config)?;
+        let mut persistence =
+            crate::persistence::Persistence::open(config.persistence_path.clone(), &config)?;
+        if config.clean_start {
+            persistence.clear_all()?;
+        }
+        let persistence = Arc::new(std::sync::Mutex::new(persistence));
         let (event_tx, event_rx) = crate::event_queue::channel();
         let (cmd_tx, cmd_rx) = mpsc::channel::<QueuedCommand>(256);
         let command_bytes = Arc::new(tokio::sync::Semaphore::new(
@@ -54,7 +60,16 @@ impl Client {
 
         let driver_notify = notify.clone();
         tokio::spawn(async move {
-            run_driver(cfg, cmd_rx, event_tx, driver_notify, shutdown_rx, auth_tx).await;
+            run_driver_with_persistence(
+                cfg,
+                cmd_rx,
+                event_tx,
+                driver_notify,
+                shutdown_rx,
+                auth_tx,
+                persistence,
+            )
+            .await;
         });
 
         let client = Client {
@@ -70,7 +85,8 @@ impl Client {
     /// Publish a message. Send QoS 0 only while online (drop if disconnected); QoS 1/2 behavior:
     /// - While offline, accept into a bounded queue and return `QueuedOffline`.
     /// - If sending fails as the connection drops, queue it offline and return `QueuedOffline`; replay it after reconnect.
-    /// - Reconnect does **not** restore subscriptions (clean session); the application must resubscribe.
+    /// - A configured local persistence file restores queued, unacknowledged, and subscribed state on restart.
+    /// - Without local persistence, reconnect does **not** restore subscriptions (clean session); the application must resubscribe.
     /// - Accepted messages incompatible with new CONNACK capabilities wait, in order, for a compatible connection.
     ///
     /// # Errors

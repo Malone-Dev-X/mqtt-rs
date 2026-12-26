@@ -14,6 +14,7 @@ pub(super) async fn apply_actions(
     event_tx: &crate::event_queue::EventSender,
     _cfg: &ClientConfig,
 ) -> Result<(), ClientError> {
+    let persistence = conn.persistence.clone();
     for action in actions {
         match action {
             Action::Send(packet) => {
@@ -44,7 +45,12 @@ pub(super) async fn apply_actions(
                     .await?;
             }
             Action::Close(_) => return Err(ClientError::ProtocolViolation),
-            Action::Persist(_) | Action::Notify(_) => {}
+            Action::Persist(record) => {
+                crate::persistence::lock(&persistence)
+                    .apply_record(&record)
+                    .map_err(ClientError::Io)?;
+            }
+            Action::Notify(_) => {}
         }
     }
     Ok(())

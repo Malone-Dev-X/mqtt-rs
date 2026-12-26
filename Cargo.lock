@@ -1524,6 +1524,8 @@ dependencies = [
  "rs-mqtt-proto",
  "rs-mqtt-session",
  "rs-mqtt-transport",
+ "sha2",
+ "tempfile",
  "thiserror",
  "tokio",
  "tokio-util",
