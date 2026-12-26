@@ -136,11 +136,57 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output /tmp/ack-ru
     以上 SLO 达成须在参考硬件（8C/16G）release 构建下复现；本环境无该硬件，因此标注「未验证」。
     当前 release 优化设置以根 `Cargo.toml` 的 `[profile.release]` 为准；复现命令见下文。
 
-### release 构建复现提示
+### release 构建复现与参考硬件对比矩阵
+
+`scripts/benchmark_matrix.py` 使用同一个 `mqtt bench` 负载生成器驱动
+`mqtt-rs`、Mosquitto 与 NanoMQ（端口分别为 `18845`、`18846`、`18847`），
+默认矩阵如下：
+
+| 用例 | 连接数 | 订阅者 | 速率 | 时长 | QoS | 证据 |
+|---|---|---|---|---|---|---|
+| `qos0-slo` | 20 | 1 | 100000/秒 | 10 秒 | 0 | `delivered` 对比 `published × subscribers` |
+| `connections-50k` | 50000 | 0 | 保持连接 | 1800 秒 | 0 | `verified_connections`、`held_seconds` |
+| `qos1-e2e` | 1000 | 1 | 10000/秒 | 60 秒 | 1 | `--e2e`、`pubacks`、`e2e p99 latency` |
+| `qos1-throughput` | 1000 | 1 | 50000/秒 | 60 秒 | 1 | `--e2e`、`pubacks`、`e2e p99 latency` |
+| `soak-24h` | 1000 | 1 | 10000/秒 | 86400 秒 | 1 | `--e2e`、持续采样与计数 |
+
+在 8C/16G 参考主机运行前：
+
+- 构建 release CLI（`cargo build --release --locked -p rs-mqtt-cli`）；对比全部
+  三个目标时另行安装 Mosquitto 与 NanoMQ。
+- 使用 8 个逻辑 CPU 核心与 16 GiB 内存，不运行竞争负载；Linux 上把
+  `ulimit -n` 提高到至少 100,010（面向 50,000 客户端用例），确认本地端口空闲，
+  并记录内核/CPU/内存、git 提交、可执行文件 SHA-256 与 broker 版本。
+- broker 与负载生成器位于同一主机并通过回环通信；保持 `18845`、`18846`、
+  `18847` 空闲，harness 会按目标绑定对应端口。
 
 ```bash
-cargo build --release -p rs-mqtt-cli
-# 参考硬件 8C/16G 上：
-./target/release/mqtt.exe bench -u mqtt://127.0.0.1:1883 \
-  --connections 1000 --rate 10000 --duration 60 --qos 0 --payload-size 1024 --fanout 1
+cargo build --release --locked -p rs-mqtt-cli
+uv run --no-project python scripts/benchmark_matrix.py --list
+uv run --no-project python scripts/benchmark_matrix.py --dry-run
+uv run --no-project python scripts/benchmark_matrix.py --run \
+  --target mqtt-rs --case all --mqtt target/release/mqtt \
+  --output target/reference-bench/8c16g
+# 全部目标还需 PATH 中提供 mosquitto 与 nanomq：
+uv run --no-project python scripts/benchmark_matrix.py --run \
+  --target all --case all --mqtt target/release/mqtt \
+  --output target/reference-bench/8c16g-all
 ```
+
+`--dry-run` 只打印生成的 broker 配置、启动命令、共享 bench 命令与指标定义，
+不会启动 broker。`--run` 按目标/用例在输出根目录下写入 `result.json`、
+`broker.log`、`bench.stdout.log`、`bench.stderr.log`、`metrics.jsonl`，并在顶部
+写入 `environment.json`、`manifest.json` 与 `summary.json`。Linux 上采样线程
+记录 broker RSS 与打开描述符数；其他平台这些字段为 `null`，不能当作资源泄漏结果。
+
+`connections-50k` 建立 50,000 个发布连接，在全部 CONNACK 完成后同步并保持
+1800 秒，输出 `verified_connections` 与 `held_seconds`。QoS1 用例启用 `--e2e`：
+载荷内嵌同主机发送时间戳，由订阅端报告接收端观测到的 `e2e p50/p99 latency`；
+发布侧的 `p50/p99 latency` 仍是 publish 调用耗时，不是端到端结论。`pubacks`
+统计 QoS1 PUBACK 完成数并与 `delivered` 校验。`--e2e` 要求 `--qos 1`、
+`--processes 1` 且载荷至少 8 字节。`--smoke` 会缩放全部用例仅用于真实 broker
+的 harness 快速自检，smoke 数字不是参考硬件结果。
+
+参考硬件的实测结果在该 8C/16G 主机运行矩阵前仍为**未验证**；CodSpeed CPU
+simulation 结果不构成端到端或浸泡证据。报告结论前检查 `summary.json` 是否出现
+`status: "failed"` 或证据检查失败。

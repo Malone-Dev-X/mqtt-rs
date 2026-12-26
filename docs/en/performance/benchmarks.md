@@ -149,9 +149,11 @@ project rather than a repository dashboard.
 
 These Rust-first tools remain manual diagnostics and are not CodSpeed benchmarks:
 
-- `mqtt bench` (simple/random/multi-process load with throughput and p50/p99),
-  `examples/bench_mpub.sh`, `scripts/bench-regress.ps1` and
-  `scripts/persistent_ack.py`: network load/SLO observations.
+- `mqtt bench` (simple/random/multi-process/receiver-timestamp `--e2e` load with
+  throughput and p50/p99), `scripts/bench-regress.ps1`, `scripts/persistent_ack.py`
+  and the reproducible 8C/16G comparison harness `scripts/benchmark_matrix.py`
+  (50k connections, QoS1 end-to-end, 24h soak across mqtt-rs/Mosquitto/NanoMQ):
+  network load/SLO observations.
 - `cargo run --release -p rs-mqtt-broker --example soak`: pure-engine soak invariants
   (no leaks, bounded session state); keeps 100k messages × 400 subscribers.
 - `crates/mqtt-broker/examples/retained_perf.rs`: redb disk observations.

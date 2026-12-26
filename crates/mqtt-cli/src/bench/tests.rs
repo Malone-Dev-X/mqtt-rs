@@ -45,6 +45,55 @@ fn bench_topology_prefers_subscribers_then_fanout_then_connections() {
         resolve_subscribers(&bench(&["--subscribers", "2", "--fanout", "3"])).is_err(),
         "mismatched subscribers and fanout must be rejected"
     );
+    assert_eq!(
+        resolve_subscribers(&bench(&[
+            "--connections",
+            "4",
+            "--subscribers",
+            "1",
+            "--fanout",
+            "1"
+        ]))
+        .ok(),
+        Some(1)
+    );
+}
+
+#[test]
+fn qos0_slo_delivery_uses_actual_subscriber_topology() {
+    // Historical anomaly: 124,980 published with 20 subscribers was compared with
+    // a single-copy denominator, printing 1030.6%. The actual expected is 20x.
+    assert_eq!(
+        super::report::delivery_line(124_980, 1_288_007, 20),
+        "delivered:     1288007  (51.5% of 2499600 expected)"
+    );
+    assert_eq!(
+        super::report::delivery_line(124_980, 124_980, 1),
+        "delivered:     124980  (100.0% of 124980 expected)"
+    );
+}
+
+#[test]
+fn zero_rate_hold_mode_resolves_zero_subscribers() {
+    use super::resolve_subscribers;
+    use clap::Parser;
+    let cli = crate::Cli::try_parse_from([
+        "mqtt",
+        "bench",
+        "--connections",
+        "50000",
+        "--subscribers",
+        "0",
+        "--fanout",
+        "0",
+        "--rate",
+        "0",
+    ])
+    .expect("valid hold args");
+    let crate::Command::Bench(args) = cli.command else {
+        panic!("expected bench command");
+    };
+    assert_eq!(resolve_subscribers(&args).ok(), Some(0));
 }
 
 mod publisher;

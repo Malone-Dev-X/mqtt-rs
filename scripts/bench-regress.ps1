@@ -42,6 +42,7 @@ try {
                 "--rate", "$Rate",
                 "--duration", "$Duration",
                 "--qos", $Qos,
+                "--subscribers", "1",
                 "--fanout", "1"
             )
         $sw = [Diagnostics.Stopwatch]::StartNew()

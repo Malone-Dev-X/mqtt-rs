@@ -153,11 +153,62 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output /tmp/ack-ru
     environment lacks that hardware. Root `Cargo.toml` `[profile.release]`
     is the authority for current optimization settings.
 
-### Release reproduction
+### Release reproduction and reference-hardware matrix
+
+`scripts/benchmark_matrix.py` builds, runs, and records the same `mqtt bench`
+load generator against `mqtt-rs`, Mosquitto, and NanoMQ on ports `18845`,
+`18846`, and `18847`. Its default matrix is:
+
+| Case | Connections | Subscribers | Rate | Duration | QoS | Evidence |
+|---|---|---|---|---|---|---|
+| `qos0-slo` | 20 | 1 | 100000/s | 10s | 0 | `delivered` vs `published × subscribers` |
+| `connections-50k` | 50000 | 0 | hold | 1800s | 0 | `verified_connections`, `held_seconds` |
+| `qos1-e2e` | 1000 | 1 | 10000/s | 60s | 1 | `--e2e`, `pubacks`, `e2e p99 latency` |
+| `qos1-throughput` | 1000 | 1 | 50000/s | 60s | 1 | `--e2e`, `pubacks`, `e2e p99 latency` |
+| `soak-24h` | 1000 | 1 | 10000/s | 86400s | 1 | `--e2e`, continuous samples and counts |
+
+Prepare an 8C/16G reference host before running:
+
+- Build a release CLI (`cargo build --release --locked -p rs-mqtt-cli`); install
+  Mosquitto and NanoMQ separately when comparing all three targets.
+- Use 8 logical CPU cores and 16 GiB RAM with no competing load. On Linux raise
+  `ulimit -n` to at least 100,010 for 50,000-client cases, verify free local ports,
+  and record kernel/CPU/memory, git commit, executable SHA-256 and broker versions.
+- The broker and load generator share the host over loopback. Keep ports
+  `18845`, `18846`, and `18847` free; the harness binds each target on its port.
 
 ```bash
-cargo build --release -p rs-mqtt-cli
-# On 8C/16G reference hardware
-./target/release/mqtt.exe bench -u mqtt://127.0.0.1:1883 \
-  --connections 1000 --rate 10000 --duration 60 --qos 0 --payload-size 1024 --fanout 1
+cargo build --release --locked -p rs-mqtt-cli
+uv run --no-project python scripts/benchmark_matrix.py --list
+uv run --no-project python scripts/benchmark_matrix.py --dry-run
+uv run --no-project python scripts/benchmark_matrix.py --run \
+  --target mqtt-rs --case all --mqtt target/release/mqtt \
+  --output target/reference-bench/8c16g
+# All targets require mosquitto and nanomq executables on PATH:
+uv run --no-project python scripts/benchmark_matrix.py --run \
+  --target all --case all --mqtt target/release/mqtt \
+  --output target/reference-bench/8c16g-all
 ```
+
+`--dry-run` prints the generated broker configs, start commands, shared bench
+commands and metric definitions without starting a broker. `--run` creates one
+directory per target/case under the output root with `result.json`, `broker.log`,
+`bench.stdout.log`, `bench.stderr.log`, `metrics.jsonl`, and top-level
+`environment.json`, `manifest.json`, and `summary.json`. On Linux the sampler
+records broker RSS and open descriptors; on other hosts those sample fields are
+`null` and must not be treated as a resource-leak result.
+
+`connections-50k` creates 50,000 publisher connections, synchronizes them after
+CONNACK, then holds them for 1800 seconds and reports `verified_connections` and
+`held_seconds`. QoS1 cases add `--e2e`: the payload carries a same-host send
+timestamp and subscribers report receiver-observed `e2e p50/p99 latency`; the
+publisher's `p50/p99 latency` lines remain publish-call latency and are not an
+end-to-end claim. `pubacks` counts QoS1 PUBACK completions and is checked against
+`delivered`. `--e2e` requires `--qos 1`, `--processes 1`, and a payload of at
+least 8 bytes. `--smoke` scales all cases down for a real-broker harness check;
+smoke numbers are not reference-hardware results.
+
+Reference-hardware results remain **unverified** until this matrix is run on the
+8C/16G host. CodSpeed CPU simulation results are not end-to-end or soak evidence.
+Inspect `summary.json` for `status: "failed"` or failed evidence checks before
+reporting any conclusion.
