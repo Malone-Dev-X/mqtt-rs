@@ -80,7 +80,8 @@ require_auth = true
 | `tls_client_ca` | omitted | Client CA PEM for mutual TLS; requires the certificate/key pair. |
 | `require_auth` | `false` | Authentication switch; production-safe configurations require it. |
 | `auth_file` | omitted | Hashed `--auth-file` credentials JSON; a non-empty path enables authentication. |
-| `acl_file` | omitted | Principal-specific publish/subscribe ACL JSON. |
+| `acl_file` | omitted | Global principal publish/subscribe ACL JSON; supports `allowlist` (default) and `denylist` modes with deny precedence. |
+| `listener_security` | omitted | Per-listener authentication/TLS override map keyed by listener URI (`require_auth`, `auth_file`, `tls_cert`, `tls_key`, `tls_client_ca`); omitted fields inherit global values and ACL remains global. |
 | `expiry_sweep_interval` | `{ secs = 30, nanos = 0 }` | Background session/offline/retained expiry sweep interval; must be positive. |
 | `worker_threads` | `0` | Tokio worker threads; 0 uses the system default; `--workers` overrides the runtime count. |
 | `store_backend` | `"memory"` | `"memory"` or `{ redb = "path" }`; redb requires the `redb-store` feature. |

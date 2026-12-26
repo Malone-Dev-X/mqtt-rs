@@ -47,8 +47,11 @@ QoS 1/2 publications accepted during reconnect enter a bounded offline queue;
 QoS 0 is not queued offline. Pending exchanges and unsent messages survive network
 disconnects within the running client. Session Present resumes packet IDs/phases;
 without it, pending application messages start new exchanges and may duplicate a
-delivery from the old session. Client process restarts lose this memory-only state.
-Clean-session reconnect does not restore subscriptions.
+delivery from the old session. Client process restarts lose this memory-only state
+unless `persistence_path` is configured; that optional store also restores saved
+subscriptions when Session Present is false, rejects corrupt/foreign/concurrent
+stores before network access, and never stores passwords. Clean-session reconnect
+does not restore subscriptions without local persistence.
 
 MQTT 5 commands using a capability disabled by CONNACK raise `RuntimeError` with
 the standard reason name and the client's language, without closing the connection.

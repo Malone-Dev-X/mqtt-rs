@@ -80,7 +80,8 @@ require_auth = true
 | `tls_client_ca` | 省略 | 双向 TLS 客户端 CA PEM；须配合证书／私钥使用。 |
 | `require_auth` | `false` | 认证开关；生产安全配置必须启用。 |
 | `auth_file` | 省略 | 哈希格式 `--auth-file` 凭据 JSON；非空路径会启用认证。 |
-| `acl_file` | 省略 | 按主体配置发布／订阅权限的 ACL JSON。 |
+| `acl_file` | 省略 | 全局按主体配置发布／订阅权限的 ACL JSON；支持 `allowlist`（默认）与 `denylist` 模式，拒绝规则优先。 |
+| `listener_security` | 省略 | 按监听器 URI 索引的认证／TLS 覆盖表（`require_auth`、`auth_file`、`tls_cert`、`tls_key`、`tls_client_ca`）；未设字段继承全局值，ACL 始终全局。 |
 | `expiry_sweep_interval` | `{ secs = 30, nanos = 0 }` | 后台会话／离线／保留消息过期清理周期；必须大于 0。 |
 | `worker_threads` | `0` | Tokio 工作线程数；0 使用系统默认值；`--workers` 覆盖运行时线程数。 |
 | `store_backend` | `"memory"` | `"memory"` 或 `{ redb = "path" }`；redb 需启用 `redb-store` feature。 |
