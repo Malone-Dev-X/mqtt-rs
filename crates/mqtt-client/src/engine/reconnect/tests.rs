@@ -89,6 +89,7 @@ async fn offline_budget_counts_properties_before_claiming_acceptance()
             reply,
         }),
         &cfg,
+        &crate::persistence::disabled_handle(),
     );
     assert!(matches!(
         result.await?,

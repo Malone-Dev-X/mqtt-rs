@@ -34,6 +34,14 @@ pub(super) async fn publish(
         }));
         return true;
     }
+    if qos != QoS::AtMostOnce {
+        let persisted = crate::persistence::lock(&conn.persistence).push_offline(&msg);
+        if let Err(error) = persisted {
+            let _ = reply.send(Err(error.into()));
+            super::notify_disconnected(event_tx, None).await;
+            return false;
+        }
+    }
     let actions = conn
         .session
         .handle(Event::Send(msg), std::time::Instant::now());

@@ -58,13 +58,13 @@ pub(super) fn capture<T>(
 
 #[pymethods]
 impl AsyncClient {
-    /// Construct without connecting; `language` is keyword-only and resolved before Will validation.
+    /// Construct without connecting; keyword-only settings are resolved before Will validation.
     #[new]
     #[expect(
         clippy::too_many_arguments,
         reason = "Preserve the public Python constructor's positional parameters"
     )]
-    #[pyo3(signature = (session_expiry_interval = None, receive_maximum = None, max_packet_size = None, topic_alias_max = None, username = None, password = None, will = None, *, language = "en"))]
+    #[pyo3(signature = (session_expiry_interval = None, receive_maximum = None, max_packet_size = None, topic_alias_max = None, username = None, password = None, will = None, *, language = "en", clean_start = None, persistence_path = None))]
     fn new(
         session_expiry_interval: Option<u32>,
         receive_maximum: Option<u16>,
@@ -74,6 +74,8 @@ impl AsyncClient {
         password: Option<String>,
         will: Option<(String, Vec<u8>, u8, bool)>,
         language: &str,
+        clean_start: Option<bool>,
+        persistence_path: Option<std::path::PathBuf>,
     ) -> PyResult<Self> {
         let localizer = crate::localization::select(language)?;
         let will = will
@@ -90,6 +92,8 @@ impl AsyncClient {
                 username,
                 password,
                 will,
+                clean_start,
+                persistence_path,
                 ..ConnectionOptions::default()
             },
             on_connect: Arc::new(Mutex::new(None)),

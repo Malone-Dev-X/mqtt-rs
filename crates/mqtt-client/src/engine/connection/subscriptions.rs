@@ -34,14 +34,20 @@ pub(super) async fn subscribe(
     };
     let mut packet = Subscribe {
         packet_id: mqtt_proto::PacketId(1),
-        requests: vec![SubRequest { filter, options }],
+        requests: vec![SubRequest {
+            filter: filter.clone(),
+            options,
+        }],
         props,
     };
     if let Err(error) = conn.validate_packet(&Packet::Subscribe(packet.clone())) {
         let _ = reply.send(Err(error));
         return true;
     }
-    let Some(packet_id) = conn.subscriptions.register(&mut conn.session, reply) else {
+    let Some(packet_id) =
+        conn.subscriptions
+            .register(&mut conn.session, filter.clone(), options, reply)
+    else {
         return true;
     };
     packet.packet_id = packet_id;
@@ -61,16 +67,16 @@ pub(super) async fn unsubscribe(
 ) -> bool {
     let mut packet = Unsubscribe {
         packet_id: mqtt_proto::PacketId(1),
-        filters: vec![filter],
+        filters: vec![filter.clone()],
         props: Properties::new(),
     };
     if let Err(error) = conn.validate_packet(&Packet::Unsubscribe(packet.clone())) {
         let _ = reply.send(Err(error));
         return true;
     }
-    let Some(packet_id) = conn
-        .subscriptions
-        .register_unsubscribe(&mut conn.session, reply)
+    let Some(packet_id) =
+        conn.subscriptions
+            .register_unsubscribe(&mut conn.session, filter.clone(), reply)
     else {
         return true;
     };
