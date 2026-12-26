@@ -40,6 +40,7 @@ nav = [
     {"Operations" = [
       {"Command-Line Interface" = "guides/cli.md"},
       {"Release Preparation" = "guides/releasing.md"},
+      {"Production Operations" = "guides/operations.md"},
     ]},
   ]},
   {"API Reference" = [

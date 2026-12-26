@@ -80,7 +80,43 @@ store_backend = { redb = "data.mqtt.redb" }
   超限时 RETAIN=1 的 PUBLISH 被拒绝：QoS 1 返回 PUBACK `0x97`，QoS 2 返回 PUBREC `0x97`；
   已有保留值保持不变。
 
-### 3. 验证与限制
+### 3. 客户端本地持久化
+
+客户端本地存储与 broker redb 相互独立。Rust 使用
+`ClientConfig::persistence_path(path)`，Python 在 `pyrs_mqtt.Client`/`AsyncClient`
+上使用 `persistence_path`（与 `clean_start` 同为仅关键字参数）。
+
+- 存储文件带版本与校验和，通过原子替换写入。保存已确认订阅（完整选项）、离线发布、
+  带报文 ID／阶段／顺序的出站 QoS 1／2 交换，以及入站 QoS 2 交换。
+- 重启后未确认／排队发布按原顺序重放，已在接收端报告中完成的交换从磁盘清除。
+  CONNACK 表示 broker 没有会话（`session_present=false`）时自动重新订阅已保存订阅；
+  broker 保留会话时直接恢复交换，不重复订阅。
+- 文件绑定客户端 ID、broker URI、用户名与协议版本。损坏文件、其他身份配置或同一路径
+  并发占用会在网络访问前失败且不改写原文件；`clean_start=true` 清除已保存状态；文件
+  不保存密码。
+- 本地检查点失败返回 I/O 错误，不宣称接受成功，也不发送该发布。客户端本地持久化不改变
+  Python asyncio 事件投递与控制面语义。
+
+示例：
+
+```rust
+let config = mqtt_client::ClientConfig::new("mqtt://127.0.0.1:1883", "sensor-1")
+    .clean_start(false)
+    .session_expiry_interval(Some(3600))
+    .persistence_path("sensor-1.state");
+```
+
+```python
+client = pyrs_mqtt.Client(
+    "mqtt://127.0.0.1:1883",
+    "sensor-1",
+    session_expiry_interval=3600,
+    clean_start=False,
+    persistence_path="sensor-1.state",
+)
+```
+
+### 4. 验证与限制
 
 - `redb_stores_survive_restart`：写 → drop → 重开断言 4 类数据在（跨重启保留）。
 - `tests/persistence.rs`：重开 redb 后通过真实连接完成 QoS 1／2 交换，覆盖 PUBREL 阶段、入站 QoS 2、
@@ -88,8 +124,9 @@ store_backend = { redb = "data.mqtt.redb" }
 - 在对端收到 PUBREC 或 PUBREL 后中止连接任务并重开 redb，验证入站消息仅投递一次、
   出站 PUBREL 沿用原包编号，并在握手完成后再次重开确认待处理记录已清除。
 - 旧 PUBLISH-only 记录继续可读；旧实现未保存的阶段与顺序无法重建，按等待 PUBACK／PUBREC 和编号顺序解释。
-- 客户端只在内存中保留重连状态；Session Present 为真时恢复交换，新 broker 会话则重新发布应用消息，
-  可能重复先前投递。broker 的 redb 不提供客户端磁盘存储。
+- 未配置客户端存储时，客户端只在内存中保留重连状态：Session Present 为真时恢复交换，
+  新 broker 会话则重新发布应用消息，可能重复先前投递。broker 的 redb 不提供客户端磁盘
+  存储；跨进程重启请使用上文的客户端 `persistence_path`。
 - 缺少主体的旧会话不能建立归属，因此拒绝恢复。旧 `queued_outbound` 元数据不是持久离线队列；
   当前离线消息只通过 `MessageStore` 保存。非空旧队列会使启动／恢复失败，保留原数据，须显式迁移。
 - 回归覆盖单窗口重放、完整订阅快照、重开后的过期、离线新消息持续落盘、retained 交换、后端读取／同步提交失败、

@@ -95,7 +95,48 @@ and CLI override behavior.
   On quota rejection, a PUBLISH with RETAIN=1 is refused: QoS 1 replies PUBACK `0x97`,
   QoS 2 replies PUBREC `0x97`; existing retained values are left unmodified.
 
-### 3. Verification and limits
+### 3. Client local persistence
+
+The optional client store is independent from broker redb. Configure
+`ClientConfig::persistence_path(path)` in Rust or `persistence_path` on
+`pyrs_mqtt.Client`/`AsyncClient` in Python (keyword-only alongside `clean_start`).
+
+- The store is a versioned, checksummed file written with atomic replacement. It saves
+  acknowledged subscriptions (complete options), offline publications, outbound QoS 1/2
+  exchanges with packet ID/phase/order, and inbound QoS 2 exchanges.
+- On restart, unacknowledged/queued publications replay in original order and
+  acknowledged exchanges are removed from disk before publication completion is reported.
+  When CONNACK reports no session (`session_present=false`), saved subscriptions are
+  re-subscribed automatically; when the broker retains the session, exchanges resume
+  without resubscribing.
+- The file is bound to client ID, broker URI, username, and protocol version. A corrupt
+  file, foreign identity, or concurrently active use of the same path fails initialization
+  before network access and leaves existing bytes untouched. `clean_start=true` clears
+  saved state; persisted files never contain the password.
+- A failed local checkpoint returns an I/O error, does not claim acceptance, and does not
+  send the publication. Local persistence does not change Python asyncio event delivery or
+  control-plane semantics.
+
+Example:
+
+```rust
+let config = mqtt_client::ClientConfig::new("mqtt://127.0.0.1:1883", "sensor-1")
+    .clean_start(false)
+    .session_expiry_interval(Some(3600))
+    .persistence_path("sensor-1.state");
+```
+
+```python
+client = pyrs_mqtt.Client(
+    "mqtt://127.0.0.1:1883",
+    "sensor-1",
+    session_expiry_interval=3600,
+    clean_start=False,
+    persistence_path="sensor-1.state",
+)
+```
+
+### 4. Verification and limits
 
 - `redb_stores_survive_restart` writes, drops, reopens, and checks all four categories.
 - `tests/persistence.rs` also completes real QoS 1/2 exchanges after reopening redb,
@@ -105,9 +146,11 @@ and CLI override behavior.
   A second reopen after the handshake confirms that the pending record was cleared.
 - Legacy PUBLISH-only records remain readable. Their missing handshake phase and
   order cannot be recovered: they await PUBACK/PUBREC and use packet-ID order.
-- Client reconnection retains pending messages in memory only. Session Present
-  resumes exchanges; a new broker session restarts application messages and can
-  duplicate an earlier delivery. Broker redb does not add client disk storage.
+- Without a configured client store, client reconnection retains pending messages in
+  memory only. Session Present resumes exchanges; a new broker session restarts
+  application messages and can duplicate an earlier delivery. Broker redb does not add
+  client disk storage; use the optional client `persistence_path` store above for
+  restarts.
 - Sessions without a stored principal are not restored: older records cannot establish
   ownership. Legacy `queued_outbound` metadata is not a durable offline queue; current
   offline entries are stored exclusively through `MessageStore`. A nonempty legacy
