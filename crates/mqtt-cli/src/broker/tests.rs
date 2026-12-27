@@ -417,3 +417,373 @@ fn otlp_toml_defaults_and_validation_are_loaded() {
     assert!(invalid.validate().is_err());
     let _ = std::fs::remove_file(path);
 }
+
+fn temp_dir(label: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!(
+        "mqtt-cli-broker-test-{label}-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    path
+}
+
+fn toml_path(path: &std::path::Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+#[test]
+fn security_dependency_paths_collects_global_listener_and_blank_entries() {
+    let listener = "mqtt://127.0.0.1:1883";
+    let mut config = BrokerConfig {
+        listeners: vec![listener.into()],
+        auth_file: Some("auth.json".into()),
+        acl_file: Some("acl.json".into()),
+        tls_cert: Some("cert.pem".into()),
+        tls_key: Some("key.pem".into()),
+        tls_client_ca: Some("ca.pem".into()),
+        ..BrokerConfig::default()
+    };
+    config.listener_security.insert(
+        listener.into(),
+        mqtt_broker::ListenerSecurityConfig {
+            require_auth: Some(true),
+            auth_file: Some("listener-auth.json".into()),
+            tls_cert: Some("listener-cert.pem".into()),
+            tls_key: Some("listener-key.pem".into()),
+            tls_client_ca: Some("listener-ca.pem".into()),
+        },
+    );
+    assert_eq!(
+        super::security_dependency_paths(&config),
+        vec![
+            "auth.json",
+            "acl.json",
+            "cert.pem",
+            "key.pem",
+            "ca.pem",
+            "listener-auth.json",
+            "listener-cert.pem",
+            "listener-key.pem",
+            "listener-ca.pem",
+        ]
+    );
+    let blank = BrokerConfig {
+        auth_file: Some("  ".into()),
+        acl_file: Some(String::new()),
+        ..BrokerConfig::default()
+    };
+    assert!(super::security_dependency_paths(&blank).is_empty());
+}
+
+#[test]
+fn reload_snapshot_tracks_config_cli_and_referenced_dependency_content() {
+    let dir = temp_dir("reload-snapshot");
+    let listener = "mqtt://127.0.0.1:1883";
+    let config_path = dir.join("broker.toml");
+    let auth = dir.join("cli-auth.json");
+    let acl = dir.join("acl.json");
+    let listener_auth = dir.join("listener-auth.json");
+    let initial_missing = dir.join("initial-cert.pem");
+    std::fs::write(&auth, "cli-auth-a").unwrap();
+    std::fs::write(&acl, "acl-a").unwrap();
+    std::fs::write(&listener_auth, "listener-auth-a").unwrap();
+    std::fs::write(
+        &config_path,
+        format!(
+            "listeners = [\"{listener}\"]\nacl_file = \"{}\"\nrequire_auth = true\n\n[listener_security.\"{listener}\"]\nrequire_auth = true\nauth_file = \"{}\"\n",
+            toml_path(&acl),
+            toml_path(&listener_auth)
+        ),
+    )
+    .unwrap();
+    let mut args = empty_args();
+    args.config = Some(config_path.clone());
+    args.auth_file = Some(auth.clone());
+    let initial_config = BrokerConfig {
+        listeners: vec![listener.into()],
+        tls_cert: Some(toml_path(&initial_missing)),
+        ..BrokerConfig::default()
+    };
+    let snapshot = super::reload_snapshot(&args, &initial_config);
+    assert_eq!(snapshot.config, Some(std::fs::read(&config_path).unwrap()));
+    let auth_dep = auth.to_string_lossy().into_owned();
+    let acl_dep = toml_path(&acl);
+    let listener_auth_dep = toml_path(&listener_auth);
+    let initial_missing_dep = toml_path(&initial_missing);
+    let find = |snapshot: &super::ReloadSnapshot, path: &str| {
+        snapshot
+            .dependencies
+            .iter()
+            .find(|(dependency, _)| dependency == path)
+            .cloned()
+    };
+    assert_eq!(
+        find(&snapshot, &auth_dep),
+        Some((auth_dep.clone(), Some(b"cli-auth-a".to_vec())))
+    );
+    assert_eq!(
+        find(&snapshot, &acl_dep),
+        Some((acl_dep.clone(), Some(b"acl-a".to_vec())))
+    );
+    assert_eq!(
+        find(&snapshot, &listener_auth_dep),
+        Some((listener_auth_dep.clone(), Some(b"listener-auth-a".to_vec())))
+    );
+    assert_eq!(
+        find(&snapshot, &initial_missing_dep),
+        Some((initial_missing_dep.clone(), None))
+    );
+
+    std::fs::write(&auth, "cli-auth-b").unwrap();
+    let changed = super::reload_snapshot(&args, &initial_config);
+    assert_ne!(snapshot, changed);
+    assert_eq!(
+        find(&changed, &auth_dep),
+        Some((auth_dep.clone(), Some(b"cli-auth-b".to_vec())))
+    );
+
+    std::fs::write(&config_path, [0xff, 0xfe]).unwrap();
+    let non_utf8 = super::reload_snapshot(&args, &initial_config);
+    assert_eq!(non_utf8.config, Some(vec![0xff, 0xfe]));
+    assert_eq!(find(&non_utf8, &auth_dep), None);
+    assert!(find(&non_utf8, &initial_missing_dep).is_some());
+
+    std::fs::write(&config_path, "{not valid toml").unwrap();
+    let invalid_toml = super::reload_snapshot(&args, &initial_config);
+    assert_eq!(invalid_toml.config, Some(b"{not valid toml".to_vec()));
+    assert_eq!(find(&invalid_toml, &listener_auth_dep), None);
+
+    std::fs::write(&config_path, format!("listeners = [\"{listener}\"]\n")).unwrap();
+    let cli_only = super::reload_snapshot(&args, &initial_config);
+    assert_eq!(
+        find(&cli_only, &auth_dep),
+        Some((auth_dep.clone(), Some(b"cli-auth-b".to_vec())))
+    );
+    assert_eq!(find(&cli_only, &listener_auth_dep), None);
+
+    std::fs::remove_file(&config_path).unwrap();
+    let missing_config = super::reload_snapshot(&args, &initial_config);
+    assert_eq!(missing_config.config, None);
+    assert_eq!(find(&missing_config, &auth_dep), None);
+    assert!(find(&missing_config, &initial_missing_dep).is_some());
+
+    args.config = None;
+    let no_config = super::reload_snapshot(&args, &initial_config);
+    assert_eq!(no_config.config, None);
+    assert!(find(&no_config, &initial_missing_dep).is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn reload_once_applies_valid_updates_and_rejects_unreadable_invalid_or_unsafe_config() {
+    let dir = temp_dir("reload-once");
+    let listener = "mqtt://127.0.0.1:1883";
+    let auth = dir.join("auth.json");
+    let acl = dir.join("acl.json");
+    let config_path = dir.join("broker.toml");
+    let entry = mqtt_broker::auth_hash::new_auth_entry(
+        "alice",
+        "secret",
+        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
+    );
+    std::fs::write(&auth, format!("{{\"users\":[{entry}]}}")).unwrap();
+    std::fs::write(
+        &acl,
+        r##"{"principals":[{"principal":"alice","publish":["#"],"subscribe":["#"]}]}"##,
+    )
+    .unwrap();
+    let valid_toml = format!(
+        "listeners = [\"{listener}\"]\nauth_file = \"{}\"\nacl_file = \"{}\"\nrequire_auth = true\n",
+        toml_path(&auth),
+        toml_path(&acl)
+    );
+    std::fs::write(&config_path, &valid_toml).unwrap();
+    let config = BrokerConfig {
+        listeners: vec![listener.into()],
+        auth_file: Some(toml_path(&auth)),
+        acl_file: Some(toml_path(&acl)),
+        require_auth: true,
+        allow_insecure_listener: true,
+        ..BrokerConfig::default()
+    };
+    let shared = mqtt_broker::default_shared(config.clone()).unwrap();
+    let mut args = empty_args();
+    args.config = Some(config_path.clone());
+    assert!(super::reload_once(&args, &shared, &config));
+
+    let canonical = BrokerArgs {
+        config: None,
+        auth_file: Some(auth.clone()),
+        acl_file: Some(acl.clone()),
+        ..empty_args()
+    };
+    assert!(super::reload_once(&canonical, &shared, &config));
+
+    let mut mismatched = config.clone();
+    mismatched.listeners = vec!["mqtt://127.0.0.1:1884".into()];
+    assert!(!super::reload_once(&canonical, &shared, &mismatched));
+
+    std::fs::remove_file(&config_path).unwrap();
+    assert!(!super::reload_once(&args, &shared, &config));
+
+    std::fs::write(&config_path, [0xff, 0xfe]).unwrap();
+    assert!(!super::reload_once(&args, &shared, &config));
+
+    std::fs::write(&config_path, "{invalid toml").unwrap();
+    assert!(!super::reload_once(&args, &shared, &config));
+
+    std::fs::write(
+        &config_path,
+        format!("listeners = [\"{listener}\"]\nmax_clients = 0\n"),
+    )
+    .unwrap();
+    assert!(!super::reload_once(&args, &shared, &config));
+
+    std::fs::write(
+        &config_path,
+        format!(
+            "listeners = [\"mqtt://0.0.0.0:1883\"]\nauth_file = \"{}\"\nacl_file = \"{}\"\n",
+            toml_path(&auth),
+            toml_path(&acl)
+        ),
+    )
+    .unwrap();
+    let mut production = args.clone();
+    production.production = true;
+    assert!(!super::reload_once(&production, &shared, &config));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn invalid_runtime_ops_material_fails_before_binding() {
+    let occupied = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = occupied.local_addr().unwrap();
+    let dir = temp_dir("ops-runtime");
+    let base_args = || {
+        let mut args = empty_args();
+        args.listen = vec![format!("mqtt://{address}")];
+        args.ops_listen = Some("127.0.0.1:0".parse().unwrap());
+        args
+    };
+
+    let mut args = base_args();
+    args.ops_auth_token_file = Some(dir.join("missing-token"));
+    let result = run(&args).await;
+    assert!(
+        matches!(
+            result,
+            Err(crate::error::CliError::BrokerStartup(
+                mqtt_broker::BrokerError::Ops(_)
+            ))
+        ),
+        "{result:?}"
+    );
+
+    let blank_token = dir.join("blank-token");
+    std::fs::write(&blank_token, " \n\t").unwrap();
+    let mut args = base_args();
+    args.ops_auth_token_file = Some(blank_token);
+    let result = run(&args).await;
+    assert!(
+        matches!(
+            result,
+            Err(crate::error::CliError::BrokerStartup(
+                mqtt_broker::BrokerError::Ops(_)
+            ))
+        ),
+        "{result:?}"
+    );
+
+    let token = dir.join("ops-token");
+    let bad_cert = dir.join("bad-cert.pem");
+    let bad_key = dir.join("bad-key.pem");
+    std::fs::write(&token, "ops-secret\n").unwrap();
+    std::fs::write(&bad_cert, "not a certificate").unwrap();
+    std::fs::write(&bad_key, "not a key").unwrap();
+    let mut args = base_args();
+    args.ops_auth_token_file = Some(token);
+    args.ops_tls_cert = Some(bad_cert);
+    args.ops_tls_key = Some(bad_key);
+    let result = run(&args).await;
+    assert!(
+        matches!(
+            result,
+            Err(crate::error::CliError::BrokerStartup(
+                mqtt_broker::BrokerError::Ops(_)
+            ))
+        ),
+        "{result:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn tls_material_validates_paths_and_reads_pem_files() {
+    let dir = temp_dir("tls-material");
+    let missing = super::listeners::TlsMaterial::default();
+    assert!(matches!(
+        missing.listener_config(),
+        Err(crate::error::CliError::Usage(_))
+    ));
+
+    let cert = dir.join("cert.pem");
+    let key = dir.join("key.pem");
+    let ca = dir.join("ca.pem");
+    std::fs::write(&cert, "CERT").unwrap();
+    std::fs::write(&key, "KEY").unwrap();
+    std::fs::write(&ca, "CA").unwrap();
+    let cert_only = super::listeners::TlsMaterial {
+        cert: Some(toml_path(&cert)),
+        key: None,
+        client_ca: None,
+    };
+    assert!(matches!(
+        cert_only.listener_config(),
+        Err(crate::error::CliError::Usage(_))
+    ));
+
+    let valid = super::listeners::TlsMaterial {
+        cert: Some(toml_path(&cert)),
+        key: Some(toml_path(&key)),
+        client_ca: None,
+    };
+    let config = valid.listener_config().unwrap();
+    assert_eq!(config.cert_pem, Some(b"CERT".to_vec()));
+    assert_eq!(config.key_pem, Some(b"KEY".to_vec()));
+    assert_eq!(config.client_ca_pem, None);
+
+    let with_ca = super::listeners::TlsMaterial {
+        cert: Some(toml_path(&cert)),
+        key: Some(toml_path(&key)),
+        client_ca: Some(toml_path(&ca)),
+    };
+    let config = with_ca.listener_config().unwrap();
+    assert_eq!(config.client_ca_pem, Some(b"CA".to_vec()));
+
+    let unreadable = super::listeners::TlsMaterial {
+        cert: Some(toml_path(&dir.join("missing.pem"))),
+        key: Some(toml_path(&key)),
+        client_ca: None,
+    };
+    assert!(matches!(
+        unreadable.listener_config(),
+        Err(crate::error::CliError::Connect(_))
+    ));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn reload_loop_without_targets_returns_immediately() {
+    let shared = mqtt_broker::default_shared(BrokerConfig {
+        allow_insecure_listener: true,
+        ..BrokerConfig::default()
+    })
+    .unwrap();
+    tokio::time::timeout(
+        std::time::Duration::from_millis(100),
+        super::reload_config_loop(empty_args(), shared, BrokerConfig::default()),
+    )
+    .await
+    .expect("reload loop should return when there is no config or dependency to watch");
+}
