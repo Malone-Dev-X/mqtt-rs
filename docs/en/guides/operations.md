@@ -131,9 +131,10 @@ timeout = { secs = 10, nanos = 0 }
 
 The broker POSTs `application/x-protobuf` requests to `/v1/metrics`, `/v1/logs`, and
 `/v1/traces` under `endpoint` (appending after any base path). Metrics include recorded
-`mqtt_*` and `$SYS` samples with labels preserved; logs carry structured tracing events;
-traces carry connection and operations request spans. Header values are redacted from
-`Debug` and diagnostics. HTTPS uses bundled public roots or the configured `tls_ca`
+`mqtt_*` and `$SYS` samples with labels preserved; logs carry structured tracing events
+(including reload outcomes); traces carry connection and operations request spans. Header
+values and embedded endpoint credentials are redacted from `Debug` and diagnostics. HTTPS
+uses bundled public roots or the configured `tls_ca`
 without any insecure skip-verify option. Invalid endpoints, disabled signal sets,
 invalid intervals/timeouts/headers, or unreadable/invalid CA material fail startup
 before listeners bind. Export failures are logged without credentials, never block MQTT

@@ -117,8 +117,9 @@ timeout = { secs = 10, nanos = 0 }
 
 broker 向 `endpoint`（保留基础路径后追加）下的 `/v1/metrics`、`/v1/logs`、`/v1/traces`
 发送 `application/x-protobuf` 请求。指标包含已记录的 `mqtt_*` 与 `$SYS` 样本并保留
-标签；日志携带结构化 tracing 事件；链路携带连接与运维请求 span。header 值在 `Debug`
-与诊断中脱敏。HTTPS 使用内置公共根证书或配置的 `tls_ca`，不提供跳过证书校验选项。
+标签；日志携带结构化 tracing 事件（含重载结果）；链路携带连接与运维请求 span。
+header 值与 endpoint 内嵌凭据在 `Debug` 与诊断中脱敏。HTTPS 使用内置公共根证书或
+配置的 `tls_ca`，不提供跳过证书校验选项。
 非法 endpoint、全部信号关闭、非法间隔/超时/header、不可读或无效 CA 材料会在监听器
 绑定前导致启动失败。导出失败只记录不含凭据的告警，不阻塞 MQTT 或健康检查，使用有界
 队列并在下一周期重试。`[otlp]` 变更需重启。启用 OTLP 指标时，即使没有 `--metrics` 或

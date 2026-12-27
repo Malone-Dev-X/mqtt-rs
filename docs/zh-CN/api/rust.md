@@ -144,7 +144,8 @@ TLS。配置令牌后所有路径要求常量时间 `Authorization: Bearer`；�
 `start(shared, recorder)` 启动有界 OTLP/HTTP protobuf 指标/日志/链路导出，注册全局
 `capture_layer()` tracing 捕获目标，并返回 `OtlpRuntime`，其 `shutdown()` 在有界超时内
 flush。指标快照已记录的 `mqtt_*` 与实时 `$SYS` 值并保留标签；日志/span 脱敏且队列有界。
-Rustdoc 记录 `mqtt_broker::otlp` 与 `OtlpConfig` 的成员细节。手写示例
+`OtlpConfig` 的 `Debug` 脱敏 header 值与 endpoint 内嵌凭据。Rustdoc 记录
+`mqtt_broker::otlp` 与 `OtlpConfig` 的成员细节。手写示例
 `crates/mqtt-broker/examples/external_auth.rs` 演示注入外部认证与组 ACL。
 
 `SnapshotRecorder::snapshot()` 的键是含排序标签的规范序列标识

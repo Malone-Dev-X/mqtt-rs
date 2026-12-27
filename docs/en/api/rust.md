@@ -166,7 +166,8 @@ an admission lease for offline-session deletion; payloads are omitted from retai
 `start(shared, recorder)` launches bounded OTLP/HTTP protobuf export for metrics/logs/traces,
 registers the global `capture_layer()` tracing capture target, and returns `OtlpRuntime` whose
 `shutdown()` flushes within a bounded timeout. Metrics snapshot recorded `mqtt_*` and live
-`$SYS` values preserving labels; logs/spans are sanitized and queues are bounded. Only
+`$SYS` values preserving labels; logs/spans are sanitized and queues are bounded. `OtlpConfig`
+`Debug` redacts header values and embedded endpoint credentials. Only
 `mqtt_broker::otlp` root-level public items and `OtlpConfig` are documented here; Rustdoc has
 member details. The manual `crates/mqtt-broker/examples/external_auth.rs` example demonstrates
 injected external authentication and group ACLs.
