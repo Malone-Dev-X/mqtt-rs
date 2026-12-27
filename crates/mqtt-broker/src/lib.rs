@@ -39,6 +39,7 @@ pub mod deliver;
 pub mod error;
 pub mod metrics;
 pub mod ops;
+pub mod otlp;
 mod rate_limit;
 pub mod registry;
 pub mod store;
@@ -62,7 +63,8 @@ pub use auth::{
 pub use auth_file::{UserListAuth, load_auth_file};
 pub use broker_shared::{BrokerShared, BrokerSharedBuilder, default_shared, shared_with_backend};
 pub use config::{
-    BrokerConfig, BrokerConfigError, ListenerSecurityConfig, OverflowPolicy, StoreBackend,
+    BrokerConfig, BrokerConfigError, ListenerSecurityConfig, OtlpConfig, OverflowPolicy,
+    StoreBackend,
 };
 pub use error::{
     BrokerBuilderError, BrokerError, BrokerProtocolError, BrokerStoreError, BrokerTransportError,

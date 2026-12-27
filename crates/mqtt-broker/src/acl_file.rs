@@ -1,4 +1,4 @@
-//! JSON-file ACL policy with exact principal grants and filter coverage for subscriptions.
+//! JSON-file ACL policy with principal/group grants and filter coverage for subscriptions.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -21,7 +21,8 @@ enum AclMode {
 #[derive(Debug)]
 pub(crate) struct FileAcl {
     mode: AclMode,
-    principals: HashMap<String, PrincipalGrants>,
+    principals: HashMap<String, RuleSet>,
+    groups: HashMap<String, RuleSet>,
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -34,16 +35,29 @@ struct PrincipalGrantsFile {
     deny_subscribe: Vec<String>,
 }
 
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct GroupGrantsFile {
+    group: String,
+    publish: Vec<String>,
+    subscribe: Vec<String>,
+    deny_publish: Vec<String>,
+    deny_subscribe: Vec<String>,
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AclFile {
     #[serde(default)]
     mode: AclMode,
+    #[serde(default)]
     principals: Vec<PrincipalGrantsFile>,
+    #[serde(default)]
+    groups: Vec<GroupGrantsFile>,
 }
 
 #[derive(Debug)]
-struct PrincipalGrants {
+struct RuleSet {
     publish: Vec<TopicFilter>,
     subscribe: Vec<TopicFilter>,
     deny_publish: Vec<TopicFilter>,
@@ -52,50 +66,68 @@ struct PrincipalGrants {
 
 impl Acl for FileAcl {
     fn allow_publish(&self, identity: &Identity, topic: &str) -> AclDecision {
-        let Some(grants) = self.principals.get(&identity.principal) else {
+        let rules = self.matching_rules(identity);
+        if rules.is_empty() {
             return AclDecision::Deny;
-        };
+        }
         let Ok(topic) = TopicName::new(topic) else {
             return AclDecision::Deny;
         };
-        if grants.deny_publish.iter().any(|rule| rule.matches(&topic)) {
+        if rules
+            .iter()
+            .any(|grants| grants.deny_publish.iter().any(|rule| rule.matches(&topic)))
+        {
             return AclDecision::Deny;
         }
-        self.decide(grants.publish.iter().any(|rule| rule.matches(&topic)))
+        let matched = rules
+            .iter()
+            .any(|grants| grants.publish.iter().any(|rule| rule.matches(&topic)));
+        self.decide(matched)
     }
 
     fn allow_subscribe(&self, identity: &Identity, filter: &str) -> AclDecision {
-        let Some(grants) = self.principals.get(&identity.principal) else {
+        let rules = self.matching_rules(identity);
+        if rules.is_empty() {
             return AclDecision::Deny;
-        };
+        }
         let Some(requested) = effective_subscription_filter(filter) else {
             return AclDecision::Deny;
         };
-        let denied = |rule: &TopicFilter| {
-            if let Some(rest) = rule.as_str().strip_prefix("$share/") {
-                let Some((group, _)) = rest.split_once('/') else {
-                    return true;
-                };
-                return filter
-                    .strip_prefix("$share/")
-                    .and_then(|s| s.split_once('/'))
-                    .is_some_and(|(g, _)| g == group)
-                    && effective_subscription_filter(rule.as_str())
-                        .is_none_or(|r| overlaps(&r, &requested));
-            }
-            overlaps(rule, &requested)
-        };
-        if grants.deny_subscribe.iter().any(denied) {
+        if rules.iter().any(|grants| {
+            grants
+                .deny_subscribe
+                .iter()
+                .any(|rule| deny_matches(rule, filter, &requested))
+        }) {
             return AclDecision::Deny;
         }
-        self.decide(grants.subscribe.iter().any(|rule| match self.mode {
-            AclMode::Allowlist => rule.as_str() == filter || filter_covers(rule, &requested),
-            AclMode::Denylist => denied(rule),
-        }))
+        let matched = rules.iter().any(|grants| {
+            grants.subscribe.iter().any(|rule| match self.mode {
+                AclMode::Allowlist => rule.as_str() == filter || filter_covers(rule, &requested),
+                AclMode::Denylist => deny_matches(rule, filter, &requested),
+            })
+        });
+        self.decide(matched)
     }
 }
 
 impl FileAcl {
+    fn matching_rules<'a>(&'a self, identity: &Identity) -> Vec<&'a RuleSet> {
+        let mut rules = Vec::new();
+        if let Some(grants) = self.principals.get(&identity.principal) {
+            rules.push(grants);
+        }
+        let mut seen = HashSet::new();
+        for group in &identity.groups {
+            if seen.insert(group.as_str())
+                && let Some(grants) = self.groups.get(group)
+            {
+                rules.push(grants);
+            }
+        }
+        rules
+    }
+
     fn decide(&self, matched: bool) -> AclDecision {
         if matched == (self.mode == AclMode::Allowlist) {
             AclDecision::Allow
@@ -103,6 +135,22 @@ impl FileAcl {
             AclDecision::Deny
         }
     }
+}
+
+/// A denied filter must block even a partially overlapping subscription.
+fn deny_matches(rule: &TopicFilter, filter: &str, requested: &TopicFilter) -> bool {
+    if let Some(rest) = rule.as_str().strip_prefix("$share/") {
+        let Some((group, _)) = rest.split_once('/') else {
+            return true;
+        };
+        return filter
+            .strip_prefix("$share/")
+            .and_then(|s| s.split_once('/'))
+            .is_some_and(|(g, _)| g == group)
+            && effective_subscription_filter(rule.as_str())
+                .is_none_or(|r| overlaps(&r, requested));
+    }
+    overlaps(rule, requested)
 }
 
 /// Validate the complete wire filter before stripping the group prefix.
@@ -116,6 +164,42 @@ fn effective_subscription_filter(raw: &str) -> Option<TopicFilter> {
         return TopicFilter::new(filter).ok();
     }
     Some(parsed)
+}
+
+fn parse_rules(
+    publish: &[String],
+    subscribe: &[String],
+    deny_publish: &[String],
+    deny_subscribe: &[String],
+) -> Result<RuleSet, BrokerError> {
+    let parse_publish = |rules: &[String]| {
+        rules
+            .iter()
+            .map(|filter| {
+                TopicFilter::new(filter).map_err(|_| {
+                    BrokerError::Protocol(BrokerProtocolError::AclFileInvalidPublishFilter)
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let parse_subscribe = |rules: &[String]| {
+        rules
+            .iter()
+            .map(|filter| {
+                effective_subscription_filter(filter)
+                    .and_then(|_| TopicFilter::new(filter).ok())
+                    .ok_or(BrokerError::Protocol(
+                        BrokerProtocolError::AclFileInvalidSubscribeFilter,
+                    ))
+            })
+            .collect::<Result<Vec<_>, _>>()
+    };
+    Ok(RuleSet {
+        publish: parse_publish(publish)?,
+        subscribe: parse_subscribe(subscribe)?,
+        deny_publish: parse_publish(deny_publish)?,
+        deny_subscribe: parse_subscribe(deny_subscribe)?,
+    })
 }
 
 /// Load and validate a JSON ACL file.
@@ -141,44 +225,45 @@ pub(crate) fn load_acl_file(path: &Path) -> Result<FileAcl, BrokerError> {
                 BrokerProtocolError::AclFileDuplicatePrincipal,
             ));
         }
-        let publish = |rules: &[String]| {
-            rules
-                .iter()
-                .map(|filter| {
-                    TopicFilter::new(filter).map_err(|_| {
-                        BrokerError::Protocol(BrokerProtocolError::AclFileInvalidPublishFilter)
-                    })
-                })
-                .collect::<Result<_, _>>()
-        };
-        let subscribe = |rules: &[String]| {
-            rules
-                .iter()
-                .map(|filter| {
-                    effective_subscription_filter(filter)
-                        .and_then(|_| TopicFilter::new(filter).ok())
-                        .ok_or_else(|| {
-                            BrokerError::Protocol(
-                                BrokerProtocolError::AclFileInvalidSubscribeFilter,
-                            )
-                        })
-                })
-                .collect::<Result<_, _>>()
-        };
         principals.insert(
             grants.principal,
-            PrincipalGrants {
-                publish: publish(&grants.publish)?,
-                subscribe: subscribe(&grants.subscribe)?,
-                deny_publish: publish(&grants.deny_publish)?,
-                deny_subscribe: subscribe(&grants.deny_subscribe)?,
-            },
+            parse_rules(
+                &grants.publish,
+                &grants.subscribe,
+                &grants.deny_publish,
+                &grants.deny_subscribe,
+            )?,
+        );
+    }
+
+    let mut groups = HashMap::with_capacity(file.groups.len());
+    let mut seen_groups = HashSet::with_capacity(file.groups.len());
+    for grants in file.groups {
+        if grants.group.is_empty() || grants.group.trim() != grants.group {
+            return Err(BrokerError::Protocol(
+                BrokerProtocolError::AclFileInvalidGroupName,
+            ));
+        }
+        if !seen_groups.insert(grants.group.clone()) {
+            return Err(BrokerError::Protocol(
+                BrokerProtocolError::AclFileDuplicateGroup,
+            ));
+        }
+        groups.insert(
+            grants.group,
+            parse_rules(
+                &grants.publish,
+                &grants.subscribe,
+                &grants.deny_publish,
+                &grants.deny_subscribe,
+            )?,
         );
     }
 
     Ok(FileAcl {
         mode: file.mode,
         principals,
+        groups,
     })
 }
 

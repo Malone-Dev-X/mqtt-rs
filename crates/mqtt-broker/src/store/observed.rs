@@ -64,6 +64,9 @@ impl RetainedStore for Observed<dyn RetainedStore> {
     fn matching(&self, filter: &TopicFilter) -> StoreResult<Vec<RetainedMessage>> {
         checked(self.0.matching(filter), "retained", "matching")
     }
+    fn list(&self) -> StoreResult<Vec<RetainedMessage>> {
+        checked(self.0.list(), "retained", "list")
+    }
     fn purge_expired_retained(&self, now: Instant) -> StoreResult<usize> {
         checked(self.0.purge_expired_retained(now), "retained", "purge")
     }

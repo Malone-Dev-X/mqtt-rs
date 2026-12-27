@@ -10,6 +10,7 @@ fn uncertain_will_save_resolves_against_reopened_storage() -> TestResult {
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: Message::new(
             TopicName::new("state/will")?,
@@ -55,6 +56,7 @@ fn failed_will_commit_preserves_all_three_tables_across_reopen() -> TestResult {
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: Message::new(topic.clone(), Bytes::from_static(b"gone"), QoS::AtLeastOnce)
             .retain(true),

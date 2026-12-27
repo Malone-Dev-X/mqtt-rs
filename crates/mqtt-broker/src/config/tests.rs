@@ -179,3 +179,137 @@ fn loopback_config() -> BrokerConfig {
         ..BrokerConfig::default()
     }
 }
+
+#[test]
+fn ops_fields_default_to_disabled_and_validate_pairs() {
+    let config = BrokerConfig::default();
+    assert_eq!(config.ops_auth_token_file, None);
+    assert_eq!(config.ops_tls_cert, None);
+    assert_eq!(config.ops_tls_key, None);
+    assert!(config.otlp.is_none());
+
+    let cert_only = BrokerConfig {
+        ops_tls_cert: Some("ops.crt".into()),
+        ..BrokerConfig::default()
+    };
+    assert_eq!(
+        cert_only.validate(),
+        Err(BrokerConfigError::OpsTlsMaterialPair)
+    );
+    let blank_token = BrokerConfig {
+        ops_auth_token_file: Some("   ".into()),
+        ..BrokerConfig::default()
+    };
+    assert_eq!(
+        blank_token.validate(),
+        Err(BrokerConfigError::OpsAuthTokenFile)
+    );
+    let paired = BrokerConfig {
+        ops_tls_cert: Some("ops.crt".into()),
+        ops_tls_key: Some("ops.key".into()),
+        ..BrokerConfig::default()
+    };
+    assert!(paired.validate().is_ok());
+}
+
+#[test]
+fn production_guard_requires_token_and_tls_for_non_loopback_ops() {
+    let mut config = loopback_config();
+    config.ops_listen = Some("0.0.0.0:9090".parse().unwrap());
+    assert!(!config.is_production_safe());
+
+    config.ops_auth_token_file = Some("ops-token".into());
+    assert!(!config.is_production_safe());
+
+    config.ops_tls_cert = Some("ops.crt".into());
+    config.ops_tls_key = Some("ops.key".into());
+    assert!(config.is_production_safe());
+
+    config.ops_listen = Some("127.0.0.1:9090".parse().unwrap());
+    config.ops_tls_cert = None;
+    config.ops_tls_key = None;
+    assert!(config.is_production_safe());
+
+    config.ops_auth_token_file = None;
+    assert!(config.is_production_safe());
+}
+
+#[test]
+fn otlp_config_validates_endpoint_signals_timing_headers_and_ca() {
+    let valid = OtlpConfig {
+        endpoint: "http://127.0.0.1:4318".into(),
+        headers: std::collections::BTreeMap::from([(
+            "authorization".into(),
+            "Bearer secret".into(),
+        )]),
+        ..OtlpConfig::default()
+    };
+    assert!(valid.validate().is_ok());
+    assert!(!format!("{valid:?}").contains("secret"));
+    assert!(format!("{valid:?}").contains("authorization"));
+
+    for endpoint in [
+        "",
+        "not a url",
+        "ftp://127.0.0.1:4318",
+        "http://user:pass@127.0.0.1:4318",
+        "http://127.0.0.1:4318?x=1",
+        "http://127.0.0.1:4318#frag",
+    ] {
+        let config = OtlpConfig {
+            endpoint: endpoint.into(),
+            ..OtlpConfig::default()
+        };
+        assert_eq!(
+            config.validate(),
+            Err(BrokerConfigError::OtlpEndpoint),
+            "{endpoint}"
+        );
+    }
+    let no_signals = OtlpConfig {
+        endpoint: "http://127.0.0.1:4318".into(),
+        metrics: false,
+        logs: false,
+        traces: false,
+        ..OtlpConfig::default()
+    };
+    assert_eq!(no_signals.validate(), Err(BrokerConfigError::OtlpNoSignals));
+    let zero_interval = OtlpConfig {
+        endpoint: "http://127.0.0.1:4318".into(),
+        export_interval: Duration::ZERO,
+        ..OtlpConfig::default()
+    };
+    assert_eq!(
+        zero_interval.validate(),
+        Err(BrokerConfigError::OtlpExportInterval)
+    );
+    let zero_timeout = OtlpConfig {
+        endpoint: "http://127.0.0.1:4318".into(),
+        timeout: Duration::ZERO,
+        ..OtlpConfig::default()
+    };
+    assert_eq!(zero_timeout.validate(), Err(BrokerConfigError::OtlpTimeout));
+    for (name, value) in [
+        ("authorization", "bad\r\nheader"),
+        ("bad header", "value"),
+        ("content-length", "3"),
+        ("", "value"),
+    ] {
+        let config = OtlpConfig {
+            endpoint: "http://127.0.0.1:4318".into(),
+            headers: std::collections::BTreeMap::from([(name.into(), value.into())]),
+            ..OtlpConfig::default()
+        };
+        assert_eq!(
+            config.validate(),
+            Err(BrokerConfigError::OtlpHeader),
+            "{name}"
+        );
+    }
+    let missing_ca = OtlpConfig {
+        endpoint: "https://127.0.0.1:4318".into(),
+        tls_ca: Some("missing-ca-file.pem".into()),
+        ..OtlpConfig::default()
+    };
+    assert_eq!(missing_ca.validate(), Err(BrokerConfigError::OtlpTlsCa));
+}

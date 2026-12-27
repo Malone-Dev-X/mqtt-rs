@@ -126,6 +126,8 @@ pub trait RetainedStore: Send + Sync + 'static {
     fn get(&self, topic: &TopicName) -> StoreResult<Option<RetainedMessage>>;
     /// Return retained messages matching a filter.
     fn matching(&self, filter: &TopicFilter) -> StoreResult<Vec<RetainedMessage>>;
+    /// Return all retained messages, including `$`-prefixed system topics.
+    fn list(&self) -> StoreResult<Vec<RetainedMessage>>;
     /// Remove expired retained messages and return the number removed.
     fn purge_expired_retained(&self, now: Instant) -> StoreResult<usize>;
 }
@@ -214,6 +216,14 @@ impl RetainedStore for InMemoryRetainedStore {
             .retained
             .iter()
             .filter(|entry| filter.matches(&entry.value().topic))
+            .map(|entry| entry.value().clone())
+            .collect())
+    }
+
+    fn list(&self) -> StoreResult<Vec<RetainedMessage>> {
+        Ok(self
+            .retained
+            .iter()
             .map(|entry| entry.value().clone())
             .collect())
     }

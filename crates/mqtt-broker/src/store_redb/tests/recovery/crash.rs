@@ -10,6 +10,7 @@ fn will_commit_survives_process_exit() -> TestResult {
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: Message::new(topic.clone(), Bytes::from_static(b"gone"), QoS::AtLeastOnce)
             .retain(true),

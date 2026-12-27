@@ -12,6 +12,7 @@ fn default_reauthentication_rejects_and_debug_omits_data() {
     let identity = Identity {
         principal: "user".into(),
         client_id: "client".into(),
+        groups: Vec::new(),
     };
     let mut reply = AllowAllAuth.auth_challenge(&identity, b"request");
     assert_eq!(reply.result, AuthResult::Reject);

@@ -32,6 +32,12 @@ pub enum BrokerProtocolError {
     /// ACL file defines a principal more than once.
     #[error("ACL file contains a duplicate principal")]
     AclFileDuplicatePrincipal,
+    /// ACL file defines a group more than once.
+    #[error("ACL file contains a duplicate group")]
+    AclFileDuplicateGroup,
+    /// ACL file contains an invalid group name.
+    #[error("ACL file contains an invalid group name")]
+    AclFileInvalidGroupName,
     /// ACL file contains an invalid publish topic filter.
     #[error("ACL file contains an invalid publish topic filter")]
     AclFileInvalidPublishFilter,
@@ -101,6 +107,14 @@ pub enum BrokerProtocolError {
     AuthFileMalformedEntry {
         /// Affected username.
         user: String,
+    },
+    /// Auth entry contains an invalid or duplicate group name.
+    #[error("auth file entry {user} contains an invalid or duplicate group: {group}")]
+    AuthFileInvalidGroup {
+        /// Affected username.
+        user: String,
+        /// Invalid group name.
+        group: String,
     },
     /// Stored outbound exchange has no packet identifier.
     #[error("stored outbound exchange has no packet ID")]
@@ -183,6 +197,9 @@ pub enum BrokerBuilderError {
     /// Required configuration is missing.
     #[error("BrokerSharedBuilder requires config")]
     MissingConfig,
+    /// Injected listener authenticator key does not match a configured listener.
+    #[error("injected listener authenticator does not match a configured listener: {0}")]
+    UnknownListener(String),
     /// Opaque builder detail.
     #[error("{0}")]
     Opaque(String),
@@ -247,6 +264,14 @@ pub enum BrokerError {
         "refusing to listen with a non-production-safe configuration; set allow_insecure_listener for local development"
     )]
     UnsafeListener,
+
+    /// Operations HTTP/TLS configuration or startup failure; never contains credentials.
+    #[error("operations endpoint error: {0}")]
+    Ops(String),
+
+    /// Native OTLP exporter configuration or startup failure; never contains credentials.
+    #[error("OTLP exporter error: {0}")]
+    Otlp(String),
 }
 
 impl From<mqtt_transport::TransportError> for BrokerError {

@@ -81,6 +81,16 @@ impl Registry {
         self.connections.len()
     }
 
+    pub(crate) fn snapshot(&self) -> Vec<(String, ConnectionHandle)> {
+        let mut clients: Vec<(String, ConnectionHandle)> = self
+            .connections
+            .iter()
+            .map(|entry| (entry.key().clone(), entry.value().clone()))
+            .collect();
+        clients.sort_by(|a, b| a.0.cmp(&b.0));
+        clients
+    }
+
     /// Whether the registry is empty.
     #[must_use]
     pub fn is_empty(&self) -> bool {

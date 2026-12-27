@@ -365,6 +365,7 @@ async fn will_retained_quota_refusal_routes_without_retention()
     let identity = crate::auth::Identity {
         principal: "willer".into(),
         client_id: "willer".into(),
+        groups: Vec::new(),
     };
     let will = Some(
         mqtt_proto::packet::LastWill::new(
@@ -407,6 +408,7 @@ async fn recovered_will_quota_refusal_keeps_routing_without_retention()
         identity: crate::auth::Identity {
             principal: "willer".into(),
             client_id: "willer".into(),
+            groups: Vec::new(),
         },
         message: mqtt_proto::Message::new(
             TopicName::new("test/will/recovered")?,

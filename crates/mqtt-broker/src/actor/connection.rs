@@ -24,7 +24,6 @@ use crate::metrics;
 use crate::registry::{ConnCmd, ConnectionClose, ConnectionHandle};
 
 /// Connection actor entry point.
-#[instrument(skip_all, fields(client_id = tracing::field::Empty))]
 pub async fn run_connection(
     stream: Box<dyn mqtt_transport::Stream>,
     remote: String,
@@ -35,6 +34,7 @@ pub async fn run_connection(
     run_pending(stream, remote, shared, None, auth, acl).await
 }
 
+#[instrument(name = "mqtt.connection", skip_all, fields(client_id = tracing::field::Empty, remote = %remote))]
 pub(super) async fn run_pending(
     stream: Box<dyn mqtt_transport::Stream>,
     remote: String,

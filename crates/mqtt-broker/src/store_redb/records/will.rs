@@ -50,6 +50,7 @@ pub(in crate::store_redb) fn decode_will(client_id: String, bytes: &[u8]) -> Opt
         identity: Identity {
             client_id,
             principal,
+            groups: Vec::new(),
         },
         deadline,
         message: mqtt_proto::Message::new(publish.topic, publish.payload, publish.qos)

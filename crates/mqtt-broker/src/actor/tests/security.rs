@@ -31,6 +31,7 @@ async fn will_rechecks_acl_before_retained_write_or_delivery() {
     let identity = Identity {
         principal: "alice".into(),
         client_id: "owner".into(),
+        groups: Vec::new(),
     };
     let will = LastWill::new(
         topic.clone(),
@@ -62,6 +63,7 @@ fn restored_subscriptions_are_checked_against_current_acl() {
     let identity = Identity {
         principal: "alice".into(),
         client_id: "owner".into(),
+        groups: Vec::new(),
     };
     shared
         .sessions
@@ -109,6 +111,7 @@ fn restored_subscriptions_use_file_acl_subscribe_coverage() {
     let identity = Identity {
         principal: "alice".into(),
         client_id: "owner".into(),
+        groups: Vec::new(),
     };
     shared
         .sessions

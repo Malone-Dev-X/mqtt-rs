@@ -48,10 +48,31 @@ pub struct Identity {
     pub principal: String,
     /// Client ID.
     pub client_id: String,
+    /// User groups resolved from the authenticator at initial CONNECT.
+    pub groups: Vec<String>,
+}
+
+/// Normalize identity groups from an authenticator: drop empty names, sort, and deduplicate.
+pub(crate) fn normalize_groups(groups: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut groups: Vec<String> = groups
+        .into_iter()
+        .filter(|group| !group.is_empty())
+        .collect();
+    groups.sort();
+    groups.dedup();
+    groups
 }
 
 /// Authenticator trait.
 pub trait Authenticator: Send + Sync + 'static {
+    /// Resolve user groups for an authenticated identity before ACL, Will, or Session checks.
+    ///
+    /// Called once after successful initial authentication (ordinary or enhanced). Returning
+    /// an empty list is the default; empty names are ignored and results are sorted/deduplicated.
+    fn identity_groups(&self, _connect: &Connect, _principal: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Validate CONNECT; only `Allow` admits the connection, while `Continue` is rejected.
     fn authenticate(&self, connect: &Connect) -> AuthResult;
 

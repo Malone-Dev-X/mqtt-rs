@@ -121,6 +121,21 @@ impl OffStores {
         .await
     }
 
+    pub(crate) async fn list_retained(&self) -> StoreResult<Vec<RetainedMessage>> {
+        Self::call(&self.retained, &self.off, |retained| retained.list()).await
+    }
+
+    pub(crate) async fn get_retained(
+        &self,
+        topic: &TopicName,
+    ) -> StoreResult<Option<RetainedMessage>> {
+        let topic = topic.clone();
+        Self::call(&self.retained, &self.off, move |retained| {
+            retained.get(&topic)
+        })
+        .await
+    }
+
     pub(crate) async fn list_outbound_state(
         &self,
         client_id: &str,

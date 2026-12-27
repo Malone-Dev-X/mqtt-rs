@@ -61,6 +61,7 @@ async fn failed_recipient_lookup_leaves_all_queues_empty_for_restart() {
             identity: crate::auth::Identity {
                 client_id: "owner".into(),
                 principal: "anonymous".into(),
+                groups: Vec::new(),
             },
             message: mqtt_proto::Message::new(
                 TopicName::new("state/will").unwrap(),

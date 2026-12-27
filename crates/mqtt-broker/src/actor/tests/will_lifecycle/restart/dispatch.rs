@@ -10,6 +10,7 @@ async fn uncertain_save_is_resolved_by_will_identity_before_fallback() {
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: mqtt_proto::Message::new(
             mqtt_proto::TopicName::new("state/test").unwrap(),

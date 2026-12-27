@@ -202,3 +202,586 @@ async fn metrics_endpoint_renders_labelled_series_and_live_sys_counters() {
     task.abort();
     let _ = task.await;
 }
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures::{SinkExt, StreamExt};
+use mqtt_broker::BrokerShared;
+use mqtt_broker::ops::{OpsOptions, OpsTlsConfig, serve_with_options};
+use mqtt_codec::MqttCodec;
+use mqtt_proto::packet::{Connect, Disconnect, Publish, SubRequest, Subscribe, SubscribeOptions};
+use mqtt_proto::properties::{Properties, Property};
+use mqtt_proto::{Packet, ProtocolVersion, QoS, ReasonCode, TopicFilter, TopicName};
+use tokio_util::codec::{FramedRead, FramedWrite};
+
+async fn spawn_ops_options(
+    recorder: SnapshotRecorder,
+    options: OpsOptions,
+) -> (
+    SocketAddr,
+    Arc<BrokerShared>,
+    tokio::task::JoinHandle<Result<(), mqtt_broker::BrokerError>>,
+) {
+    let shared = default_shared(BrokerConfig {
+        allow_insecure_listener: true,
+        ..BrokerConfig::default()
+    })
+    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let task = tokio::spawn(serve_with_options(
+        listener,
+        shared.clone(),
+        recorder,
+        options,
+    ));
+    (addr, shared, task)
+}
+
+async fn request_with_headers(
+    addr: SocketAddr,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+) -> Response {
+    let mut raw = format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\n");
+    for (name, value) in headers {
+        raw.push_str(&format!("{name}: {value}\r\n"));
+    }
+    raw.push_str("\r\n");
+    request(addr, raw.as_bytes()).await
+}
+
+fn auth_header(token: &str) -> String {
+    format!("Bearer {token}")
+}
+
+#[tokio::test]
+async fn ops_auth_token_protects_all_paths_and_disables_management_without_token() {
+    let (addr, _shared, task) = spawn_ops_options(
+        SnapshotRecorder::new(),
+        OpsOptions {
+            auth_token: Some("s3cret-token".to_owned()),
+            tls: None,
+        },
+    )
+    .await;
+    for path in [
+        "/healthz",
+        "/readyz",
+        "/metrics",
+        "/api/v1/clients",
+        "/missing",
+    ] {
+        let response = get(addr, path, "GET").await;
+        assert_eq!(response.status, 401, "{path}");
+        assert!(response.headers.contains("WWW-Authenticate: Bearer"));
+        assert!(response.headers.contains("application/json"));
+        let body: serde_json::Value = serde_json::from_str(&response.body).unwrap();
+        assert_eq!(body["error"], "unauthorized");
+        assert!(!response.body.contains("s3cret-token"));
+    }
+    let wrong = request_with_headers(
+        addr,
+        "GET",
+        "/healthz",
+        &[("Authorization", "Bearer wrong")],
+    )
+    .await;
+    assert_eq!(wrong.status, 401);
+    let malformed =
+        request_with_headers(addr, "GET", "/healthz", &[("Authorization", "Basic abc")]).await;
+    assert_eq!(malformed.status, 401);
+    let duplicate = request(
+        addr,
+        b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer s3cret-token\r\nAuthorization: Bearer s3cret-token\r\n\r\n",
+    )
+    .await;
+    assert_eq!(duplicate.status, 401);
+
+    let token = auth_header("s3cret-token");
+    let health = request_with_headers(addr, "GET", "/healthz", &[("Authorization", &token)]).await;
+    assert_eq!(health.status, 200);
+    assert_eq!(health.body, "ok\n");
+    let metrics = request_with_headers(addr, "GET", "/metrics", &[("Authorization", &token)]).await;
+    assert_eq!(metrics.status, 200);
+    assert!(metrics.body.contains("mqtt_sys_connections"));
+    for path in ["/api/v1/clients", "/api/v1/sessions", "/api/v1/retained"] {
+        let response = request_with_headers(addr, "GET", path, &[("Authorization", &token)]).await;
+        assert_eq!(response.status, 200, "{path}: {}", response.body);
+        let body: serde_json::Value = serde_json::from_str(&response.body).unwrap();
+        assert_eq!(body["total"], 0);
+        assert_eq!(body["limit"], 100);
+        assert_eq!(body["offset"], 0);
+        assert!(body["items"].as_array().unwrap().is_empty());
+    }
+    let head = request_with_headers(
+        addr,
+        "HEAD",
+        "/api/v1/clients",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(head.status, 200);
+    assert!(head.body.is_empty());
+    assert!(head.headers.contains("Content-Length:"));
+
+    let (open_addr, _open_shared, open_task) =
+        spawn_ops_options(SnapshotRecorder::new(), OpsOptions::default()).await;
+    let disabled = get(open_addr, "/api/v1/clients", "GET").await;
+    assert_eq!(disabled.status, 403);
+    let body: serde_json::Value = serde_json::from_str(&disabled.body).unwrap();
+    assert_eq!(body["error"], "management_disabled");
+    let disabled_unknown = get(open_addr, "/api/v1/unknown", "GET").await;
+    assert_eq!(disabled_unknown.status, 403);
+    let baseline = get(open_addr, "/healthz", "GET").await;
+    assert_eq!(baseline.status, 200);
+    assert_eq!(baseline.body, "ok\n");
+    task.abort();
+    let _ = task.await;
+    open_task.abort();
+    let _ = open_task.await;
+}
+
+async fn connect_v5_persistent(
+    addr: &str,
+    client_id: &str,
+    subscribe: Option<&str>,
+) -> (
+    FramedRead<tokio::net::tcp::OwnedReadHalf, MqttCodec>,
+    FramedWrite<tokio::net::tcp::OwnedWriteHalf, MqttCodec>,
+) {
+    let stream = TcpStream::connect(addr).await.unwrap();
+    let (rd, wr) = stream.into_split();
+    let mut write = FramedWrite::new(wr, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    let mut props = Properties::new();
+    props.insert(Property::SessionExpiryInterval(3600)).unwrap();
+    write
+        .send(Packet::Connect(Connect {
+            protocol_version: ProtocolVersion::V5,
+            client_id: client_id.into(),
+            clean_start: true,
+            keep_alive: 60,
+            username: None,
+            password: None,
+            will: None,
+            props,
+        }))
+        .await
+        .unwrap();
+    let mut read = FramedRead::new(rd, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    let Packet::Connack(ack) = tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    else {
+        panic!("expected connack");
+    };
+    assert_eq!(ack.reason, ReasonCode::Success);
+    if let Some(filter) = subscribe {
+        write
+            .send(Packet::Subscribe(Subscribe {
+                packet_id: mqtt_proto::PacketId(1),
+                requests: vec![SubRequest {
+                    filter: TopicFilter::new(filter).unwrap(),
+                    options: SubscribeOptions::new(QoS::AtLeastOnce),
+                }],
+                props: Properties::new(),
+            }))
+            .await
+            .unwrap();
+        let Packet::Suback(suback) = tokio::time::timeout(Duration::from_secs(2), read.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap()
+        else {
+            panic!("expected suback");
+        };
+        assert_eq!(suback.entries[0].reason, ReasonCode::GrantedQoS1);
+    }
+    (read, write)
+}
+
+async fn wait_until(mut condition: impl FnMut() -> bool) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        if condition() {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "condition timed out"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test]
+async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
+    let mqtt_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mqtt_addr = mqtt_listener.local_addr().unwrap().to_string();
+    let shared = default_shared(BrokerConfig {
+        allow_insecure_listener: true,
+        ..BrokerConfig::default()
+    })
+    .unwrap();
+    let accept_shared = shared.clone();
+    tokio::spawn(async move {
+        let _ = mqtt_broker::accept_loop(mqtt_listener, accept_shared).await;
+    });
+    let ops_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ops_addr = ops_listener.local_addr().unwrap();
+    let ops_task = tokio::spawn(serve_with_options(
+        ops_listener,
+        shared.clone(),
+        SnapshotRecorder::new(),
+        OpsOptions {
+            auth_token: Some("manage-token".to_owned()),
+            tls: None,
+        },
+    ));
+    let token = auth_header("manage-token");
+
+    let (mut active_read, mut active_write) =
+        connect_v5_persistent(&mqtt_addr, "online-client", Some("ops/queue")).await;
+    let (mut offline_read, mut offline_write) =
+        connect_v5_persistent(&mqtt_addr, "offline-session", Some("ops/queue")).await;
+    offline_write
+        .send(Packet::Disconnect(Disconnect {
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_secs(2), offline_read.next())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let (mut publisher_read, mut publisher_write) =
+        connect_v5_persistent(&mqtt_addr, "publisher", None).await;
+
+    publisher_write
+        .send(Packet::Publish(
+            Publish::new(
+                TopicName::new("ops/queue").unwrap(),
+                bytes::Bytes::from_static(b"queued"),
+                QoS::AtLeastOnce,
+            )
+            .packet_id(Some(mqtt_proto::PacketId(7))),
+        ))
+        .await
+        .unwrap();
+    let _ = tokio::time::timeout(Duration::from_secs(2), publisher_read.next())
+        .await
+        .unwrap();
+    publisher_write
+        .send(Packet::Publish(
+            Publish::new(
+                TopicName::new("retained/topic").unwrap(),
+                bytes::Bytes::from_static(b"hello"),
+                QoS::AtMostOnce,
+            )
+            .retain(true),
+        ))
+        .await
+        .unwrap();
+    let retained_topic = TopicName::new("retained/topic").unwrap();
+    wait_until(|| {
+        shared
+            .messages
+            .next_offline("offline-session")
+            .ok()
+            .flatten()
+            .is_some()
+            && shared
+                .retained
+                .get(&retained_topic)
+                .ok()
+                .flatten()
+                .is_some()
+            && shared.registry.get("online-client").is_some()
+            && shared.registry.get("offline-session").is_none()
+    })
+    .await;
+
+    let clients = request_with_headers(
+        ops_addr,
+        "GET",
+        "/api/v1/clients?limit=1&offset=0",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(clients.status, 200);
+    let body: serde_json::Value = serde_json::from_str(&clients.body).unwrap();
+    assert_eq!(body["limit"], 1);
+    assert_eq!(body["offset"], 0);
+    assert_eq!(body["total"], 2);
+    assert_eq!(body["items"].as_array().unwrap().len(), 1);
+    assert_eq!(body["items"][0]["client_id"], "online-client");
+    assert_eq!(body["items"][0]["persistent"], true);
+    assert_eq!(body["items"][0]["protocol_version"], "5.0");
+    let page2 = request_with_headers(
+        ops_addr,
+        "GET",
+        "/api/v1/clients?limit=1&offset=1",
+        &[("Authorization", &token)],
+    )
+    .await;
+    let body: serde_json::Value = serde_json::from_str(&page2.body).unwrap();
+    assert_eq!(body["items"][0]["client_id"], "publisher");
+    let beyond = request_with_headers(
+        ops_addr,
+        "GET",
+        "/api/v1/clients?offset=99",
+        &[("Authorization", &token)],
+    )
+    .await;
+    let body: serde_json::Value = serde_json::from_str(&beyond.body).unwrap();
+    assert!(body["items"].as_array().unwrap().is_empty());
+
+    let sessions = request_with_headers(
+        ops_addr,
+        "GET",
+        "/api/v1/sessions",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(sessions.status, 200);
+    let body: serde_json::Value = serde_json::from_str(&sessions.body).unwrap();
+    let items = body["items"].as_array().unwrap();
+    let offline = items
+        .iter()
+        .find(|item| item["client_id"] == "offline-session")
+        .unwrap();
+    assert_eq!(offline["online"], false);
+    assert_eq!(offline["subscriptions"][0], "ops/queue");
+    assert!(offline["expires_in_seconds"].is_u64());
+    let active = items
+        .iter()
+        .find(|item| item["client_id"] == "online-client")
+        .unwrap();
+    assert_eq!(active["online"], true);
+
+    let conflict = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/sessions/online-client",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(conflict.status, 409);
+    let body: serde_json::Value = serde_json::from_str(&conflict.body).unwrap();
+    assert_eq!(body["error"], "session_online");
+    let missing_session = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/sessions/missing",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(missing_session.status, 404);
+    let deleted_session = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/sessions/offline-session",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(deleted_session.status, 204);
+    assert!(deleted_session.body.is_empty());
+    assert!(
+        shared
+            .sessions
+            .load_session("offline-session")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        shared
+            .messages
+            .next_offline("offline-session")
+            .unwrap()
+            .is_none()
+    );
+    assert!(shared.router.client_filters("offline-session").is_empty());
+
+    let retained = request_with_headers(
+        ops_addr,
+        "GET",
+        "/api/v1/retained",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(retained.status, 200);
+    let body: serde_json::Value = serde_json::from_str(&retained.body).unwrap();
+    assert_eq!(body["total"], 1);
+    assert_eq!(body["items"][0]["topic"], "retained/topic");
+    assert_eq!(body["items"][0]["qos"], 0);
+    assert_eq!(body["items"][0]["payload_bytes"], 5);
+    assert!(body["items"][0].get("payload").is_none());
+    assert!(body["items"][0]["expires_in_seconds"].is_null());
+    let deleted_retained = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/retained?topic=retained%2Ftopic",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(deleted_retained.status, 204);
+    assert!(shared.retained.get(&retained_topic).unwrap().is_none());
+    let missing_retained = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/retained?topic=retained%2Ftopic",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(missing_retained.status, 404);
+
+    for (method, path) in [
+        ("GET", "/api/v1/clients?limit=0"),
+        ("GET", "/api/v1/clients?limit=1001"),
+        ("GET", "/api/v1/clients?offset=-1"),
+        ("GET", "/api/v1/clients?unknown=1"),
+        ("GET", "/api/v1/clients?limit=1&limit=2"),
+        ("GET", "/api/v1/retained?unknown=1"),
+        ("DELETE", "/api/v1/retained"),
+        ("DELETE", "/api/v1/retained?topic=retained%2Ftopic&extra=1"),
+        ("DELETE", "/api/v1/retained?topic=%ZZ"),
+        ("DELETE", "/api/v1/clients/"),
+        ("DELETE", "/api/v1/clients/%ZZ"),
+    ] {
+        let response =
+            request_with_headers(ops_addr, method, path, &[("Authorization", &token)]).await;
+        assert_eq!(response.status, 400, "{method} {path}: {}", response.body);
+        let body: serde_json::Value = serde_json::from_str(&response.body).unwrap();
+        assert_eq!(body["error"], "bad_request");
+    }
+    let method = request_with_headers(
+        ops_addr,
+        "POST",
+        "/api/v1/clients",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(method.status, 405);
+    assert!(method.headers.contains("Allow: GET, HEAD"));
+    let retained_method = request_with_headers(
+        ops_addr,
+        "POST",
+        "/api/v1/retained",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(retained_method.status, 405);
+    assert!(retained_method.headers.contains("Allow: GET, HEAD, DELETE"));
+    let unknown = request_with_headers(
+        ops_addr,
+        "GET",
+        "/api/v1/unknown",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(unknown.status, 404);
+    let body: serde_json::Value = serde_json::from_str(&unknown.body).unwrap();
+    assert_eq!(body["error"], "not_found");
+
+    let disconnect = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/clients/online-client",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(disconnect.status, 204);
+    let reason = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            match active_read.next().await {
+                Some(Ok(Packet::Publish(_))) => continue,
+                Some(Ok(Packet::Disconnect(disconnect))) => break Some(disconnect.reason),
+                _ => break None,
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(reason, Some(ReasonCode::AdministrativeAction));
+    let missing_client = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/clients/missing",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(missing_client.status, 404);
+    let _ = tokio::time::timeout(Duration::from_secs(2), active_write.close()).await;
+    let _ = publisher_write.close().await;
+    ops_task.abort();
+    let _ = ops_task.await;
+}
+
+#[tokio::test]
+async fn ops_https_serves_authenticated_requests_with_valid_certificate() {
+    use rustls::pki_types::ServerName;
+    use rustls::pki_types::pem::PemObject;
+
+    let certs = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("mqtt-py")
+        .join("tests")
+        .join("certs");
+    let tls = OpsTlsConfig::from_paths(certs.join("server.crt"), certs.join("server.key")).unwrap();
+    assert!(!format!("{tls:?}").contains("PRIVATE KEY"));
+    assert!(OpsTlsConfig::from_pem(b"not a cert", b"not a key").is_err());
+    let (addr, _shared, task) = spawn_ops_options(
+        SnapshotRecorder::new(),
+        OpsOptions {
+            auth_token: Some("tls-token".to_owned()),
+            tls: Some(tls),
+        },
+    )
+    .await;
+
+    let ca = std::fs::read(certs.join("ca.crt")).unwrap();
+    let mut roots = rustls::RootCertStore::empty();
+    for cert in rustls::pki_types::CertificateDer::pem_slice_iter(&ca) {
+        roots.add(cert.unwrap()).unwrap();
+    }
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let connector = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config));
+    let tcp = TcpStream::connect(addr).await.unwrap();
+    let mut stream = connector
+        .connect(ServerName::try_from("localhost").unwrap(), tcp)
+        .await
+        .unwrap();
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    stream
+        .write_all(
+            b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer tls-token\r\n\r\n",
+        )
+        .await
+        .unwrap();
+    let mut response = Vec::new();
+    let mut chunk = [0u8; 512];
+    loop {
+        match stream.read(&mut chunk).await {
+            Ok(0) | Err(_) => break,
+            Ok(read) => response.extend_from_slice(&chunk[..read]),
+        }
+    }
+    let text = String::from_utf8_lossy(&response);
+    assert!(text.starts_with("HTTP/1.1 200 OK"), "{text}");
+    assert!(text.ends_with("\r\n\r\nok\n"), "{text}");
+    task.abort();
+    let _ = task.await;
+}

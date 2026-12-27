@@ -109,6 +109,13 @@ impl RetainedStore for RedbRetainedStore {
         }
         Ok(messages)
     }
+    fn list(&self) -> StoreResult<Vec<RetainedMessage>> {
+        let mut messages = Vec::new();
+        for (_, bytes) in self.store.scan(RETAINED, None)? {
+            messages.push(decode_retained(&bytes).ok_or_else(corrupt)?);
+        }
+        Ok(messages)
+    }
     fn purge_expired_retained(&self, now: std::time::Instant) -> StoreResult<usize> {
         let mut count = 0;
         for (key, bytes) in self.store.scan(RETAINED, None)? {

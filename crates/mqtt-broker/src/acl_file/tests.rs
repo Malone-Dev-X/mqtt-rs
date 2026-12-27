@@ -41,6 +41,7 @@ fn alice() -> Identity {
     Identity {
         principal: "alice".into(),
         client_id: "client-1".into(),
+        groups: Vec::new(),
     }
 }
 
@@ -120,6 +121,7 @@ fn file_acl_denylist_requires_identity_and_rejects_invalid_mode() {
     let unknown = Identity {
         principal: "bob".into(),
         client_id: "client-2".into(),
+        groups: Vec::new(),
     };
     assert_eq!(acl.allow_publish(&unknown, "any/topic"), AclDecision::Deny);
     assert!(load_policy_result(r#"{"mode":"other","principals":[]}"#).is_err());
@@ -154,6 +156,7 @@ fn file_acl_denies_unknown_principal() {
     let unknown = Identity {
         principal: "bob".into(),
         client_id: "client-2".into(),
+        groups: Vec::new(),
     };
 
     assert_eq!(
@@ -382,4 +385,165 @@ fn filter_coverage_accepts_equivalent_root_wildcards() {
     assert!(filter_covers(&filter("+/#"), &filter("#")));
     assert!(filter_covers(&filter("/#"), &filter("/+/#")));
     assert!(filter_covers(&filter("/+/#"), &filter("/#")));
+}
+
+fn with_groups(principal: &str, groups: &[&str]) -> Identity {
+    Identity {
+        principal: principal.into(),
+        client_id: "client-g".into(),
+        groups: groups.iter().map(|group| (*group).to_owned()).collect(),
+    }
+}
+
+#[test]
+fn group_grants_merge_with_principal_and_deny_wins() {
+    let acl = load_policy(
+        r##"{
+            "principals":[{"principal":"alice","publish":["principal/#"],"subscribe":["principal/#"]}],
+            "groups":[
+                {"group":"ops","publish":["shared/#"],"subscribe":["shared/#"],"deny_publish":["shared/secret/#"],"deny_subscribe":["shared/secret/#"]},
+                {"group":"auditors","publish":["audit/#"],"subscribe":["audit/#"],"deny_publish":["shared/#"]}
+            ]
+        }"##,
+    );
+    let identity = with_groups("alice", &["ops", "auditors", "missing"]);
+    assert_eq!(
+        acl.allow_publish(&identity, "principal/x"),
+        AclDecision::Allow
+    );
+    assert_eq!(acl.allow_publish(&identity, "shared/x"), AclDecision::Deny);
+    assert_eq!(
+        acl.allow_publish(&identity, "shared/secret/x"),
+        AclDecision::Deny
+    );
+    assert_eq!(acl.allow_publish(&identity, "audit/x"), AclDecision::Allow);
+    assert_eq!(
+        acl.allow_subscribe(&identity, "principal/+"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_subscribe(&identity, "shared/+"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_subscribe(&identity, "shared/secret/+"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_subscribe(&identity, "audit/+"),
+        AclDecision::Allow
+    );
+
+    let ops_only = with_groups("bob", &["ops"]);
+    assert_eq!(
+        acl.allow_publish(&ops_only, "principal/x"),
+        AclDecision::Deny
+    );
+    assert_eq!(acl.allow_publish(&ops_only, "shared/x"), AclDecision::Allow);
+    assert_eq!(
+        acl.allow_publish(&ops_only, "shared/secret/x"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_subscribe(&ops_only, "shared/+"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_subscribe(&ops_only, "shared/public/+"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_subscribe(&ops_only, "shared/secret/+"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_subscribe(&ops_only, "$share/w/shared/public/+"),
+        AclDecision::Allow
+    );
+}
+
+#[test]
+fn group_rules_require_known_identity_or_known_group() {
+    let acl = load_policy(
+        r#"{"groups":[{"group":"ops","publish":["shared/#"],"subscribe":["shared/#"]}]}"#,
+    );
+    assert_eq!(
+        acl.allow_publish(&with_groups("bob", &["ops"]), "shared/a"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_publish(&with_groups("bob", &["other"]), "shared/a"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_publish(&with_groups("bob", &[]), "shared/a"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_subscribe(&with_groups("bob", &["ops"]), "shared/+"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_subscribe(&with_groups("bob", &["other"]), "shared/+"),
+        AclDecision::Deny
+    );
+}
+
+#[test]
+fn group_rules_preserve_denylist_semantics() {
+    let acl = load_policy(
+        r#"{
+            "mode":"denylist",
+            "principals":[{"principal":"alice","publish":["p/blocked/#"],"subscribe":["s/blocked/#"]}],
+            "groups":[{"group":"ops","publish":["blocked/#","deny/#"],"subscribe":["blocked/#"],"deny_publish":["explicit/#"]}]
+        }"#,
+    );
+    let alice = with_groups("alice", &["ops"]);
+    assert_eq!(acl.allow_publish(&alice, "blocked/x"), AclDecision::Deny);
+    assert_eq!(acl.allow_publish(&alice, "deny/x"), AclDecision::Deny);
+    assert_eq!(acl.allow_publish(&alice, "explicit/x"), AclDecision::Deny);
+    assert_eq!(acl.allow_publish(&alice, "p/blocked/x"), AclDecision::Deny);
+    assert_eq!(acl.allow_publish(&alice, "free/x"), AclDecision::Allow);
+    assert_eq!(acl.allow_subscribe(&alice, "blocked/+"), AclDecision::Deny);
+    assert_eq!(
+        acl.allow_subscribe(&alice, "s/blocked/+"),
+        AclDecision::Deny
+    );
+    assert_eq!(acl.allow_subscribe(&alice, "free/+"), AclDecision::Allow);
+
+    let bob = with_groups("bob", &["ops"]);
+    assert_eq!(acl.allow_publish(&bob, "free/x"), AclDecision::Allow);
+    assert_eq!(acl.allow_publish(&bob, "blocked/x"), AclDecision::Deny);
+    assert_eq!(
+        acl.allow_publish(&with_groups("carol", &["unknown"]), "free/x"),
+        AclDecision::Deny
+    );
+}
+
+#[test]
+fn load_acl_file_rejects_invalid_or_duplicate_groups() {
+    for policy in [
+        r#"{"groups":[{"group":"","publish":["a/#"]}]}"#,
+        r#"{"groups":[{"group":" ops ","publish":["a/#"]}]}"#,
+        r#"{"groups":[{"group":"ops","publish":["a/#"]},{"group":"ops","subscribe":["b/#"]}]}"#,
+        r#"{"groups":[{"group":"ops","publish":["a/#/b"]}]}"#,
+        r#"{"groups":[{"group":"ops","subscribe":["$share//a"]}]}"#,
+        r#"{"groups":[{"group":"ops","unknown":[]}]}"#,
+    ] {
+        assert!(load_policy_result(policy).is_err(), "accepted {policy}");
+    }
+    assert!(matches!(
+        load_policy_result(
+            r#"{"groups":[{"group":"ops","publish":["a/#"]},{"group":"ops","subscribe":["b/#"]}]}"#
+        ),
+        Err(crate::BrokerError::Protocol(
+            crate::BrokerProtocolError::AclFileDuplicateGroup
+        ))
+    ));
+    assert!(matches!(
+        load_policy_result(r#"{"groups":[{"group":" "}]}"#),
+        Err(crate::BrokerError::Protocol(
+            crate::BrokerProtocolError::AclFileInvalidGroupName
+        ))
+    ));
 }

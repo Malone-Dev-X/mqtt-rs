@@ -57,5 +57,6 @@ fn identity() -> Identity {
     Identity {
         principal: "anonymous".into(),
         client_id: "size".into(),
+        groups: Vec::new(),
     }
 }

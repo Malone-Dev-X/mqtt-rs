@@ -11,7 +11,7 @@ mod initial_auth;
 mod lifecycle;
 mod listeners;
 pub(crate) mod offline;
-mod ownership;
+pub(crate) mod ownership;
 mod persistence;
 mod retained;
 mod routing;

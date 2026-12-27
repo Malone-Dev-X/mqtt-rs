@@ -13,8 +13,7 @@ use crate::{broker_shared::BrokerShared, error::BrokerError};
 /// [`crate::config::BrokerConfig::allow_insecure_listener`]. Runs before any startup side effect
 /// (Will recovery) or accept.
 fn check_listener_safety(shared: &BrokerShared) -> Result<(), BrokerError> {
-    let config = &shared.config;
-    if !config.is_production_safe() && !config.allow_insecure_listener {
+    if !shared.is_production_safe() && !shared.config.allow_insecure_listener {
         return Err(BrokerError::UnsafeListener);
     }
     Ok(())

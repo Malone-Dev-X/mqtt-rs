@@ -97,6 +97,7 @@ async fn failed_store_prevents_protocol_acknowledgment_and_outbound_write() {
     let identity = Identity {
         principal: "alice".into(),
         client_id: "failure".into(),
+        groups: Vec::new(),
     };
     let publish = Publish::new(
         TopicName::new("failure/in").unwrap(),
@@ -147,6 +148,7 @@ async fn failed_inbound_completion_cannot_send_pubcomp() {
     let identity = Identity {
         principal: "alice".into(),
         client_id: "failure".into(),
+        groups: Vec::new(),
     };
     let mut session = Session::new(SessionConfig::new(SessionRole::Server));
     session.restore_inbound(

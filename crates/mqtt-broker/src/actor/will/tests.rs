@@ -7,6 +7,7 @@ fn stored(id: u64, client_id: &str, topic: &str) -> Result<StoredWill, Box<dyn s
         identity: Identity {
             client_id: client_id.into(),
             principal: "anonymous".into(),
+            groups: Vec::new(),
         },
         message: mqtt_proto::Message::new(
             mqtt_proto::TopicName::new(topic)?,
@@ -87,6 +88,7 @@ async fn uncertain_schedules_resolve_saved_and_absent_records_without_duplicate_
             identity: Identity {
                 client_id: "owner".into(),
                 principal: "anonymous".into(),
+                groups: Vec::new(),
             },
             message: mqtt_proto::Message::new(
                 mqtt_proto::TopicName::new("state/test")?,
@@ -187,6 +189,7 @@ async fn failed_id_allocation_keeps_a_volatile_timer() -> Result<(), Box<dyn std
     let identity = Identity {
         client_id: "owner".into(),
         principal: "anonymous".into(),
+        groups: Vec::new(),
     };
     let publish = mqtt_proto::Message::new(
         mqtt_proto::TopicName::new("state/test")?,
