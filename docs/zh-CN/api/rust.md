@@ -13,6 +13,33 @@ status: new
 `target/doc/<target>/index.html`。下表列出包名、target 与职责；下方声明在构建时直接读取
 实际 Rust 定义。声明中出现的私有实现细节不因此成为公开接口；完整成员级参考以 Rustdoc 为准。
 
+<a id="library-facades"></a>
+### 库级 facade 与兼容性
+
+每个 Rust 库 crate 的 crate-root 是其受支持的稳定 facade；所有受支持类型、trait、函数、常量和错误
+均可从 crate-root 路径访问。子模块默认私有，仅以下已文档化的高级路径保持公开：
+`mqtt_broker::{ops,otlp,store,store_redb}` 与
+`mqtt_proto::{packet,properties,topic,reason,validate,error}`；这些模块中的所有公开项同时从
+crate-root 再导出。原实现路径如 `mqtt_codec::decode`、`mqtt_session::session`、
+`mqtt_router::trie`、`mqtt_client::event`、`mqtt_transport::uri`、`mqtt_broker::actor` 与
+`mqtt_proto::qos` 已私有化，请改用 crate-root 导入受支持项。
+
+各 crate 的 `lib.rs` 记录职责、入口、feature 行为（`mqtt_proto` 与 `mqtt_session` 的
+`std`/`no_std`；`mqtt_broker` 的 `redb-store`）以及经过编译校验的 quickstart：
+
+- `mqtt_proto`：构造报文以及经过校验的主题、属性、QoS 与原因码等值。
+- `mqtt_codec`：编解码帧，或将 `MqttCodec` 适配到 Tokio。
+- `mqtt_session`：用事件与注入的 `Instant` 驱动 `Session::handle`。
+- `mqtt_router`：注册订阅并匹配接收者。
+- `mqtt_transport`：解析 URI 并连接或监听。
+- `mqtt_client`：配置、连接并消费事件。
+- `mqtt_broker`：校验配置、构建共享状态并运行连接或运维端点。
+- `mqtt_i18n`：解析语言并使用 localizer 格式化消息。
+
+8 个库 crate 的全部公开枚举均标记 `#[non_exhaustive]`。下游匹配须保留通配分支，包括协议值、
+事件、结果与错误；在 1.0 之前的策略下，新增变体因此属于非破坏性变更。公开结构体字面量构造与
+路径重命名仍属于 1.0 前源码破坏性变更，会在本文档记录。
+
 ### 包矩阵
 
 | Cargo package | Rust target | 职责 |
@@ -48,7 +75,7 @@ asyncio 协程；配置、回调访问器、属性与 `events()` 保持同步。
 - Python：`examples/python/{sync_example,async_example,pub_sub_retain,pub_sub_lwt,pub_sub_shared,pub_sub_mqtt31,pub_sub_mqttv5,pub_sub_tls}.py`。
 - 互操作：`examples/interop_paho.py`、`examples/cli/quickstart.sh`、`examples/bench_mpub.sh`。
 - 完整清单、前置条件和运行方式见仓库 `examples/README.md`。
-- [快速开始](../quick-start.md)；各 crate 的 `lib.rs` Rustdoc 说明内部契约。
+- [快速开始](../quick-start.md)；各 crate 的 `lib.rs` Rustdoc 包含 quickstart 与库级契约。
 
 ### MQTT 5 增强认证
 
@@ -128,24 +155,25 @@ CLI `--ops-listen`）、`ops_auth_token_file`、`ops_tls_cert`、`ops_tls_key`�
 （TOML `[otlp]`）。无效地址/配对、OTLP endpoint/header/CA 错误与不安全的 `--production`
 配置会在 MQTT 监听器启动前失败。ops TLS/令牌材料与 OTLP 配置为启动期配置。
 
-`mqtt_broker::ops::serve(listener, shared, recorder)` 保留明文/无令牌兼容入口（管理 API
-关闭）。`ops::serve_with_options(listener, shared, recorder, OpsOptions)` 支持 Bearer 令牌与
-经 `OpsTlsConfig`（`from_paths`/`from_pem`，Debug 脱敏；`OpsOptions` Debug 隐藏令牌）校验的
-TLS。配置令牌后所有路径要求常量时间 `Authorization: Bearer`；未配置时 `/api/v1/*` 返回 403
+`mqtt_broker::serve(listener, shared, recorder)` 保留明文/无令牌兼容入口（管理 API
+关闭）。`mqtt_broker::serve_with_options(listener, shared, recorder, OpsOptions)` 支持 Bearer
+令牌与经 `OpsTlsConfig`（`from_paths`/`from_pem`，Debug 脱敏；`OpsOptions` Debug 隐藏令牌）
+校验的 TLS。`ops` 模块仍作为同一组入口的已文档化高级路径保留。配置令牌后所有路径要求常量时间 `Authorization: Bearer`；未配置时 `/api/v1/*` 返回 403
 `management_disabled`。需认证路由为 `GET/HEAD /api/v1/clients`、`DELETE
 /api/v1/clients/{id}`、`GET/HEAD /api/v1/sessions`、`DELETE /api/v1/sessions/{id}`、
 `GET/HEAD /api/v1/retained` 与 `DELETE /api/v1/retained?topic=...`，使用严格 `limit`/`offset`
 分页与稳定 JSON 错误码。管理端通过 off-thread 读取会话并以准入租约删除离线会话；保留元数据
 不返回载荷。`RetainedStore::list()` 枚举包含 `$` 主题的全部保留消息。
-`ops::load_auth_token_file` 校验令牌文件且不回显内容。`/metrics` 仍输出 Prometheus 文本，
+`mqtt_broker::load_auth_token_file` 校验令牌文件且不回显内容。`/metrics` 仍输出 Prometheus 文本，
 `/healthz`/`/readyz` 保持 200/503 契约。
 
-`mqtt_broker::otlp::PreparedOtlp::prepare(&OtlpConfig)` 校验运行时 CA/TLS 材料；
+`mqtt_broker::PreparedOtlp::prepare(&OtlpConfig)` 校验运行时 CA/TLS 材料；
 `start(shared, recorder)` 启动有界 OTLP/HTTP protobuf 指标/日志/链路导出，注册全局
 `capture_layer()` tracing 捕获目标，并返回 `OtlpRuntime`，其 `shutdown()` 在有界超时内
 flush。指标快照已记录的 `mqtt_*` 与实时 `$SYS` 值并保留标签；日志/span 脱敏且队列有界。
-`OtlpConfig` 的 `Debug` 脱敏 header 值与 endpoint 内嵌凭据。Rustdoc 记录
-`mqtt_broker::otlp` 与 `OtlpConfig` 的成员细节。手写示例
+`OtlpConfig` 的 `Debug` 脱敏 header 值与 endpoint 内嵌凭据。`OtlpConfig` 与根级
+OTLP 项（`PreparedOtlp`、`OtlpRuntime`、`capture_layer`、`OtlpLayer`）均由 `mqtt_broker`
+再导出，`otlp` 模块仍作为已文档化高级路径保留。Rustdoc 记录成员细节。手写示例
 `crates/mqtt-broker/examples/external_auth.rs` 演示注入外部认证与组 ACL。
 
 `SnapshotRecorder::snapshot()` 的键是含排序标签的规范序列标识

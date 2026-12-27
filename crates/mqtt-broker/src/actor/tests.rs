@@ -12,7 +12,7 @@ use mqtt_proto::packet::{Connect, Publish, SubscribeOptions};
 use mqtt_proto::properties::{Properties, Property};
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::{Packet, ProtocolVersion, QoS};
-use mqtt_session::session::{Action, Event, Session, SessionConfig, SessionRole};
+use mqtt_session::{Action, Event, Session, SessionConfig, SessionRole};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

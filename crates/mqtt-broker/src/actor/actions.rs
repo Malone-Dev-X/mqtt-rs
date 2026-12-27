@@ -6,7 +6,7 @@ mod send;
 
 use mqtt_codec::MqttCodec;
 use mqtt_router::RecipientBuffers;
-use mqtt_session::session::{Action, CloseReason, Session};
+use mqtt_session::{Action, CloseReason, Session};
 use std::sync::Arc;
 use tokio_util::codec::FramedWrite;
 
@@ -134,6 +134,7 @@ where
                 return Ok(Some(reason));
             }
             Action::Notify(notice) => record_notice(notice),
+            _ => {}
         }
     }
     batch.finish(session, shared, client_id).await?;

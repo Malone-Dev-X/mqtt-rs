@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 use super::*;
 use mqtt_proto::QoS;
-use mqtt_session::session::{ControlKind, Session, SessionConfig, SessionRole};
+use mqtt_session::{ControlKind, Session, SessionConfig, SessionRole};
 
 #[test]
 fn cancelled_waiter_keeps_identifier_until_late_suback() {

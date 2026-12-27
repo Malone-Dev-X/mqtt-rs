@@ -14,12 +14,12 @@ use sha2::{Digest, Sha256};
 pub const AUTH_HASH_ITERATIONS: u32 = 100_000;
 
 /// Salt length in bytes.
-pub const SALT_LEN: usize = 16;
+pub(crate) const SALT_LEN: usize = 16;
 
 /// `iterated_sha256(salt, password, n)` = SHA-256 applied `n` times to `salt || password`.
 ///
 /// `n >= 1`; the first application is `SHA256(salt || password)`.
-pub fn iterated_sha256(salt: &[u8], password: &[u8], iterations: u32) -> Vec<u8> {
+pub(crate) fn iterated_sha256(salt: &[u8], password: &[u8], iterations: u32) -> Vec<u8> {
     let iterations = iterations.max(1);
     let mut hasher = Sha256::new();
     hasher.update(salt);
@@ -34,7 +34,7 @@ pub fn iterated_sha256(salt: &[u8], password: &[u8], iterations: u32) -> Vec<u8>
 }
 
 /// Generate a cryptographically random salt.
-pub fn generate_salt() -> Vec<u8> {
+pub(crate) fn generate_salt() -> Vec<u8> {
     let head = rand::random::<u64>().to_le_bytes();
     let tail = rand::random::<u64>().to_le_bytes();
     let mut salt = [0u8; SALT_LEN];
@@ -59,7 +59,7 @@ pub fn new_auth_entry(user: &str, password: &str, iterations: u32) -> serde_json
 }
 
 /// Encode bytes as lowercase hex.
-pub fn hex_encode(bytes: &[u8]) -> String {
+pub(crate) fn hex_encode(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
@@ -70,7 +70,7 @@ pub fn hex_encode(bytes: &[u8]) -> String {
 }
 
 /// Decode a hex string (optional surrounding whitespace; upper or lower case).
-pub fn hex_decode(input: &str) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
+pub(crate) fn hex_decode(input: &str) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
     let input = input.trim();
     if input.is_empty() || !input.len().is_multiple_of(2) {
         return Err("hex string must be nonempty and even-length".into());
@@ -95,7 +95,7 @@ pub fn hex_decode(input: &str) -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> 
 
 /// Constant-time byte comparison: no early exit on the first differing byte, so
 /// the number of compared bytes does not depend on the match prefix.
-pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }

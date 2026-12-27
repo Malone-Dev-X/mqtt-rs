@@ -18,7 +18,7 @@ use opentelemetry_proto::tonic::resource::v1::Resource;
 use opentelemetry_proto::tonic::trace::v1::{ResourceSpans, ScopeSpans, Span};
 
 use super::{RuntimeInner, unix_nanos};
-use crate::metrics::recorder::MetricSeriesKind;
+use crate::metrics::MetricSeriesKind;
 
 const SCOPE_NAME: &str = "mqtt-rs";
 

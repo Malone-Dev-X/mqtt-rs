@@ -4,7 +4,7 @@ use mqtt_proto::packet::{Puback, Publish, Pubrec};
 use mqtt_proto::properties::Properties;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::TopicName;
-use mqtt_session::session::{Action, PersistRecord};
+use mqtt_session::{Action, PersistRecord};
 
 use crate::actor::actions::{
     RetainedBatch, rewrite_rejected_ack, skip_persist_after_rejection, skip_send_after_rejection,

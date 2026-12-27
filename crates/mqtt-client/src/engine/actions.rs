@@ -1,6 +1,6 @@
 //! Execute pure Session actions against the connection and event queue.
 
-use mqtt_session::session::{Action, SessionNotice};
+use mqtt_session::{Action, SessionNotice};
 
 use super::connection::Connection;
 use crate::config::ClientConfig;
@@ -51,6 +51,7 @@ pub(super) async fn apply_actions(
                     .map_err(ClientError::Io)?;
             }
             Action::Notify(_) => {}
+            _ => return Err(ClientError::ProtocolViolation),
         }
     }
     Ok(())

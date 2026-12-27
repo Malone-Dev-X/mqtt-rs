@@ -1,7 +1,7 @@
 use bytes::Bytes;
 use mqtt_proto::PacketKind;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::SubscribeOptions;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::TopicFilter;
 

@@ -10,9 +10,9 @@ use mqtt_proto::{Packet, ProtocolVersion};
 use tokio_util::codec::Decoder;
 
 use bytes::BufMut;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::*;
 use mqtt_proto::properties::{Properties, Property, UserProperty};
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 use tokio_util::codec::Encoder;

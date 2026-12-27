@@ -2,7 +2,7 @@
 
 use futures::SinkExt;
 use mqtt_codec::MqttCodec;
-use mqtt_session::session::SessionNotice;
+use mqtt_session::SessionNotice;
 use std::sync::Arc;
 use tokio_util::codec::FramedWrite;
 
@@ -73,6 +73,7 @@ pub(super) fn record_notice(notice: SessionNotice) {
             packet_id: None, ..
         }
         | SessionNotice::QuotaExhausted => {}
+        _ => {}
     }
 }
 

@@ -1,26 +1,54 @@
-//! mqtt-router: subscription Trie and shared-subscription selection.
+//! mqtt-router: MQTT subscription trie and shared-subscription selection.
 //!
-//! **Purity requirement**: no I/O, networking, or tokio (except `RwLock`).
-//! Matching uses O(L) structured traversal; select one shared-group member (round-robin/sticky).
+//! Pure matching logic with no I/O or async runtime dependency beyond `parking_lot` locks.
+//! Registration writes are rare; [`Router`] holds a read-optimized trie, matches topics in O(L)
+//! structured traversal, and selects one member per shared subscription group according to
+//! [`SharedStrategy`].
 //!
-//! Main entry [`Router`] (`RwLock<Trie>` snapshot, frequent reads/rare writes):
-//! - [`Router::subscribe`] / [`Router::unsubscribe`] / [`Router::unsubscribe_all`] add/remove subscriptions;
-//! - [`Router::client_filters`] lists a client's filters for session persistence/restoration;
-//! - [`Router::recipients`] matches topics and selects shared-group members; [`Router::match_into`]
-//!   reuses caller-owned [`RecipientBuffers`] on the hot path;
-//! - [`SubscribeEntry`] describes a subscription (client, filter, options, shared group);
-//! - [`trie`] provides [`trie::Recipient`] (client, QoS, sub_ids).
+//! # Entry points
 //!
-//! Retained messages live in the broker, not here.
+//! - [`Router`] exposes [`Router::subscribe`], [`Router::unsubscribe`],
+//!   [`Router::unsubscribe_all`], [`Router::client_filters`], [`Router::client_subscriptions`],
+//!   [`Router::recipients`], and [`Router::match_into`] for caller-buffer hot paths using
+//!   [`RecipientBuffers`].
+//! - [`SubscribeEntry`] registers a client, validated `mqtt_proto` filter, options, and optional
+//!   shared group; [`Recipient`] and [`RouteMatch`] describe matched routes.
 //!
-//! Matching: `#` matches parent and deeper levels; `+` matches one level, including empty; `$` topics
-//! are immune to first-level wildcards; select one member per shared group ([`SharedStrategy`]).
+//! All supported items are available from the crate root; no submodules are public.
+//!
+//! Retained messages live in the broker, not here. Matching rules: `#` matches the parent and
+//! deeper levels, `+` matches one level, `$` topics are immune to first-level wildcards, and one
+//! member is selected per shared group.
+//!
+//! # Errors and compatibility
+//!
+//! Router entry points are infallible because subscriptions take already-validated `mqtt_proto`
+//! values; validate filters and topics at the protocol layer. Public enums are `#[non_exhaustive]`;
+//! downstream matches need a wildcard arm.
+//!
+//! # Examples
+//!
+//! ```
+//! use mqtt_proto::{QoS, SubscribeOptions, TopicFilter, TopicName};
+//! use mqtt_router::{Router, SharedStrategy, SubscribeEntry};
+//!
+//! let router = Router::new(SharedStrategy::RoundRobin);
+//! router.subscribe(SubscribeEntry {
+//!     client_id: "sensor-reader".into(),
+//!     filter: TopicFilter::new("sensors/+/temperature").unwrap(),
+//!     options: SubscribeOptions::new(QoS::AtMostOnce),
+//!     shared_group: None,
+//! });
+//! let recipients = router.recipients(&TopicName::new("sensors/room1/temperature").unwrap());
+//! assert_eq!(recipients.len(), 1);
+//! assert_eq!(recipients[0].client_id, "sensor-reader");
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 mod buffers;
-pub mod trie;
+mod trie;
 
 pub use buffers::RecipientBuffers;
 
@@ -28,15 +56,15 @@ use std::collections::HashMap;
 
 use parking_lot::{Mutex, RwLock};
 
-use crate::trie::{Recipient, Sub, Trie};
+use crate::trie::{Sub, Trie};
 use mqtt_proto::packet::SubscribeOptions;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 
-pub use trie::Match as RouteMatch;
-// Access Recipient through the public trie module: mqtt_router::trie::Recipient.
+pub use trie::{Match as RouteMatch, Recipient};
 
 /// Shared-group selection strategy (default round-robin; configurable sticky/random).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SharedStrategy {
     /// Round-robin (default).
     RoundRobin,

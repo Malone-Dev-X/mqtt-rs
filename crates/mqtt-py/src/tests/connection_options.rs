@@ -1,6 +1,6 @@
 use crate::connection_options::ConnectionOptions;
 use mqtt_client::ClientConfig;
-use mqtt_proto::{ProtocolVersion, qos::QoS, topic::TopicName};
+use mqtt_proto::{ProtocolVersion, QoS, topic::TopicName};
 use std::time::Duration;
 
 #[test]

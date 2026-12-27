@@ -2,6 +2,7 @@ use std::fmt;
 
 /// A supported translation language.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Language {
     /// English (`en`).
     English,

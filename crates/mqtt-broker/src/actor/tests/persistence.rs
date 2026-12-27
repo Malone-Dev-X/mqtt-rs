@@ -1,7 +1,7 @@
 use super::*;
 use mqtt_proto::packet::{Puback, Pubrel};
 use mqtt_proto::{Message, PacketId, TopicName};
-use mqtt_session::session::PersistRecord;
+use mqtt_session::PersistRecord;
 
 fn save_actions(shared: &Arc<BrokerShared>, actions: Vec<Action>) {
     for action in actions {

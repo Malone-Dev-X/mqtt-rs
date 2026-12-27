@@ -2,7 +2,7 @@
 //! The fixed challenge/proof bytes illustrate the API, not a production credential algorithm.
 
 use bytes::Bytes;
-use mqtt_broker::auth::Identity;
+use mqtt_broker::Identity;
 use mqtt_broker::{
     AllowAllAcl, AuthReply, AuthResult, Authenticator, BrokerConfig, BrokerShared,
     EnhancedAuthSession,

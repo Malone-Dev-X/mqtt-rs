@@ -1,8 +1,8 @@
 //! CONNECT carries its own version; CONNACK follows the negotiated dialect.
 
+use mqtt_proto::QoS;
 use mqtt_proto::error::MalformedErrorDetail;
 use mqtt_proto::packet::{Connack, Connect, LastWill};
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::TopicName;
 use mqtt_proto::{ProtoError, ProtocolVersion};

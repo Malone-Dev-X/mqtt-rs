@@ -1,7 +1,7 @@
 //! Typed errors retain localized diagnostics and ordered sanitized causes.
 
 use mqtt_i18n::{Localizer, sanitize_diagnostic};
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 use pyo3::prelude::*;
 
 /// Thread-safe typed errors retain their `source()` chains across the bridge.

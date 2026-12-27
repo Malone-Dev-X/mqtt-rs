@@ -2,7 +2,7 @@
 
 use clap::Args;
 use mqtt_client::{Client, ClientEvent};
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 
 use crate::conn::{ClientConnection, wait_connected};
 use crate::error::{CliError, from_client};

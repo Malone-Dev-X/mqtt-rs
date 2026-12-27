@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::error::SessionError;
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 
 impl Session {
     /// Check a new publication before allocating an ID or charging held-message budgets.

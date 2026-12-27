@@ -6,7 +6,7 @@ use mqtt_proto::properties::Properties;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::{Packet, ProtocolVersion};
 use mqtt_router::RecipientBuffers;
-use mqtt_session::session::{Action, CloseReason, Event, Session};
+use mqtt_session::{Action, CloseReason, Event, Session};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::{sync::mpsc, time};

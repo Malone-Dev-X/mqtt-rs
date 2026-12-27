@@ -1,6 +1,6 @@
 use super::*;
 use crate::store::{InMemoryMessageStore, MessageStore, OfflineLimits, StoreResult, StoredOffline};
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 
 struct FailedCleanup {
     inner: InMemoryMessageStore,

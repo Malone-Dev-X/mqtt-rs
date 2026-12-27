@@ -1,7 +1,7 @@
 use super::{Observed, checked};
 use crate::store::{MessageStore, OfflineLimits, StoreResult, StoredOffline};
 use mqtt_proto::{Message, packet::Publish};
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 use std::time::Instant;
 
 impl MessageStore for Observed<dyn MessageStore> {

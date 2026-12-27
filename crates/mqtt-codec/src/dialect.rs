@@ -1,8 +1,8 @@
 //! Protocol dialect abstraction for MQTT 3.x vs 5.0 wire differences.
 
+use mqtt_proto::QoS;
 use mqtt_proto::packet::{Auth, Connack, Disconnect, SubscribeOptions, Unsuback, UnsubackReason};
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::TopicFilter;
 use mqtt_proto::{PacketKind, ProtocolVersion};
@@ -53,6 +53,12 @@ pub(crate) fn decode_properties_for(
     match version {
         ProtocolVersion::V5 => V5Dialect::decode_properties(reader),
         ProtocolVersion::V31 | ProtocolVersion::V311 => V3Dialect::decode_properties(reader),
+        _ => Err(CodecError::Proto(
+            mqtt_proto::ProtoError::UnsupportedProtocol {
+                name: "MQTT".into(),
+                level: version as u8,
+            },
+        )),
     }
 }
 

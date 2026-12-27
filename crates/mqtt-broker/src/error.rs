@@ -4,6 +4,7 @@ use thiserror::Error;
 
 /// Known protocol and configuration failures owned by the broker.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum BrokerProtocolError {
     /// Peer closed the connection before sending CONNECT.
     #[error("peer closed before CONNECT")]
@@ -135,6 +136,7 @@ pub enum BrokerProtocolError {
 
 /// Failures while fitting or sending a packet through a transport.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum BrokerTransportError {
     /// Transport connection, URI, TLS, or WebSocket failure.
     #[error("{0}")]
@@ -146,6 +148,7 @@ pub enum BrokerTransportError {
 
 /// Store failures split by cause: backend errors retain their original source.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum BrokerStoreError {
     /// Storage backend operation failed; retains the original source error.
     #[error("storage backend failed: {0}")]
@@ -190,6 +193,7 @@ impl From<&str> for BrokerStoreError {
 
 /// Missing required builder dependencies.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum BrokerBuilderError {
     /// Required router dependency is missing.
     #[error("BrokerSharedBuilder::router() is required")]
@@ -207,6 +211,7 @@ pub enum BrokerBuilderError {
 
 /// Typed broker runtime failures.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum BrokerError {
     /// Protocol error (with v5 Reason Code mapping).
     #[error("protocol error: {0}")]

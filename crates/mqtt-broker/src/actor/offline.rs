@@ -6,7 +6,7 @@ use std::time::Instant;
 use mqtt_codec::MqttCodec;
 use mqtt_proto::{Properties, Property, QoS};
 use mqtt_router::RecipientBuffers;
-use mqtt_session::session::{Action, Event, PersistRecord, Session};
+use mqtt_session::{Action, Event, PersistRecord, Session};
 use tokio_util::codec::FramedWrite;
 
 use super::actions::apply;

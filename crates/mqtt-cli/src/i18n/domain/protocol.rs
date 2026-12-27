@@ -27,6 +27,7 @@ impl Presenter<'_> {
                     P::PublishQosReserved => "cli-proto-publish-qos-reserved",
                     P::InvalidQosValue => "cli-proto-invalid-qos",
                     P::NoSubscriptionPacketId => "cli-proto-subscription-packet-id",
+                    _ => return self.text("cli-proto-protocol"),
                 });
             }
             E::Malformed(detail) => {
@@ -52,9 +53,13 @@ impl Presenter<'_> {
                     M::TrailingPacketData => "cli-proto-trailing-data",
                     M::EmptySubscriptionPayload => "cli-proto-empty-subscription",
                     M::InvalidSubscriptionOptions => "cli-proto-subscription-options",
+                    _ => return self.text("cli-proto-protocol"),
                 });
             }
             E::ClientIdNotValid => return self.text("cli-proto-client-id"),
+            _ => {
+                return self.detail("cli-unexpected-error", &error.to_string());
+            }
         };
         self.detail(id, &data)
     }

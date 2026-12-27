@@ -142,6 +142,11 @@ pub(super) async fn bench_publisher(cfg: PublisherCfg) -> Result<(), CliError> {
                 Ok(mqtt_client::PublishResult::QueuedOffline) => {
                     return Err(CliError::Connect(crate::i18n::t("cli-offline-queued")));
                 }
+                Ok(_) => {
+                    counters
+                        .dropped
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
                 Err(_) => {
                     counters
                         .dropped

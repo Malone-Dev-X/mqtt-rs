@@ -2,7 +2,7 @@
 
 use mqtt_proto::packet::PacketId;
 use mqtt_proto::reason::ReasonCode;
-use mqtt_session::session::PersistRecord;
+use mqtt_session::PersistRecord;
 
 pub(in crate::actor) struct RewrittenAck {
     pub(in crate::actor) packet: mqtt_proto::Packet,

@@ -9,7 +9,7 @@ use mqtt_broker::{BrokerError, MessageStore};
 use mqtt_broker::store::{OfflineLimits, StoredOffline};
 use mqtt_proto::packet::Publish;
 use mqtt_proto::Message;
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 use std::time::Instant;
 
 struct PublishOnlyStore;

@@ -17,7 +17,7 @@ use mqtt_proto::packet::{Publish, SubscribeOptions};
 use mqtt_proto::properties::validate_packet_properties;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 use mqtt_proto::{Message, Packet, PacketId, Properties, QoS};
-use mqtt_session::session::{OutboundPhase, PersistRecord, StoredOutbound};
+use mqtt_session::{OutboundPhase, PersistRecord, StoredOutbound};
 use sha2::{Digest, Sha256};
 
 use crate::config::ClientConfig;
@@ -278,6 +278,7 @@ impl Persistence {
             PersistRecord::ClearOutbound(pid) => self.clear_outbound(pid.0),
             PersistRecord::Inbound(pid, publish) => self.put_inbound(*pid, publish),
             PersistRecord::ClearInbound(pid) => self.clear_inbound(pid.0),
+            _ => Err(io::Error::other("unknown persistence record")),
         }
     }
 
@@ -554,6 +555,7 @@ fn phase_tag(phase: OutboundPhase) -> u8 {
         OutboundPhase::AwaitingPuback => 0,
         OutboundPhase::AwaitingPubrec => 1,
         OutboundPhase::AwaitingPubcomp => 2,
+        _ => u8::MAX,
     }
 }
 

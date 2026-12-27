@@ -1,6 +1,6 @@
 //! Gauge ownership follows held state, including error and cancellation exits.
 
-use mqtt_session::session::Session;
+use mqtt_session::Session;
 
 #[derive(Debug)]
 pub(crate) struct GaugeValue {

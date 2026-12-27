@@ -1,6 +1,6 @@
 use super::*;
 use mqtt_proto::Message;
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 use redb::ReadableTable;
 
 impl RedbMessageStore {

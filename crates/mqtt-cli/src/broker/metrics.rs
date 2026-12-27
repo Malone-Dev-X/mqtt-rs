@@ -1,6 +1,6 @@
 //! Process-global metrics recorder and its periodic log snapshot.
 
-use mqtt_broker::metrics::SnapshotRecorder;
+use mqtt_broker::SnapshotRecorder;
 
 /// Install the metrics recorder as the process-global recorder when requested
 /// and optionally spawn a task that logs a compact snapshot each interval.

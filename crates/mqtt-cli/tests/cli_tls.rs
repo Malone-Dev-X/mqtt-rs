@@ -176,11 +176,7 @@ fn listener_auth_is_isolated_and_reload_keeps_last_valid_policy() {
         &alice,
         format!(
             "{{\"users\":[{}]}}",
-            mqtt_broker::auth_hash::new_auth_entry(
-                "alice",
-                "secret",
-                mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS
-            )
+            mqtt_broker::new_auth_entry("alice", "secret", mqtt_broker::AUTH_HASH_ITERATIONS)
         ),
     )
     .unwrap();
@@ -188,11 +184,7 @@ fn listener_auth_is_isolated_and_reload_keeps_last_valid_policy() {
         &bob,
         format!(
             "{{\"users\":[{}]}}",
-            mqtt_broker::auth_hash::new_auth_entry(
-                "bob",
-                "secret",
-                mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS
-            )
+            mqtt_broker::new_auth_entry("bob", "secret", mqtt_broker::AUTH_HASH_ITERATIONS)
         ),
     )
     .unwrap();

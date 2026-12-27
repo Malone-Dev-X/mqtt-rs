@@ -549,11 +549,8 @@ fn ops_https_with_token_starts_before_mqtt_listeners_and_serves_requests() {
 
 #[test]
 fn production_rejects_non_loopback_ops_without_token_and_tls_before_bind() {
-    let auth_entry = mqtt_broker::auth_hash::new_auth_entry(
-        "alice",
-        "secret",
-        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-    );
+    let auth_entry =
+        mqtt_broker::new_auth_entry("alice", "secret", mqtt_broker::AUTH_HASH_ITERATIONS);
     let auth = temp_file("prod-auth", &format!("{{\"users\":[{auth_entry}]}}"));
     let acl = temp_file(
         "prod-acl",

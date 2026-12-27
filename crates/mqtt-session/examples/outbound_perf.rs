@@ -7,14 +7,14 @@ use std::hint::black_box;
 use std::time::Instant;
 
 #[cfg(feature = "std")]
-fn session_now() -> mqtt_session::time::Instant {
-    mqtt_session::time::Instant::now()
+fn session_now() -> mqtt_session::Instant {
+    mqtt_session::Instant::now()
 }
 
 // Benchmark cycles do not inspect timers; no_std builds use the injected epoch directly.
 #[cfg(not(feature = "std"))]
-fn session_now() -> mqtt_session::time::Instant {
-    mqtt_session::time::Instant(0)
+fn session_now() -> mqtt_session::Instant {
+    mqtt_session::Instant(0)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

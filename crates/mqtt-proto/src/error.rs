@@ -7,6 +7,7 @@ use thiserror::Error;
 
 /// Protocol errors that occur after a packet has been parsed.
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProtocolErrorDetail {
     /// Topic exceeds the maximum number of levels.
     #[error("topic layer limit exceeded")]
@@ -27,6 +28,7 @@ pub enum ProtocolErrorDetail {
 
 /// Malformed-packet details mapped to MQTT 5 `MalformedPacket`.
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MalformedErrorDetail {
     /// Reserved two-bit QoS value 3 was decoded.
     #[error("unreachable qos bits")]
@@ -95,6 +97,7 @@ pub enum MalformedErrorDetail {
 
 /// Typed MQTT protocol validation errors.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProtoError {
     /// Publish topic contains `+` or `#`; carries the rejected topic.
     #[error("topic name must not contain wildcards: {0:?}")]

@@ -1,5 +1,5 @@
 use super::*;
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 
 impl MessageStore for RedbMessageStore {
     fn enqueue_recovered(

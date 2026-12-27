@@ -2,7 +2,7 @@ use futures::SinkExt;
 use mqtt_broker::{BrokerConfig, BrokerShared, default_shared};
 use mqtt_proto::packet::{Puback, Pubcomp, Pubrec, Pubrel};
 use mqtt_proto::{Packet, PacketId, Properties, QoS, ReasonCode};
-use mqtt_session::session::{OutboundPhase, StoredOutbound};
+use mqtt_session::{OutboundPhase, StoredOutbound};
 use std::sync::Arc;
 
 #[path = "persistence/disconnect.rs"]

@@ -7,7 +7,7 @@ use std::time::Duration;
 use futures::SinkExt;
 use mqtt_proto::properties::Properties;
 use mqtt_proto::{Message, Packet, QoS, ReasonCode};
-use mqtt_session::session::{Action, Event, Session};
+use mqtt_session::{Action, Event, Session};
 use tokio::sync::{Notify, mpsc};
 
 use super::actions::apply_actions;

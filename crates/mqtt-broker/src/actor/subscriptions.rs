@@ -2,12 +2,12 @@
 
 use mqtt_codec::MqttCodec;
 use mqtt_proto::Packet;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::{Suback, SubackEntry, Subscribe, Unsuback, UnsubackReason, Unsubscribe};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_router::SubscribeEntry;
-use mqtt_session::session::Session;
+use mqtt_session::Session;
 use std::sync::Arc;
 use tokio_util::codec::FramedWrite;
 
@@ -70,6 +70,7 @@ pub(super) async fn handle_subscribe(
                 QoS::AtMostOnce => ReasonCode::Success,
                 QoS::AtLeastOnce => ReasonCode::GrantedQoS1,
                 QoS::ExactlyOnce => ReasonCode::GrantedQoS2,
+                _ => ReasonCode::UnspecifiedError,
             }
         };
         entries.push(SubackEntry { reason: granted });

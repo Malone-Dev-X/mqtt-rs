@@ -4,6 +4,7 @@ use thiserror::Error;
 
 /// Invalid or missing TLS certificate, key, or CA material.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum TlsConfigError {
     /// Server certificate path is not configured.
     #[error("missing server certificate")]
@@ -39,6 +40,7 @@ pub enum TlsConfigError {
 
 /// Transport URI, TLS, WebSocket, connection, or I/O failures.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum TransportError {
     /// URI missing a host.
     #[error("missing host in URI")]

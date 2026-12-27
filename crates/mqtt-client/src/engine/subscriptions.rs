@@ -6,7 +6,7 @@ use std::time::Duration;
 use mqtt_proto::error::{MalformedErrorDetail, ProtoError, ProtocolErrorDetail};
 use mqtt_proto::packet::{PacketId, Suback, Unsuback};
 use mqtt_proto::{ProtocolVersion, ReasonCode, SubscribeOptions, TopicFilter};
-use mqtt_session::session::{ControlKind, Session};
+use mqtt_session::{ControlKind, Session};
 use tokio::sync::oneshot;
 
 use crate::error::ClientError;

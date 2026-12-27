@@ -11,6 +11,7 @@ enum Segment<'a> {
 struct Pattern<'a> {
     prefix: Vec<Segment<'a>>,
     hash: bool,
+    unsupported: bool,
 }
 
 /// A denied filter must block even a partially overlapping subscription.
@@ -19,6 +20,9 @@ pub(super) fn overlaps(a: &TopicFilter, b: &TopicFilter) -> bool {
         return false;
     }
     let (a, b) = (parse_pattern(a), parse_pattern(b));
+    if a.unsupported || b.unsupported {
+        return true;
+    }
     if (!a.hash && a.prefix.len() < b.prefix.len()) || (!b.hash && b.prefix.len() < a.prefix.len())
     {
         return false;
@@ -40,14 +44,20 @@ pub(super) fn overlaps(a: &TopicFilter, b: &TopicFilter) -> bool {
 fn parse_pattern(filter: &TopicFilter) -> Pattern<'_> {
     let mut prefix = Vec::new();
     let mut hash = false;
+    let mut unsupported = false;
     for level in filter.segments() {
         match level {
             TopicLevel::Literal(text) => prefix.push(Segment::Literal(text)),
             TopicLevel::Single => prefix.push(Segment::Single),
             TopicLevel::Multi => hash = true,
+            _ => unsupported = true,
         }
     }
-    Pattern { prefix, hash }
+    Pattern {
+        prefix,
+        hash,
+        unsupported,
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -84,6 +94,9 @@ struct Tail<'a> {
 pub(super) fn filter_covers(grant: &TopicFilter, request: &TopicFilter) -> bool {
     let request = parse_pattern(request);
     let grant = parse_pattern(grant);
+    if request.unsupported || grant.unsupported {
+        return false;
+    }
     let max_suffix = MAX_TOPIC_LEVELS.saturating_sub(1);
 
     // System topics can only be matched by a first-level literal starting with `$`.

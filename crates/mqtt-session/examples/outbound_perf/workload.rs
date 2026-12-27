@@ -4,8 +4,8 @@ use mqtt_proto::{
     Message, Packet, Properties, Property, ProtocolVersion, Puback, Pubcomp, Pubrec, QoS,
     ReasonCode, TopicName,
 };
-use mqtt_session::session::{Action, Event, Session, SessionConfig, SessionRole};
-use mqtt_session::time::Instant;
+use mqtt_session::Instant;
+use mqtt_session::{Action, Event, Session, SessionConfig, SessionRole};
 
 pub(super) struct Case {
     pub(super) name: String,
@@ -134,7 +134,7 @@ fn complete(
             .position(|action| {
                 matches!(
                     action,
-                    Action::Persist(mqtt_session::session::PersistRecord::Outbound(_))
+                    Action::Persist(mqtt_session::PersistRecord::Outbound(_))
                 )
             })
             .ok_or("missing persistence")?;

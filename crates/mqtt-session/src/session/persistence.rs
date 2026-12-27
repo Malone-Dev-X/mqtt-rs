@@ -1,10 +1,11 @@
 //! Stored publication exchanges shared by sessions and storage backends.
 
 use super::*;
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 
 /// Acknowledgment still required to complete an outbound publication.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum OutboundPhase {
     /// QoS 1 awaiting PUBACK.
     AwaitingPuback,
@@ -45,6 +46,7 @@ impl StoredOutbound {
 
 /// Storage operations are directional because peers allocate packet IDs independently.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum PersistRecord {
     /// Persist an outbound exchange.
     Outbound(StoredOutbound),

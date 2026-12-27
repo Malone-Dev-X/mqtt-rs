@@ -95,5 +95,10 @@ fn decode_property(section: &mut Reader, pid: PropertyId) -> Result<Property, Co
             let value = section.string()?;
             Property::UserProp(UserProperty { key, value })
         }
+        _ => {
+            return Err(CodecError::Proto(ProtoError::Malformed(
+                MalformedErrorDetail::UnknownPropertyId,
+            )));
+        }
     })
 }

@@ -71,9 +71,9 @@ fn hot_path_helpers_preserve_names_and_static_labels() {
     let recorder = LabelRecorder::default();
     ::metrics::with_local_recorder(&recorder, || {
         for qos in [
-            mqtt_proto::qos::QoS::AtMostOnce,
-            mqtt_proto::qos::QoS::AtLeastOnce,
-            mqtt_proto::qos::QoS::ExactlyOnce,
+            mqtt_proto::QoS::AtMostOnce,
+            mqtt_proto::QoS::AtLeastOnce,
+            mqtt_proto::QoS::ExactlyOnce,
         ] {
             metrics::publish_received(qos);
             metrics::publish_sent(qos);

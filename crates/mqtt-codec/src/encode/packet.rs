@@ -5,7 +5,7 @@ mod connect;
 mod publish;
 mod subscriptions;
 
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 use mqtt_proto::{Packet, PacketKind, ProtocolVersion};
 
 use crate::dialect::{ProtocolDialect, V3Dialect, V5Dialect};
@@ -27,6 +27,12 @@ pub(super) fn encode_body<S: WireSink>(
         ProtocolVersion::V31 | ProtocolVersion::V311 => {
             encode_body_with::<V3Dialect, S>(packet, body)
         }
+        _ => Err(CodecError::Proto(
+            mqtt_proto::ProtoError::UnsupportedProtocol {
+                name: "MQTT".into(),
+                level: version as u8,
+            },
+        )),
     }
 }
 
@@ -96,5 +102,8 @@ fn encode_body_with<D: ProtocolDialect, S: WireSink>(
             encode_auth(a, body)?;
             Ok((PacketKind::Auth, 0))
         }
+        _ => Err(CodecError::Proto(mqtt_proto::ProtoError::Malformed(
+            mqtt_proto::MalformedErrorDetail::UnknownPacketType,
+        ))),
     }
 }

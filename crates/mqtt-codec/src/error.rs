@@ -6,6 +6,7 @@ use mqtt_proto::reason::ReasonCode;
 
 /// Codec errors mapped to v5 Reason Codes for upper-layer connection closure.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum CodecError {
     /// Invalid Remaining Length (>4 bytes or 268,435,455).
     #[error("malformed remaining length")]

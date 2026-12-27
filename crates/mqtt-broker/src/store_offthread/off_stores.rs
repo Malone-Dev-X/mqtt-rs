@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use mqtt_proto::packet::Publish;
 use mqtt_proto::{TopicFilter, TopicName};
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 
 use super::OffThread;
 use crate::deliver::RoutedPublish;

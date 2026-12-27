@@ -5,7 +5,7 @@ use mqtt_codec::MqttCodec;
 use mqtt_proto::packet::{Connect, Disconnect, Publish};
 use mqtt_proto::properties::{Properties, Property};
 use mqtt_proto::{Packet, PacketId, ProtocolVersion, QoS, ReasonCode, TopicName};
-use mqtt_session::session::{OutboundPhase, StoredOutbound};
+use mqtt_session::{OutboundPhase, StoredOutbound};
 use std::{sync::Arc, time::Duration};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_util::codec::Framed;

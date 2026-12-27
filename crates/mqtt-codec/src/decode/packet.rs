@@ -24,6 +24,14 @@ pub(super) fn decode_body(
         ProtocolVersion::V31 | ProtocolVersion::V311 => {
             decode_body_with::<V3Dialect>(kind, flags, r)?
         }
+        _ => {
+            return Err(CodecError::Proto(
+                mqtt_proto::ProtoError::UnsupportedProtocol {
+                    name: "MQTT".into(),
+                    level: version as u8,
+                },
+            ));
+        }
     };
     // Validate allowed properties (v5: reject disallowed properties; empty v3 set is a no-op).
     mqtt_proto::properties::validate_packet_properties(&packet).map_err(CodecError::Proto)?;
@@ -51,6 +59,11 @@ fn decode_body_with<D: ProtocolDialect>(
         PacketKind::Pingresp => Packet::Pingresp,
         PacketKind::Disconnect => Packet::Disconnect(D::decode_disconnect(r)?),
         PacketKind::Auth => Packet::Auth(D::decode_auth(r)?),
+        _ => {
+            return Err(CodecError::Proto(mqtt_proto::ProtoError::Malformed(
+                mqtt_proto::MalformedErrorDetail::UnknownPacketType,
+            )));
+        }
     };
     Ok(packet)
 }

@@ -6,8 +6,8 @@ use mqtt_proto::{
     Message, Packet, Properties, Property, ProtocolVersion, Puback, Pubcomp, Pubrec, QoS,
     ReasonCode, TopicName,
 };
-use mqtt_session::session::{Action, Event, PersistRecord, Session, SessionConfig, SessionRole};
-use mqtt_session::time::Instant;
+use mqtt_session::Instant;
+use mqtt_session::{Action, Event, PersistRecord, Session, SessionConfig, SessionRole};
 
 fn benchmark_now() -> Instant {
     // std Instant has no public epoch constructor; capture one shared anchor before timing.

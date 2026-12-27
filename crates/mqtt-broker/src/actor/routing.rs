@@ -2,7 +2,7 @@
 
 use mqtt_proto::packet::Publish;
 use mqtt_proto::properties::{Properties, Property, PropertyId};
-use mqtt_router::{RecipientBuffers, trie::Recipient};
+use mqtt_router::{Recipient, RecipientBuffers};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

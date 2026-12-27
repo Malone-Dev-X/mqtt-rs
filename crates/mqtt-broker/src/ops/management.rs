@@ -270,6 +270,7 @@ fn protocol_version(version: mqtt_proto::ProtocolVersion) -> &'static str {
         mqtt_proto::ProtocolVersion::V31 => "3.1",
         mqtt_proto::ProtocolVersion::V311 => "3.1.1",
         mqtt_proto::ProtocolVersion::V5 => "5.0",
+        _ => "unknown",
     }
 }
 

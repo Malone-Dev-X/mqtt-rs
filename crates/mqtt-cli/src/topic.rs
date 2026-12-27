@@ -1,6 +1,6 @@
 //! Validate publication topics, subscription filters, and QoS levels.
 
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 
 use crate::error::CliError;

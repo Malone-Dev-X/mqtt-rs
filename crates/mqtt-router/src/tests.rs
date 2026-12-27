@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use super::*;
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 
 #[test]
 fn stale_session_cleanup_preserves_new_generation_routes() {

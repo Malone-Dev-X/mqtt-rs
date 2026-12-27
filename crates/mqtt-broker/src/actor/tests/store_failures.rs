@@ -5,7 +5,7 @@ use crate::store::{MessageStore, StoreResult};
 use mqtt_codec::MqttCodec;
 use mqtt_proto::{Message, PacketId, TopicName};
 use mqtt_router::{RecipientBuffers, Router};
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 use tokio::io::AsyncReadExt;
 use tokio_util::codec::FramedWrite;
 
@@ -48,7 +48,7 @@ impl MessageStore for FailedWrites {
         &self,
         _: &str,
         _: u64,
-        _: Option<&mqtt_session::session::StoredOutbound>,
+        _: Option<&mqtt_session::StoredOutbound>,
     ) -> StoreResult<bool> {
         Err(BrokerError::Store("injected commit failure".into()))
     }

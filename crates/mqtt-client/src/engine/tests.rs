@@ -8,7 +8,7 @@ use mqtt_proto::packet::Unsubscribe;
 use mqtt_proto::properties::{Properties, Property};
 use mqtt_proto::topic::{TopicFilter, TopicName};
 use mqtt_proto::{Message, Packet, ProtocolVersion, QoS, ReasonCode};
-use mqtt_session::session::{Action, Event, Session, SessionConfig, SessionNotice, SessionRole};
+use mqtt_session::{Action, Event, Session, SessionConfig, SessionNotice, SessionRole};
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio_util::codec::{FramedRead, FramedWrite};
 

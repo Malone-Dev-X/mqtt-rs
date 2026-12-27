@@ -1,8 +1,8 @@
 //! Publication flags and acknowledgment fields follow the negotiated dialect.
 
+use mqtt_proto::QoS;
 use mqtt_proto::packet::{PacketId, Publish};
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 
 use crate::dialect::ProtocolDialect;

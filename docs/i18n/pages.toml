@@ -114,8 +114,8 @@ title_en = "Release Preparation"
 title_zh = "发布准备"
 section = "guides"
 group = "operations"
-source_sha256 = "21fa97037a7b09334d77e0312ea9eac0363a29d674790d083bfb38783884317c"
-translation_sha256 = "1864e3ac7eafd2b5e98a3afb6491eb98568768572245fd502ad4c9478ede22fb"
+source_sha256 = "02d589da91e75b6af8b952e858523288a436ed98a14cd6cff76a28a4f5f2deef"
+translation_sha256 = "7bb8ac754aa36cf6706cd00b82778f3417dc1854bdf205b0669fd5fa24e04904"
 
 [[pages]]
 id = "rust-api"
@@ -124,8 +124,8 @@ zh-CN = "docs/zh-CN/api/rust.md"
 title_en = "Rust API"
 title_zh = "Rust API"
 section = "api"
-source_sha256 = "070c231033b966e3587553cab39625bd27f100fb0d91de5f8e89198ef68be4b5"
-translation_sha256 = "600cbd01a02252510ed26ab96706ed69efffe6d59decbc767de483d399e06781"
+source_sha256 = "370a09fe2cf5b4ac141e9076e8c49c6d62f8eddb3152ddbd6b07760ff7afe882"
+translation_sha256 = "386be337c83672d759aea4019d075e1f4d3e1615406493bc8dd2ab111f60555b"
 
 [[pages]]
 id = "python-api"
@@ -194,8 +194,8 @@ zh-CN = "docs/zh-CN/explanation/conformance.md"
 title_en = "Protocol Conformance"
 title_zh = "协议合规"
 section = "explanation"
-source_sha256 = "2355674844d522feaac4c3cecd20a3a464f8a9b4cb54cd793197a1622478bc89"
-translation_sha256 = "392f003f47bed1eba1c1f6273053cd5afc03343f802e872a810120ab6642eb4a"
+source_sha256 = "f9f6656be9d07283915145babfe6726e9551bdb1679b1d6fb5cabf82a5c2f9cc"
+translation_sha256 = "ca7a824f90adb4b1ea79734596579035918319c8fa26c2e6735c76ca5662e5ec"
 
 [[pages]]
 id = "security-posture"

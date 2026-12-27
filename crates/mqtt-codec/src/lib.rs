@@ -1,20 +1,52 @@
-//! mqtt-codec: zero-copy MQTT 3.1/3.1.1/5.0 framing (tokio-util Codec).
+//! mqtt-codec: zero-copy MQTT 3.1/3.1.1/5.0 framing with `tokio-util` `Encoder`/`Decoder`.
 //!
-//! - [`MqttCodec`]: tokio-util `Encoder<Packet>` + `Decoder`, dispatched by negotiated version.
-//! - Enforces Maximum Packet Size (configurable, default 1 MiB, protocol limit 256 MiB).
-//! - Partial frames return `Ok(None)` and `reserve`; malformed frames return typed [`CodecError`], never panic.
-//! - No unsafe in the core.
+//! Framing and packet bodies are processed without panicking; partial frames return `Ok(None)` and
+//! reserve capacity, while malformed input returns a typed [`CodecError`]. Frames enforce the
+//! configured Maximum Packet Size (default [`DEFAULT_MAX_PACKET_SIZE`], protocol ceiling
+//! [`MAX_REMAINING_LENGTH`]).
 //!
-//! This crate forbids unsafe: `#![forbid(unsafe_code)]`.
+//! # Entry points
+//!
+//! - [`MqttCodec`] binds a negotiated `mqtt_proto::ProtocolVersion` and size limits to Tokio's
+//!   codec traits.
+//! - Stateless helpers [`encode_packet`], [`encoded_packet_len`], [`decode_frame`],
+//!   [`decode_bytes`], [`frame_len`], [`probe_connect_version`], [`properties_to_bytes`], and
+//!   [`properties_from_bytes`] cover synchronous and non-Tokio callers.
+//! - [`fit_optional_diagnostics`] trims optional MQTT 5 diagnostic strings to the peer's packet limit.
+//!
+//! All supported items are available from the crate root; no submodules are public.
+//!
+//! # Features and compatibility
+//!
+//! This crate requires the Rust standard library and defines no Cargo feature flags. Public enums
+//! are `#[non_exhaustive]`; downstream matches on [`CodecError`] or protocol enums must include a
+//! wildcard arm.
+//!
+//! # Examples
+//!
+//! ```
+//! use bytes::BytesMut;
+//! use mqtt_codec::{DEFAULT_MAX_PACKET_SIZE, decode_frame, encode_packet};
+//! use mqtt_proto::{Packet, ProtocolVersion};
+//!
+//! let packet = Packet::Pingreq;
+//! let mut buffer = BytesMut::new();
+//! encode_packet(&packet, ProtocolVersion::V5, &mut buffer).unwrap();
+//! let decoded = decode_frame(&mut buffer, ProtocolVersion::V5, DEFAULT_MAX_PACKET_SIZE)
+//!     .unwrap()
+//!     .unwrap();
+//! assert!(matches!(decoded, Packet::Pingreq));
+//! assert!(buffer.is_empty());
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 mod dialect;
 
-pub mod decode;
-pub mod encode;
-pub mod error;
+mod decode;
+mod encode;
+mod error;
 mod limits;
 
 pub use decode::{

@@ -5,6 +5,7 @@ use crate::error::SessionError;
 
 /// The acknowledgment required to release an outbound control request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ControlKind {
     /// SUBSCRIBE control request.
     Subscribe,

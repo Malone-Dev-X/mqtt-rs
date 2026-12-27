@@ -8,6 +8,7 @@ use super::PersistRecord;
 
 /// Action produced by the state machine, executed by the Actor.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum Action {
     /// Send a packet.
     Send(Packet),
@@ -23,6 +24,7 @@ pub enum Action {
 
 /// Close reason (maps to a v5 Reason Code).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CloseReason {
     /// Local normal closure.
     Normal,
@@ -38,6 +40,7 @@ pub enum CloseReason {
 
 /// Session notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SessionNotice {
     /// Inbound quota exhausted warning.
     QuotaExhausted,
@@ -61,6 +64,7 @@ pub enum SessionNotice {
 
 /// Event driving the state machine.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum Event {
     /// Packet received from the peer.
     Inbound(Packet),

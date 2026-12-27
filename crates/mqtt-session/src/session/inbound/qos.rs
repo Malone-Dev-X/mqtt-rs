@@ -3,9 +3,9 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
+use mqtt_proto::QoS;
 use mqtt_proto::packet::{Packet, Puback, Publish, Pubrec};
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 
 use super::super::{Action, CloseReason, InboundEntry, PersistRecord, Session};
@@ -21,6 +21,15 @@ pub(super) fn handler(qos: QoS) -> &'static dyn InboundPublishHandler {
         QoS::AtMostOnce => &AtMostOnceHandler,
         QoS::AtLeastOnce => &AtLeastOnceHandler,
         QoS::ExactlyOnce => &ExactlyOnceHandler,
+        _ => &UnsupportedHandler,
+    }
+}
+
+struct UnsupportedHandler;
+
+impl InboundPublishHandler for UnsupportedHandler {
+    fn handle(&self, _session: &mut Session, _publish: Publish) -> Vec<Action> {
+        vec![Action::Close(CloseReason::ProtocolError)]
     }
 }
 

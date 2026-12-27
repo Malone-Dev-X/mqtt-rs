@@ -2,7 +2,7 @@
 
 use mqtt_proto::packet::{PacketId, Publish};
 use mqtt_router::RecipientBuffers;
-use mqtt_session::session::{Action, PersistRecord, Session};
+use mqtt_session::{Action, PersistRecord, Session};
 use std::sync::Arc;
 
 use super::super::persistence::persist;

@@ -39,6 +39,7 @@ enum Level {
 
 /// One parsed filter level, borrowing the filter text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TopicLevel<'a> {
     /// Literal level borrowed from the filter text.
     Literal(&'a str),

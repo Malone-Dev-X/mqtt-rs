@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use bytes::Bytes;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::Publish;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 use mqtt_proto::{Packet, PacketId, SubscribeOptions};
 use mqtt_router::{Router, SharedStrategy, SubscribeEntry};

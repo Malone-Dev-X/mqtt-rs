@@ -7,7 +7,7 @@ use super::peer::{METHOD, TestBroker};
 
 #[test]
 fn default_reauthentication_rejects_and_debug_omits_data() {
-    use mqtt_broker::auth::{AllowAllAuth, AuthResult, Authenticator, Identity};
+    use mqtt_broker::{AllowAllAuth, AuthResult, Authenticator, Identity};
 
     let identity = Identity {
         principal: "user".into(),
