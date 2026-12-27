@@ -219,8 +219,8 @@ WS/WSS 请求保留编码后的路径和查询串（含参数顺序），HTTP UR
 
 ### 可观测性
 
-tracing 每连接 span（client_id、remote_addr）；日志卫生：默认不记载荷与凭据。
-Broker 指标均以 `mqtt_` 为前缀：
+tracing 创建每连接 `mqtt.connection` span（`client_id`、`remote`）与 `ops.request` span
+（`method`、`path`）；日志卫生：默认不记载荷与凭据。Broker 指标均以 `mqtt_` 为前缀：
 
 - `mqtt_publish_recv_total{qos}` 在发布 ACL 接受应用消息后计数，包含 Will；QoS 2 在
   PUBREL 时到达此边界，重复协议包不重复计数。接收不承诺每个订阅者均已收到。
@@ -253,27 +253,54 @@ Broker 指标均以 `mqtt_` 为前缀：
 指标假定每个 recorder 只有一个 broker。存储快照可能滞后一个 sweep 周期，活跃 gauge
 不包含已断开连接的持久交换。离线淘汰／过期有独立存储行为，不能由在线拒绝计数推导。
 
-可选 HTTP 运维端点通过 `BrokerConfig.ops_listen`（TOML `ops_listen`）或
-`--ops-listen <ADDR>` 配置，默认关闭。`mqtt_broker::ops::serve` 提供有界 HTTP/1.1 服务
-（请求头上限 `8 KiB`、每连接 5 秒期限、最多 64 个并发连接）。`GET/HEAD /metrics` 返回
-Prometheus 文本（`text/plain; version=0.0.4; charset=utf-8`），已记录的 `mqtt_*` 序列按
-`# TYPE` 分组（counter、gauge，直方图以带 `_count`／`_sum` 的 summary 输出），并附带
-`$SYS` 样本：`mqtt_sys_connections`（gauge）、`mqtt_sys_messages_received_total`、
+可选运维端点通过 `BrokerConfig.ops_listen`（TOML `ops_listen`）或 `--ops-listen <ADDR>`
+配置，默认关闭。`mqtt_broker::ops::serve` 保留兼容的明文/无令牌入口（管理 API 关闭）；
+`ops::serve_with_options` 接受 `OpsOptions` 以配置 Bearer 令牌与/或已校验 HTTPS 材料
+（`OpsTlsConfig`，Debug 脱敏）。服务为有界 HTTP/1.1（8 KiB 请求头、5 秒连接/TLS 握手期限、
+最多 64 并发）。配置令牌后所有路径要求 `Authorization: Bearer <token>`，使用常量时间比较，
+失败返回 JSON `401` 与 `WWW-Authenticate: Bearer`；未配置令牌时 `/api/v1/*` 返回 JSON `403
+management_disabled`。令牌与 Authorization 值不会写入日志。
+
+未启用鉴权时，`GET/HEAD /metrics` 返回 Prometheus 文本
+（`text/plain; version=0.0.4; charset=utf-8`），已记录的 `mqtt_*` 序列按 `# TYPE` 分组
+（counter、gauge，直方图以带 `_count`／`_sum` 的 summary 输出），并附带 `$SYS` 样本：
+`mqtt_sys_connections`、`mqtt_sys_messages_received_total`、
 `mqtt_sys_messages_sent_total`、`mqtt_sys_bytes_received_total` 与
-`mqtt_sys_bytes_sent_total`。`SnapshotRecorder` 按指标名与标签集区分序列；标签值转义且
-输出按确定性顺序排列。`GET/HEAD /healthz` 返回 200 `ok`；`GET/HEAD /readyz` 在运行中返回
-200，`BrokerShared::request_shutdown()` 后返回 503。未知路径返回 404，不支持的方法返回
-405 并带 `Allow: GET, HEAD`，畸形请求返回 400，所有响应均带 `Content-Length` 与
-`Connection: close`。CLI 启用该端点时无需 `--metrics` 即安装 metrics 记录器；
-`--metrics` 单独使用仅记录周期日志快照。端点使用明文且无鉴权，仅应绑定回环或受信网络；
-它不会放宽 MQTT 的 `--production` 守卫。CLI 在关闭时停止运维任务并释放端口。
+`mqtt_sys_bytes_sent_total`。`GET/HEAD /healthz` 返回 200 `ok`；`/readyz` 运行中返回 200，
+`BrokerShared::request_shutdown()` 后返回 503。基线未知路径 404、非法方法 405 并带 `Allow`、
+畸形请求 400，响应带 `Content-Length` 与 `Connection: close`。
+
+需认证的 `/api/v1` 路由返回 JSON 包装与严格 `limit`（1..=1000，默认 100）/`offset` 分页：
+`/clients` 按 `client_id` 列出在线连接，`DELETE /clients/{id}` 发送 MQTT 5 `0x98
+AdministrativeAction`；`/sessions` 通过 off-thread 存储读取枚举持久会话，`DELETE /sessions/{id}`
+仅在准入租约下删除离线会话（在线返回 `409 session_online`），清理会话记录、离线队列、交换
+与路由；`/retained` 只列出无载荷元数据，`DELETE /retained?topic=...` 删除指定保留主题并释放
+配额。错误使用稳定 JSON 错误码（400/401/403/404/405/409/500）。
+
+原生 OTLP 导出通过 `BrokerConfig.otlp`（`[otlp]`，默认关闭）配置：
+`mqtt_broker::otlp::PreparedOtlp` 在绑定监听器前校验 HTTPS CA 与连接配置；`start` 启动后台
+导出循环、注册全局 tracing 捕获层（`capture_layer`）并返回有界关闭时 flush 队列的
+`OtlpRuntime`。循环快照 `SnapshotRecorder` 与实时 `$SYS` 计数，向 `<endpoint>/v1/metrics`、
+`/v1/logs`、`/v1/traces` POST OTLP protobuf（`application/x-protobuf`），支持配置 header 与
+超时。指标保留标签与累计计数；日志映射脱敏 tracing 事件；链路导出连接与运维 span。导出队列
+有界（各 2048 条），失败记录不含凭据的告警并在下一周期重试，不阻塞 MQTT 或健康端点。启用
+OTLP 指标无需 `--metrics`/`--ops-listen` 即安装记录器；`[otlp]` 与运维配置为启动期配置。
 
 ### 边界与扩展点
 
 - 集群/跨节点路由、规则引擎：`Router` 的 `Recipient` 抽象 + 存储 trait。
 - QUIC：保留在 `transport` 的扩展边界，当前未实现。
 - WS/WSS 服务端监听：`transport` 已实现 `Listener` 与 MQTT 子协议校验；认证仍由 broker 配置决定。
-- 认证档案：`Authenticator`/`Acl` trait；默认 builder 为 allow-all，CLI 可加载认证文件，
-  生产守卫要求显式认证并使用 TLS 或回环监听。默认监听为回环（`mqtt://127.0.0.1:1883`），
-  库入口 `accept_loop`／`accept_loop_tls` 对非 production-safe 配置返回
-  `BrokerError::UnsafeListener`，除非置 `BrokerConfig.allow_insecure_listener`（仅限本地开发）。
+- 认证档案：`Authenticator`/`Acl` trait；认证文件可附 `groups`，自定义认证器可通过
+  `identity_groups` 返回组，ACL 文件定义合并的主体/组规则并保持拒绝优先与 fail-closed。
+  `BrokerSharedBuilder` 支持全局 `.auth`/`.acl` 与监听器级 `.listener_auth` 注入，注入来源在
+  `apply_reload` 后保留；未知监听器键使 build 失败。安全守卫识别注入来源并要求显式认证加
+  TLS 或回环监听。默认监听为回环（`mqtt://127.0.0.1:1883`），库入口
+  `accept_loop`／`accept_loop_tls` 对非 production-safe 配置返回 `BrokerError::UnsafeListener`，
+  除非置 `BrokerConfig.allow_insecure_listener`（仅限本地开发）。
+- 安全热重载：`BrokerShared::apply_reload` 原子校验并准备全局/监听器认证、ACL 与 TLS 材料；
+  CLI 监听 TOML 与依赖文件内容，任何失败均完整保留上一策略/acceptor；已有连接保留捕获策略。
+- 原生 OTLP/HTTP：`otlp::capture_layer()` 接入进程全局运行时，`PreparedOtlp`/`OtlpRuntime`
+  负责有界导出与关闭。
+- 管理 HTTP：`ops::serve_with_options` 通过 `OpsOptions`/`OpsTlsConfig` 暴露 JSON 管理路由；
+  `RetainedStore::list()` 枚举含 `$` 主题的保留元数据。

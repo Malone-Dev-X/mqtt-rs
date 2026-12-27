@@ -16,7 +16,8 @@ in `crates/mqtt-py/tests/certs/`.
 
 The file authenticator matches users against a stored **salted, iterated
 SHA-256 hash** — never plaintext. Each entry carries `salt`, `iterations` and
-`hash` (hex). Generate entries with `mqtt auth-hash`:
+`hash` (hex), plus optional `"groups": ["ops", ...]` for group ACL membership.
+Generate entries with `mqtt auth-hash`:
 
 ```bash
 # Generate one hashed entry and wrap it in the auth-file "users" array:
@@ -183,6 +184,61 @@ Connect clients using a hostname covered by the server certificate, the `alice`
 credentials, and only the topic operations granted above. `--production` rejects
 missing auth/ACL sources, an empty listener set, external plaintext listeners, or
 TLS listeners without configured certificate/key paths.
+
+#### Groups, roles, and injected external authenticators
+
+`Identity` carries `principal`, `client_id`, and `groups`. `UserListAuth` fills
+`groups` from the auth-file entry after successful authentication; custom
+`Authenticator` implementations may override `identity_groups(&Connect, &str) -> Vec<String>`
+(default empty) with groups from an external directory/token source. Empty names
+are ignored and groups are sorted/deduplicated before any Will, Session, or ACL
+decision. Reauthentication validates the identity but does not change captured groups.
+
+ACL JSON adds a `groups` array alongside `principals`; both use the same
+`publish`/`subscribe`/`deny_publish`/`deny_subscribe` fields and modes:
+
+```json
+{
+  "principals": [
+    {"principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"]}
+  ],
+  "groups": [
+    {
+      "group": "ops",
+      "publish": ["shared/#"],
+      "subscribe": ["shared/#"],
+      "deny_publish": ["shared/secret/#"],
+      "deny_subscribe": ["shared/secret/#"]
+    }
+  ]
+}
+```
+
+Principal and all matching group rules are merged. Any matching deny rule wins;
+an identity matching neither its principal nor any known group is denied even in
+`denylist` mode. Allowlist needs an explicit matching allow rule; denylist allows
+unmatched operations for a known principal/group unless denied. Subscription filter
+coverage, shared-subscription prefixes, and `$` isolation are evaluated across all
+matched rules. Invalid/duplicate/whitespace group names and unknown fields fail load.
+
+For custom authentication in Rust, `BrokerSharedBuilder::auth` and `.acl` inject
+global policy, while `.listener_auth(listener_uri, Arc<dyn Authenticator>)` overrides
+that listener's configured/global authenticator. Unknown listener keys fail `build()`.
+Injected auth/ACL sources survive `apply_reload`, take precedence over config files,
+and count toward the library production-safety guard; listener set changes still fail
+reload. The runnable example demonstrates external credential checks, returned groups,
+and group-only ACL authorization:
+
+```bash
+cargo run -p rs-mqtt-broker --example external_auth --all-features
+```
+
+The CLI/Toml file adapter loads `auth_file`, `acl_file`, and TLS certificate/key/CA
+dependencies. With `--config` (and also with CLI file options alone), the broker polls
+their content every second as well as the TOML file. Valid changes apply atomically to
+new connections; invalid/missing content leaves the previous auth/ACL/TLS policy and
+TLS acceptors fully active; fixing content retries automatically. Existing connections
+keep the policy captured when they connected. `ops_*` and `[otlp]` are startup-only.
 
 ### 2. Server-authenticated TLS (`mqtts://`)
 

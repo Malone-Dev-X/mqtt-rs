@@ -70,16 +70,19 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 | `--listen <URL>` | 监听地址（可重复） |
 | `--tls-cert / --tls-key` | 服务端证书/私钥（mqtts/wss） |
 | `--tls-client-ca <PEM>` | mTLS：要求客户端出示已验证证书的 CA |
-| `--auth-file <JSON>` | 认证档案 `{users:[{user,salt,iterations,hash}]}`（加盐哈希，经 `mqtt auth-hash` 生成），加载即 `require_auth=true` |
-| `--acl-file <JSON>` | principal 发布/订阅授权规则，覆盖 TOML `acl_file` |
-| `--production` | 绑定前拒绝缺少认证/ACL 来源或监听不安全的配置 |
+| `--auth-file <JSON>` | 认证档案 `{users:[{user,salt,iterations,hash,groups?}]}`（加盐哈希，经 `mqtt auth-hash` 生成），加载即 `require_auth=true` |
+| `--acl-file <JSON>` | principal 与用户组（`groups`）发布/订阅授权规则，覆盖 TOML `acl_file` |
+| `--production` | 绑定前拒绝缺少认证/ACL 来源、监听不安全或非回环运维配置不安全的配置 |
 | `--config <TOML>` | 配置文件（`BrokerConfig`）；CLI 认证/ACL 路径覆盖 TOML |
 | `--max-clients <N>` | 最大并发客户端数 |
 | `--max-packet-size <BYTES>` | 入站完整 MQTT 报文的最大字节数（默认 1048576）；覆盖 TOML；0 在绑定前拒绝 |
 | `--workers <N>` | Tokio 工作线程数；默认取配置 `worker_threads`，0 使用系统默认值 |
 | `--metrics` | 安装 metrics 记录器，使 `mqtt_*` 计数与量表可观测（仅周期日志快照，不启动 HTTP） |
 | `--metrics-interval <SECONDS>` | metrics 快照日志间隔秒数（需配合 `--metrics`） |
-| `--ops-listen <ADDR>` | 可选 HTTP 运维监听地址（`IP:port`），提供 `/metrics`、`/healthz` 与 `/readyz`；覆盖 TOML 并自动安装 metrics 记录器 |
+| `--ops-listen <ADDR>` | 可选 HTTP(S) 运维监听地址（`IP:port`），提供 `/metrics`、`/healthz`、`/readyz` 与 `/api/v1/*`；覆盖 TOML 并自动安装 metrics 记录器 |
+| `--ops-auth-token-file <FILE>` | 保护全部运维路径并启用管理 API 的 Bearer 令牌文件；覆盖 TOML |
+| `--ops-tls-cert <FILE>` | 运维 HTTPS 证书文件；需配合 `--ops-tls-key`；覆盖 TOML |
+| `--ops-tls-key <FILE>` | 运维 HTTPS 私钥文件；需配合 `--ops-tls-cert`；覆盖 TOML |
 | `--publish-rate-limit-per-conn <RATE>` | 每连接入站 PUBLISH 限速（条/秒）；0 或省略表示关闭 |
 | `--publish-rate-limit-global <RATE>` | 全局入站 PUBLISH 限速（条/秒）；0 或省略表示关闭 |
 
@@ -87,14 +90,18 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 所有监听器均为回环明文或具有证书/私钥路径的 TLS。每个监听器单独检查；即便另有 TLS，外网
 明文监听也会被拒绝。配置认证文件会启用 `require_auth`；若已启用 `require_auth` 但没有认证文件则报错。
 认证仅验证凭据，不授予主题访问权限。认证档案须为 `mqtt auth-hash` 生成的加盐迭代 SHA-256
-条目；加载时含明文 `password` 的旧条目会被拒绝。
+条目；可带 `groups` 数组参与用户组 ACL；加载时含明文 `password` 的旧条目会被拒绝。
+`--production` 还要求非回环 `ops_listen` 同时配置运维令牌文件与 HTTPS 证书/私钥对。
 
-`--ops-listen <ADDR>`（或 TOML `ops_listen`）启动可选 HTTP/1.1 运维端点，无需同时提供
-`--metrics`；绑定失败会在 MQTT 监听器开始服务前退出。端点包括 `GET/HEAD /metrics`
-（Prometheus 文本 `text/plain; version=0.0.4; charset=utf-8`，含带标签 `mqtt_*` 序列与
-`$SYS` 计数）、`GET/HEAD /healthz`（200 `ok`）以及 `GET/HEAD /readyz`（运行中 200，
-关闭后 503）。该端点默认关闭、使用明文且无鉴权：仅应绑定回环或受信网络，不要公开暴露。
-详见[配置](configuration.md)、[`$SYS`](sys-topic.md)与[架构](../explanation/architecture.md#_5)。
+`--ops-listen <ADDR>`（或 TOML `ops_listen`）启动可选 HTTP/HTTPS 运维端点，无需同时提供
+`--metrics`；绑定、令牌或 TLS 失败会在 MQTT 监听器开始服务前退出。端点包括
+`GET/HEAD /metrics`（Prometheus 文本 `text/plain; version=0.0.4; charset=utf-8`，含带标签
+`mqtt_*` 序列与 `$SYS` 计数）、`GET/HEAD /healthz`（200 `ok`）、`GET/HEAD /readyz`
+（运行中 200，关闭后 503），以及需认证的 `/api/v1/clients`、`/api/v1/sessions` 与
+`/api/v1/retained` 管理 API。配置 `--ops-auth-token-file` 后所有路径要求
+`Authorization: Bearer <token>`；未配置令牌时管理路由返回 `403`，只读基线保持兼容。
+`--ops-tls-cert/--ops-tls-key` 提供 HTTPS。详见[运维指南](operations.md)、
+[配置](configuration.md)、[`$SYS`](sys-topic.md)与[架构](../explanation/architecture.md#_5)。
 
 ### `pub`
 

@@ -1440,9 +1440,9 @@
       "id": "mqtt_broker::BrokerProtocolError",
       "name": "BrokerProtocolError",
       "source": "crates/mqtt-broker/src/error.rs",
-      "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources. Reload validation errors identify invalid in-place policy changes.",
-      "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。重载校验错误标识无效的原地策略变更。",
-      "signature_sha256": "7da824bb5f5c19a72bd94abfbf0bf9bb8c4485de1705ac648fecdcc49a235757",
+      "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources. ACL/auth group validation and reload validation errors identify fail-closed policy problems.",
+      "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。ACL/认证组校验与重载校验错误标识 fail-closed 策略问题。",
+      "signature_sha256": "9a6fad00e55d2ba9e19d491bba45bb008ce3e6338a35a2617d9f7a085871d9cc",
       "error": true,
       "variants": {
         "PeerClosedBeforeConnect": {
@@ -1580,10 +1580,22 @@
         "InvalidReloadConfig": {
           "en": "Reload configuration is structurally invalid.",
           "zh-CN": "重载配置结构无效。"
+        },
+        "AclFileDuplicateGroup": {
+          "en": "ACL profile repeats a group.",
+          "zh-CN": "ACL 配置用户组重复。"
+        },
+        "AclFileInvalidGroupName": {
+          "en": "ACL group name is empty or has surrounding whitespace.",
+          "zh-CN": "ACL 用户组名称为空或带首尾空白。"
+        },
+        "AuthFileInvalidGroup": {
+          "en": "Auth entry contains an invalid or duplicate group name.",
+          "zh-CN": "认证条目包含无效或重复的用户组名称。"
         }
       },
-      "source_sha256": "b5ae023b7c1a273d109f728e9873b38d15a2c99b3380ded122c3fcf39ab67c5c",
-      "translation_sha256": "7a61dac3011efbfabc69d9d9f12017137f374062246cfbda0b4a243c9fc580a8"
+      "source_sha256": "f5e712912aaa5bf4952107f78fd54e48c2fd30fbeccac2b81f532530529b31c8",
+      "translation_sha256": "255b0f72398f71f873a1dde59fa9ef1b3282324c95e54abe0f2f682c53f61257"
     },
     {
       "id": "mqtt_broker::BrokerTransportError",
@@ -1655,9 +1667,9 @@
       "id": "mqtt_broker::BrokerBuilderError",
       "name": "BrokerBuilderError",
       "source": "crates/mqtt-broker/src/error.rs",
-      "en": "Missing shared-state dependency or explicit opaque builder detail.",
-      "zh-CN": "共享状态缺少依赖，或显式不透明的构建详情。",
-      "signature_sha256": "7aa4a645ef9cde87205318395c0797af231c50cf439bb6ff2388c8ccbaa07a3b",
+      "en": "Missing shared-state dependency, unknown injected listener authenticator, or explicit opaque builder detail.",
+      "zh-CN": "共享状态缺少依赖、未知的注入监听器认证器，或显式不透明的构建详情。",
+      "signature_sha256": "acb75d6e3e916fabdef650cbf75218c566ad20daf029cb5f5b45cff9fd544a07",
       "error": true,
       "variants": {
         "MissingRouter": {
@@ -1671,48 +1683,62 @@
         "Opaque": {
           "en": "Explicit opaque detail without a fabricated source.",
           "zh-CN": "显式不透明详情，不伪造来源。"
+        },
+        "UnknownListener": {
+          "en": "Injected listener authenticator key does not match a configured listener.",
+          "zh-CN": "注入的监听器认证器键不匹配已配置的监听器。"
         }
       },
-      "source_sha256": "a9971573b9d3c1da4c7c99ef47988d7a3af12bcb3e525ac2663b886d8db9b890",
-      "translation_sha256": "62341721353f581673f03244668ce6ecc606476b20bb90ff56384f82a839acdd"
+      "source_sha256": "b40affd47de74ccb1266bbd4a33792a3a6ca4287c9e4bc91e7fa3e8e444d5d4e",
+      "translation_sha256": "2296cce9b6485ab573e714e753273b29b0940d73f388b5c24f9b4cc83f32928f"
     },
     {
       "id": "mqtt_broker::BrokerShared",
       "name": "BrokerShared",
       "source": "crates/mqtt-broker/src/broker_shared.rs",
-      "en": "Shared broker registry, router, stores, auth/ACL services, configuration, and counters for connection actors.",
-      "zh-CN": "连接 Actor 共用的 broker 注册表、路由、存储、认证／ACL、配置与计数器。",
-      "signature_sha256": "31a72627b3ee3a445e31f5b3062eae07f99a0393004bccc83bfe0cb443715aef",
-      "source_sha256": "ff84760a308a2d7780fefcfe98fb4ef516cdb9e99f78d08b5bc6e4c2c0124eaa",
-      "translation_sha256": "a1e5bb37edfd83855307132f6e2f199099df8dbe4e531253a136bef7f1db7441"
+      "en": "Shared broker registry, router, stores, auth/ACL services, injected policy sources, configuration, and counters for connection actors.",
+      "zh-CN": "连接 Actor 共用的 broker 注册表、路由、存储、认证／ACL、注入策略来源、配置与计数器。",
+      "signature_sha256": "7026e19d0428764373bd89f7ac42dba064040de458a3dd483b3ca24ea4eb978e",
+      "source_sha256": "ec2dbe1affc2cc4cc1606596d00228b6a41abe202e58521e0571b7b13d6f3caa",
+      "translation_sha256": "2916ae3c3c44d15f33e38b18f132d1d57408680fe8aff08ca0fdae119710e428"
     },
     {
       "id": "mqtt_broker::BrokerSharedBuilder",
       "name": "BrokerSharedBuilder",
       "source": "crates/mqtt-broker/src/broker_shared/builder.rs",
-      "en": "Assemble broker services; development allow-all defaults require explicit production policy replacement.",
-      "zh-CN": "组装 broker 服务；生产环境须显式替换开发用全部放行默认策略。",
-      "signature_sha256": "1efd2135dc09817a3e2cf6f43b71f046e1f19b91ce04930024c4a212686b5136",
-      "source_sha256": "ae168e11b040af56e30b9d83ddcf73fd2ec72defdc7ed140f37d141e69ec716b",
-      "translation_sha256": "73d83da750ed9f2683a159074e65ec3ac84bf1272bf96197ee84f210ab175dae"
+      "en": "Assemble broker services with global and per-listener auth/ACL injection; listener_auth overrides config, persists across reload, and injected sources count toward library production safety.",
+      "zh-CN": "组装 broker 服务并支持全局／监听器级认证与 ACL 注入；listener_auth 覆盖配置、重载后保留，注入来源计入库级生产安全。",
+      "signature_sha256": "85811e79f4a930b3e4d542a6ba55ac1684e45903dc42bbae78f70243eab738a6",
+      "source_sha256": "d2ab5717bdfe693a0f9fb6f73fa630cf3945cdb1ea6a3802a7d04918b97aa395",
+      "translation_sha256": "604ec52fe5ff35ffe71b251673a97f704402cac750f30f0d5cd565ba001cc246"
+    },
+    {
+      "id": "mqtt_broker::OtlpConfig",
+      "name": "OtlpConfig",
+      "source": "crates/mqtt-broker/src/config.rs",
+      "en": "Native OTLP/HTTP protobuf exporter settings: endpoint, service name, metrics/logs/traces switches, export interval, timeout, extra headers (redacted from Debug), and optional custom CA path.",
+      "zh-CN": "原生 OTLP/HTTP protobuf 导出配置：endpoint、服务名、metrics/logs/traces 开关、导出间隔、超时、附加 header（Debug 脱敏）与可选自定义 CA 路径。",
+      "signature_sha256": "ec282ebd01eacbf440e2a0585773aa6bb9a4a39908c581b8564e210b69bce40b",
+      "source_sha256": "f5c9d6555ea572fd50a3d6f12c6cc74d6bb42c877237b3bba94aba07b362775e",
+      "translation_sha256": "5d99e359d736e74c3aa538fa43be3d748a3c315ac17c4ad8d67967e4b580f2ec"
     },
     {
       "id": "mqtt_broker::BrokerConfig",
       "name": "BrokerConfig",
       "source": "crates/mqtt-broker/src/config.rs",
-      "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), optional HTTP operations listener (ops_listen), authentication and ACL sources, per-listener security overrides, persistence, timers, and production-safety checks.",
-      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、可选 HTTP 运维监听（ops_listen）、认证与 ACL 来源、逐监听器安全覆盖、持久化、定时器及生产安全检查配置。",
-      "signature_sha256": "9462df43c7b91671589bdda3dca617b6f4937be9a9098381585b9b3e6d9f2b07",
-      "source_sha256": "347e0d5258c65a317bb328ff59f64c92766d873eb7f699fbd8bc459139aca70c",
-      "translation_sha256": "d33260cd90274608fc14b0b2d2513aed5e3ff4e65971c5f5fd12be598632a990"
+      "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), optional operations listener with token/TLS settings, native OTLP configuration, authentication and ACL sources, per-listener security overrides, persistence, timers, and production-safety checks.",
+      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、可选运维监听及令牌/TLS、原生 OTLP 配置、认证与 ACL 来源、逐监听器安全覆盖、持久化、定时器及生产安全检查配置。",
+      "signature_sha256": "ada4d388ebe0017878c20ca7357eef1a9285b624758d9cf6745e558694a3c2ab",
+      "source_sha256": "065b0b9166b912467a92b87cbf49f8dd9a681cd526c771906c71cf2df5909bdf",
+      "translation_sha256": "daa8d5bca3cf4fe9b4d5e826317c3de1c1bb8703541d3f78758c48340e6ff9cc"
     },
     {
       "id": "mqtt_broker::BrokerConfigError",
       "name": "BrokerConfigError",
       "source": "crates/mqtt-broker/src/config.rs",
-      "en": "Typed broker configuration validation failure (including positive max_packet_size and valid per-listener overrides); field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
-      "zh-CN": "类型化 broker 配置校验失败（含 max_packet_size 必须为正数及有效逐监听器覆盖）；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
-      "signature_sha256": "6f263df1e0598cfdc572a312cda34c4c86faa7a54acc6bc54d1f62f0df88cc21",
+      "en": "Typed broker configuration validation failure (resource limits, per-listener overrides, operations token/TLS pairs, and OTLP endpoint/signal/timing/header/CA); field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
+      "zh-CN": "类型化 broker 配置校验失败（资源上限、逐监听器覆盖、运维令牌/TLS 配对与 OTLP endpoint／信号／时间／header／CA）；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
+      "signature_sha256": "99b7670623c9ffa2b0d5f86e4a6f54016e7b5863effdac399e321461e58fb472",
       "error": true,
       "variants": {
         "MaxClients": {
@@ -1762,10 +1788,46 @@
         "ListenerAuthSource": {
           "en": "Listener requires authentication without an auth source.",
           "zh-CN": "监听器要求认证但没有认证来源。"
+        },
+        "OpsTlsMaterialPair": {
+          "en": "ops_tls_cert and ops_tls_key must be provided together.",
+          "zh-CN": "ops_tls_cert 与 ops_tls_key 必须同时提供。"
+        },
+        "OpsAuthTokenFile": {
+          "en": "ops_auth_token_file must not be an empty path.",
+          "zh-CN": "ops_auth_token_file 不能为空路径。"
+        },
+        "OtlpEndpoint": {
+          "en": "otlp.endpoint must be a valid HTTP(S) URL without userinfo, query, or fragment.",
+          "zh-CN": "otlp.endpoint 必须是无用户信息、查询串或片段的合法 HTTP(S) URL。"
+        },
+        "OtlpServiceName": {
+          "en": "otlp.service_name must not be empty.",
+          "zh-CN": "otlp.service_name 不能为空。"
+        },
+        "OtlpNoSignals": {
+          "en": "At least one OTLP signal must be enabled.",
+          "zh-CN": "至少需启用一个 OTLP 信号。"
+        },
+        "OtlpExportInterval": {
+          "en": "otlp.export_interval must be positive.",
+          "zh-CN": "otlp.export_interval 必须大于 0。"
+        },
+        "OtlpTimeout": {
+          "en": "otlp.timeout must be positive.",
+          "zh-CN": "otlp.timeout 必须大于 0。"
+        },
+        "OtlpHeader": {
+          "en": "otlp.headers contains an invalid or reserved HTTP header.",
+          "zh-CN": "otlp.headers 包含无效或保留的 HTTP header。"
+        },
+        "OtlpTlsCa": {
+          "en": "otlp.tls_ca is missing, unreadable, or not a usable CA file.",
+          "zh-CN": "otlp.tls_ca 缺失、不可读或不是可用的 CA 文件。"
         }
       },
-      "source_sha256": "c5d338ca9a2a33fe98f4bf1d915dc43c411236e7b994d56494bc53e2b391c3f0",
-      "translation_sha256": "1552f1bc63977b4b27ce056c9baa4026e9644e77b78172fbde4151b47be74072"
+      "source_sha256": "2f3de3ae2a63fff1b0187e659a48c996865007222b24c87130f5e59843cf3173",
+      "translation_sha256": "719b9e10a7de23957b666e26ebe1711033468cb70b533535fe031d4ed667d135"
     },
     {
       "id": "mqtt_broker::OverflowPolicy",
@@ -1831,11 +1893,11 @@
       "id": "mqtt_broker::Authenticator",
       "name": "Authenticator",
       "source": "crates/mqtt-broker/src/auth.rs",
-      "en": "CONNECT authentication and an optional initial enhanced-auth factory. A None factory preserves authenticate behavior. For reauthentication, auth_challenge now returns AuthReply instead of AuthResult and rejects by default.",
-      "zh-CN": "CONNECT 认证及可选的首次增强认证工厂。工厂返回 None 时沿用 authenticate 行为。重认证回调 auth_challenge 的返回类型从 AuthResult 改为 AuthReply，默认拒绝。",
-      "signature_sha256": "4506216c34047dd1c97e8f54a73455cced6ec03f07358cbd35664ea8aa116cf8",
-      "source_sha256": "b04c2226224b35a4c7460ddcfc363233c9cc443f03419eec182a4746ae21f848",
-      "translation_sha256": "71f9709f27261c8253cf58d7abdbf401d2a95c1617edbb15f95812e7d3bf1cde"
+      "en": "CONNECT authentication, optional initial enhanced-auth factory, reauthentication via AuthReply, and identity_groups for group-aware ACLs. A None factory preserves authenticate behavior; auth_challenge rejects by default and identity_groups defaults to empty.",
+      "zh-CN": "CONNECT 认证、可选首次增强认证工厂、返回 AuthReply 的重认证以及用于组 ACL 的 identity_groups。工厂返回 None 时沿用 authenticate；auth_challenge 与 identity_groups 默认分别拒绝与返回空。",
+      "signature_sha256": "7d8b64af146a64f3764e10ee641f8a317b42fb4d2d6c2c35127fc7685529229c",
+      "source_sha256": "a33f64816d5360b986d67171c9d41f31554d29b05176e7ca455067c19e4f5d1b",
+      "translation_sha256": "3caf67920ed98ce32ca2e46ddeceaa8010c677db0443f59d8a3c8222cf23546b"
     },
     {
       "id": "mqtt_broker::Acl",
@@ -1901,11 +1963,11 @@
       "id": "mqtt_broker::RetainedStore",
       "name": "RetainedStore",
       "source": "crates/mqtt-broker/src/store/retained.rs",
-      "en": "Fallible retained-message storage, matching, and expiry purge; errors remain visible to the broker.",
-      "zh-CN": "可失败的保留消息存储、匹配与过期清理接口，错误向 broker 传播。",
-      "signature_sha256": "b5673620a6d343eff0e95d24cc81d0ce5964a4c973062a7d5feff3283e90bb94",
-      "source_sha256": "75c609b9da2c9a610373bd558d3e6cf769c41279d406b0e57b400a86faf7f5b1",
-      "translation_sha256": "89178d0675d71ba14cb361eceac594c2eec417383d12ef60c33ece7820f80377"
+      "en": "Pluggable retained-message storage, matching, full enumeration including $-prefixed topics via list, and expiry-purge contract.",
+      "zh-CN": "可插拔保留消息存储、匹配、通过 list 枚举含 $ 前缀主题以及过期清理契约。",
+      "signature_sha256": "f624ab75ec5d3ee0e5fd0bcfc824f5301c4f7df5240564982db2530689411193",
+      "source_sha256": "c4015a07682f9a4fd59e2232b7d572ff953057070b58132cc1029f88f632d19c",
+      "translation_sha256": "9753cc23f6572dc632ad49055242f2d1c6ee4cafd35541c800639cb740fde96b"
     },
     {
       "id": "mqtt_broker::Registry",
@@ -2124,11 +2186,11 @@
       "id": "mqtt::BrokerArgs",
       "name": "BrokerArgs",
       "source": "crates/mqtt-cli/src/broker/args.rs",
-      "en": "Broker CLI arguments for listeners, TLS, auth/ACL files, strict production mode, configuration, client limits, configurable inbound max_packet_size, metrics snapshots, and the optional HTTP operations listener (ops_listen).",
-      "zh-CN": "broker CLI 参数，包括监听地址、TLS、认证/ACL 文件、严格生产模式、配置、客户端上限、可配置入站 max_packet_size、metrics 快照及可选 HTTP 运维监听（ops_listen）。",
-      "signature_sha256": "aa9032a821527f3b9dafefa52db6244cd2f15fa9fd938037930f14fdef17dcd0",
-      "source_sha256": "fbebfedf8b481ec5ea2186074afded8884792c56ffaf27bdc077c2116f61aa7f",
-      "translation_sha256": "18479e99af1e08ba4e4eff8edc6169769ab34784d9085f93c9d2c85790645ed5"
+      "en": "Broker CLI argument model for listeners, TLS/auth material, configuration, operations token/TLS options, rate limits, and concurrent-client limits.",
+      "zh-CN": "broker CLI 参数模型，包括监听地址、TLS／认证材料、配置、运维令牌／TLS 选项、限速及并发客户端上限。",
+      "signature_sha256": "08b5d4b43d425c46a0fb5dad4e447b22945f77ff0dd53e721d7c2a626f14d7a1",
+      "source_sha256": "bd5494e509bbb10c4b508eaa1e0d8f579dfd7d0809878f215820db24e81d6e77",
+      "translation_sha256": "d4e1c9f5ea2d8366eee61c584d04b1ba540399e1bae0811a1011cca38f456636"
     },
     {
       "id": "mqtt_broker::SweepCounts",
@@ -2224,11 +2286,11 @@
       "id": "mqtt_broker::Identity",
       "name": "Identity",
       "source": "crates/mqtt-broker/src/auth.rs",
-      "en": "Authenticated principal and MQTT client identifier supplied to authorization checks.",
-      "zh-CN": "提供给授权检查的已认证主体与 MQTT 客户端标识。",
-      "signature_sha256": "6e9c5a703f62fe24978014bf91f336f8bd79a4939e270b9280020c665c002109",
-      "source_sha256": "79b26d6101e9d4a7ea6c26bfad0fc7473a835023a801fb698df4cb2763a19d12",
-      "translation_sha256": "d7356cf75fa8ef0c40d9944f4036e73b9a27f34cc5a72201f50021b160603007"
+      "en": "Authenticated principal, MQTT client identifier, and normalized user groups supplied to authorization checks.",
+      "zh-CN": "提供给授权检查的已认证主体、MQTT 客户端标识与规范化用户组。",
+      "signature_sha256": "b1f86209a848e36e8a69832c517cd13963f17f846b1d67901982cde477e48b6b",
+      "source_sha256": "bc5f115e4dfd00cbe4d75eea74a300baf33be0504f0552cf0baef621b6840a21",
+      "translation_sha256": "6b0cdc3f97f5f2e28f0926539d61e9c7c1f6ea00ba9caf5b2f8c535d95835770"
     },
     {
       "id": "mqtt_broker::load_auth_file",
@@ -2264,8 +2326,8 @@
       "id": "mqtt_broker::BrokerError",
       "name": "BrokerError",
       "source": "crates/mqtt-broker/src/error.rs",
-      "en": "Typed broker failures; standard Display remains English and preserves underlying details.",
-      "zh-CN": "broker 的类型化错误；标准 Display 保持英文并保留底层详情。",
+      "en": "Typed broker failures; standard Display remains English and preserves underlying details. Operations and OTLP variants carry credential-free setup/export messages.",
+      "zh-CN": "broker 的类型化错误；标准 Display 保持英文并保留底层详情。Ops 与 Otlp 变体携带不含凭据的配置／导出消息。",
       "error": true,
       "variants": {
         "Protocol": {
@@ -2315,11 +2377,19 @@
         "UnsafeListener": {
           "en": "Refused to listen because the configuration is not production-safe and allow_insecure_listener was not set.",
           "zh-CN": "拒绝监听：配置非 production-safe 且未置 allow_insecure_listener（库级守卫）。"
+        },
+        "Ops": {
+          "en": "Operations HTTP/TLS startup or token-file failure without credentials.",
+          "zh-CN": "不含凭据的运维 HTTP／TLS 启动或令牌文件失败。"
+        },
+        "Otlp": {
+          "en": "Native OTLP exporter configuration or startup failure without credentials.",
+          "zh-CN": "不含凭据的原生 OTLP 导出配置或启动失败。"
         }
       },
-      "signature_sha256": "bd1dd690bb53e89faf692c3432365e71192388d5dfd97ae48c0a9492e1f490e7",
-      "source_sha256": "1ac13b44587b7290d3fdc10dc3983e05a950cec2fb1449044a8e8eab08748500",
-      "translation_sha256": "c5363139deea5a75c54c877dd0ab8c4b7a6a46441fb81cf2220554bb137da291"
+      "signature_sha256": "3d6a3686a29f3385a7e8f87a7d8892aefd4de643d702c0ab6d62814c90ae58c7",
+      "source_sha256": "79a81e49d28f058e1e9b5312ba305a06cbc9535a160fc1864e312c6878445a43",
+      "translation_sha256": "4a0acdbaadec217b29afd4f2d521e1cbe7e9849ea1b34b87ad739e830d5ebe2a"
     },
     {
       "id": "mqtt_broker::ConnCmd",

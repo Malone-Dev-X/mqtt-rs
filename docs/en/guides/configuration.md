@@ -18,9 +18,10 @@ status: new
 Pass `--config broker.toml` to `mqtt broker`. Missing fields use `BrokerConfig::default()`.
 CLI options that are present override matching TOML values: `--listen`, `--max-clients`,
 `--max-packet-size`, `--auth-file`, `--acl-file`, `--tls-cert`, `--tls-key`,
-`--tls-client-ca`, `--publish-rate-limit-*`, and `--ops-listen` replace the corresponding
-fields. A non-empty `auth_file` or `--auth-file` enables `require_auth`. Configuration is
-validated before listeners bind.
+`--tls-client-ca`, `--publish-rate-limit-*`, `--ops-listen`,
+`--ops-auth-token-file`, `--ops-tls-cert`, and `--ops-tls-key` replace the corresponding
+fields. A non-empty `auth_file` or `--auth-file` enables `require_auth`. `[otlp]` is
+configured in TOML. Configuration is validated before listeners bind.
 
 Duration fields use a TOML inline table with `secs` and `nanos`, not an integer.
 
@@ -52,8 +53,22 @@ tls_client_ca = "./certs/ca.crt"
 auth_file = "./users.json"
 acl_file = "./acl.json"
 require_auth = true
-# ops_listen = "127.0.0.1:9090"  # enables HTTP /metrics, /healthz, and /readyz
+# ops_listen = "127.0.0.1:9090"  # enables /metrics, /healthz, /readyz, and /api/v1
+# ops_auth_token_file = "./ops-token"  # bearer token protects every ops path
+# ops_tls_cert = "./certs/ops.crt"  # ops HTTPS certificate/key pair
+# ops_tls_key = "./certs/ops.key"
 # store_backend = { redb = "data.mqtt.redb" }  # requires the redb-store feature
+
+# [otlp]  # startup-only native OTLP/HTTP protobuf export
+# endpoint = "http://127.0.0.1:4318"
+# service_name = "mqtt-rs"
+# metrics = true
+# logs = true
+# traces = true
+# export_interval = { secs = 10, nanos = 0 }
+# timeout = { secs = 10, nanos = 0 }
+# headers = { "authorization" = "Bearer <token>" }
+# tls_ca = "./certs/otel-ca.pem"
 ```
 
 | Field | Default | Meaning |
@@ -79,26 +94,65 @@ require_auth = true
 | `tls_cert`, `tls_key` | omitted | Server certificate and private key for `mqtts`/`wss`; provide both together. |
 | `tls_client_ca` | omitted | Client CA PEM for mutual TLS; requires the certificate/key pair. |
 | `require_auth` | `false` | Authentication switch; production-safe configurations require it. |
-| `auth_file` | omitted | Hashed `--auth-file` credentials JSON; a non-empty path enables authentication. |
-| `acl_file` | omitted | Global principal publish/subscribe ACL JSON; supports `allowlist` (default) and `denylist` modes with deny precedence. |
+| `auth_file` | omitted | Hashed `--auth-file` credentials JSON; a non-empty path enables authentication. Entries may include optional `groups` for group ACL membership. |
+| `acl_file` | omitted | Global ACL JSON with `principals` and/or `groups` rules; supports `allowlist` (default) and `denylist` modes with deny precedence. |
 | `listener_security` | omitted | Per-listener authentication/TLS override map keyed by listener URI (`require_auth`, `auth_file`, `tls_cert`, `tls_key`, `tls_client_ca`); omitted fields inherit global values and ACL remains global. |
 | `expiry_sweep_interval` | `{ secs = 30, nanos = 0 }` | Background session/offline/retained expiry sweep interval; must be positive. |
 | `worker_threads` | `0` | Tokio worker threads; 0 uses the system default; `--workers` overrides the runtime count. |
 | `store_backend` | `"memory"` | `"memory"` or `{ redb = "path" }`; redb requires the `redb-store` feature. |
 | `publish_rate_limit_per_conn` | omitted | Per-connection inbound PUBLISH limit in messages/second; omit or 0 disables. |
 | `publish_rate_limit_global` | omitted | Global inbound PUBLISH limit in messages/second; omit or 0 disables. |
-| `ops_listen` | omitted | Optional HTTP operations listen address (`IP:port`) serving `/metrics`, `/healthz`, and `/readyz`; enabling it installs the metrics recorder. Plaintext and unauthenticated: bind loopback or a trusted network only. |
+| `ops_listen` | omitted | Optional operations listen address (`IP:port`) serving `/metrics`, `/healthz`, `/readyz`, and authenticated `/api/v1/*`; enabling it installs the metrics recorder. |
+| `ops_auth_token_file` | omitted | Bearer token file; when set every ops path requires `Authorization: Bearer <token>`, and management API is disabled when no token is configured. |
+| `ops_tls_cert`, `ops_tls_key` | omitted | Operations HTTPS certificate and private key paths; provide both together. |
+| `otlp` | omitted | Optional native OTLP/HTTP protobuf exporter table (`endpoint`, `service_name`, `metrics`/`logs`/`traces`, `export_interval`, `timeout`, `headers`, `tls_ca`); off by default and startup-only. |
 | `allow_insecure_listener` | `false` | Library listener-guard opt-out; the CLI sets it after its own `--production`/warning check. |
 
-Invalid resource limits, a missing TLS certificate/key pair, an invalid `ops_listen`
-address, an unavailable operations port, or an unsafe `--production` configuration fail
-before MQTT listeners start serving. Enabling `ops_listen`/`--ops-listen` installs the
+Invalid resource limits, a missing TLS certificate/key pair, invalid OTLP fields, unreadable
+OTLP CA material, an invalid or missing ops token file, invalid ops TLS material, an
+unavailable operations port, or an unsafe `--production` configuration fail before MQTT
+listeners start serving. Enabling `ops_listen`/`--ops-listen` or OTLP metrics installs the
 `SnapshotRecorder` even without `--metrics`; `--metrics` alone keeps periodic log snapshots
-and does not start HTTP. The operations endpoint is plaintext and unauthenticated:
-restrict it to loopback or a trusted network. It is disabled by default and does not relax
-the MQTT `--production` checks. See [authentication and TLS](auth-tls.md),
-[CLI](cli.md), and [security posture](../explanation/security-posture.md) for credential
-formats and the production guard.
+and does not start HTTP. The operations endpoint is disabled by default. Configure a token
+to protect every path and enable the management API; `--production` requires token and
+HTTPS for a non-loopback operations address. See [operations](operations.md),
+[authentication and TLS](auth-tls.md), [CLI](cli.md), and
+[security posture](../explanation/security-posture.md) for credential formats, management
+routes, and the production guard.
+
+Reloadable security files include global and listener `auth_file`/`acl_file`/`tls_*`
+(as applicable) referenced by the effective configuration; changes are validated atomically
+and failed changes keep the active policy. `ops_*` and `[otlp]` require a restart.
+
+#### Authentication groups and ACL roles
+
+Auth-file user entries accept an optional `"groups": ["ops", "dev"]` array; group names must
+be non-empty, trimmed, and unique. Custom `Authenticator` implementations can return groups
+through `identity_groups`. ACL files accept both principal and group entries:
+
+```json
+{
+  "principals": [
+    {"principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"]}
+  ],
+  "groups": [
+    {
+      "group": "ops",
+      "publish": ["shared/#"],
+      "subscribe": ["shared/#"],
+      "deny_publish": ["shared/secret/#"],
+      "deny_subscribe": ["shared/secret/#"]
+    }
+  ]
+}
+```
+
+Principal and all matching group rules are merged. Any matched `deny_*` rule wins; missing
+identities, unknown groups, duplicate names, malformed filters, unknown fields, and invalid
+modes fail closed. `allowlist` requires an explicit matching allow rule; `denylist` permits
+unmatched operations only when the identity matched at least one principal or group entry.
+Shared subscriptions and `$` topic isolation follow the same filter-coverage rules as
+principal-only ACLs.
 
 ### CLI connection profiles
 
