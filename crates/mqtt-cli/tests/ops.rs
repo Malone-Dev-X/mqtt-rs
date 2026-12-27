@@ -418,6 +418,38 @@ fn missing_or_malformed_ops_token_fails_before_mqtt_listener() {
 }
 
 #[test]
+fn invalid_ops_tls_material_fails_before_mqtt_listener() {
+    let mqtt_port = free_port();
+    let ops_port = free_port();
+    let token = temp_file("ops-tls-token", "ops-secret\n");
+    let bad_cert = temp_file("ops-bad-cert", "not a certificate");
+    let config = temp_file(
+        "ops-tls-invalid",
+        &format!(
+            "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\nops_listen = \"127.0.0.1:{ops_port}\"\nops_auth_token_file = \"{}\"\nops_tls_cert = \"{}\"\nops_tls_key = \"{}\"\n",
+            toml_path(&token),
+            toml_path(&bad_cert),
+            toml_path(&cert_path("server.key"))
+        ),
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_mqtt"))
+        .env("MQTT_LANG", "en")
+        .env("NO_COLOR", "1")
+        .args(["broker", "-q", "--config"])
+        .arg(&config)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(!output.stderr.is_empty());
+    assert!(TcpStream::connect(format!("127.0.0.1:{mqtt_port}")).is_err());
+    assert!(TcpStream::connect(format!("127.0.0.1:{ops_port}")).is_err());
+    let _ = std::fs::remove_file(token);
+    let _ = std::fs::remove_file(bad_cert);
+    let _ = std::fs::remove_file(config);
+}
+
+#[test]
 fn ops_https_with_token_starts_before_mqtt_listeners_and_serves_requests() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -433,11 +465,11 @@ fn ops_https_with_token_starts_before_mqtt_listeners_and_serves_requests() {
             toml_path(&cert_path("server.key"))
         ),
     );
-    let child = ChildGuard(
+    let mut child = ChildGuard(
         Command::new(env!("CARGO_BIN_EXE_mqtt"))
             .env("MQTT_LANG", "en")
             .env("NO_COLOR", "1")
-            .args(["broker", "-q", "--config"])
+            .args(["broker", "--config"])
             .arg(&config)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -484,15 +516,39 @@ fn ops_https_with_token_starts_before_mqtt_listeners_and_serves_requests() {
     });
     assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
     assert!(response.ends_with("\r\n\r\nok\n"), "{response}");
-    drop(child);
+    let _ = child.0.kill();
+    let _ = child.0.wait();
+    let mut stderr = String::new();
+    child
+        .0
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
+    assert!(
+        stderr.contains(&format!("https://127.0.0.1:{ops_port} (ops)")),
+        "https status missing from stderr: {stderr}"
+    );
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        if TcpListener::bind(("127.0.0.1", ops_port)).is_ok()
+            && TcpListener::bind(("127.0.0.1", mqtt_port)).is_ok()
+        {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "ports were not released after shutdown"
+        );
+        std::thread::sleep(Duration::from_millis(30));
+    }
     let _ = std::fs::remove_file(token);
     let _ = std::fs::remove_file(config);
 }
 
 #[test]
 fn production_rejects_non_loopback_ops_without_token_and_tls_before_bind() {
-    let mqtt_port = free_port();
-    let ops_port = free_port();
     let auth_entry = mqtt_broker::auth_hash::new_auth_entry(
         "alice",
         "secret",
@@ -503,30 +559,63 @@ fn production_rejects_non_loopback_ops_without_token_and_tls_before_bind() {
         "prod-acl",
         r##"{"principals":[{"principal":"alice","publish":["#"],"subscribe":["#"]}]}"##,
     );
-    let base = [
-        "broker",
-        "-q",
-        "--listen",
-        &format!("mqtt://127.0.0.1:{mqtt_port}"),
-        "--ops-listen",
-        &format!("0.0.0.0:{ops_port}"),
-        "--auth-file",
-        auth.to_str().unwrap(),
-        "--acl-file",
-        acl.to_str().unwrap(),
-        "--production",
-    ];
-    let out = Command::new(env!("CARGO_BIN_EXE_mqtt"))
-        .env("MQTT_LANG", "en")
-        .env("NO_COLOR", "1")
-        .args(base)
-        .output()
-        .unwrap();
-    assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
-    assert!(!out.stderr.is_empty());
-    assert!(TcpStream::connect(format!("127.0.0.1:{mqtt_port}")).is_err());
-    assert!(TcpStream::connect(format!("127.0.0.1:{ops_port}")).is_err());
+    let token = temp_file("prod-ops-token", "prod-token\n");
+    let cert = cert_path("server.crt");
+    let key = cert_path("server.key");
+    for (label, extra) in [
+        ("missing-both", Vec::new()),
+        (
+            "missing-tls",
+            vec![
+                "--ops-auth-token-file".to_owned(),
+                token.to_string_lossy().into_owned(),
+            ],
+        ),
+        (
+            "missing-token",
+            vec![
+                "--ops-tls-cert".to_owned(),
+                cert.to_string_lossy().into_owned(),
+                "--ops-tls-key".to_owned(),
+                key.to_string_lossy().into_owned(),
+            ],
+        ),
+    ] {
+        let mqtt_port = free_port();
+        let ops_port = free_port();
+        let mut args: Vec<String> = vec![
+            "broker".into(),
+            "-q".into(),
+            "--listen".into(),
+            format!("mqtt://127.0.0.1:{mqtt_port}"),
+            "--ops-listen".into(),
+            format!("0.0.0.0:{ops_port}"),
+            "--auth-file".into(),
+            auth.to_string_lossy().into_owned(),
+            "--acl-file".into(),
+            acl.to_string_lossy().into_owned(),
+            "--production".into(),
+        ];
+        args.extend(extra);
+        let out = Command::new(env!("CARGO_BIN_EXE_mqtt"))
+            .env("MQTT_LANG", "en")
+            .env("NO_COLOR", "1")
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2), "{label}");
+        assert!(out.stdout.is_empty(), "{label}");
+        assert!(!out.stderr.is_empty(), "{label}");
+        assert!(
+            TcpStream::connect(format!("127.0.0.1:{mqtt_port}")).is_err(),
+            "{label}"
+        );
+        assert!(
+            TcpStream::connect(format!("127.0.0.1:{ops_port}")).is_err(),
+            "{label}"
+        );
+    }
     let _ = std::fs::remove_file(auth);
     let _ = std::fs::remove_file(acl);
+    let _ = std::fs::remove_file(token);
 }

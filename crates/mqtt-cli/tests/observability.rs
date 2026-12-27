@@ -294,6 +294,89 @@ fn native_otlp_exports_real_broker_metrics_logs_traces_and_headers() {
 }
 
 #[test]
+fn otlp_exports_ops_request_spans_and_reload_log_events() {
+    let collector = spawn_collector();
+    let mqtt_port = free_port();
+    let ops_port = free_port();
+    let config_text = |max_clients: u32| {
+        format!(
+            "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\nmax_clients = {max_clients}\nops_listen = \"127.0.0.1:{ops_port}\"\n\n[otlp]\nendpoint = \"http://{}\"\nservice_name = \"cli-otlp-events\"\nexport_interval = {{ secs = 0, nanos = 100000000 }}\ntimeout = {{ secs = 1, nanos = 0 }}\n",
+            collector.addr
+        )
+    };
+    let config = temp_file("events", &config_text(100));
+    let mut child = ChildGuard(
+        mqtt_command()
+            .env_remove("RUST_LOG")
+            .args(["broker", "-q", "--config"])
+            .arg(&config)
+            .spawn()
+            .unwrap(),
+    );
+    wait_port(mqtt_port, &mut child);
+    wait_port(ops_port, &mut child);
+
+    let mut stream = TcpStream::connect(format!("127.0.0.1:{ops_port}")).unwrap();
+    stream
+        .write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+
+    std::fs::write(&config, config_text(101)).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let requests = collector.requests.lock().unwrap().clone();
+        let has_ops_span = requests.iter().any(|request| {
+            request.path == "/v1/traces"
+                && request
+                    .body
+                    .windows(b"ops.request".len())
+                    .any(|window| window == b"ops.request")
+        });
+        let has_reload_log = requests.iter().any(|request| {
+            request.path == "/v1/logs"
+                && request
+                    .body
+                    .windows(b"Broker configuration reloaded".len())
+                    .any(|window| window == b"Broker configuration reloaded")
+        });
+        if has_ops_span && has_reload_log {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "expected ops.request span and reload log event, saw {requests:?}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    std::fs::write(&config, "{invalid toml").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let requests = collector.requests.lock().unwrap().clone();
+        let has_rejected_log = requests.iter().any(|request| {
+            request.path == "/v1/logs"
+                && request
+                    .body
+                    .windows(b"Reload configuration is invalid".len())
+                    .any(|window| window == b"Reload configuration is invalid")
+        });
+        if has_rejected_log {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "expected rejected reload log event, saw {requests:?}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    drop(child);
+    let _ = std::fs::remove_file(config);
+}
+
+#[test]
 fn absent_otlp_config_does_not_open_export_connections() {
     let collector = spawn_collector();
     let mqtt_port = free_port();
@@ -352,24 +435,29 @@ fn invalid_otlp_configuration_fails_before_listener_bind() {
         let _ = std::fs::remove_file(config);
     }
 
-    let mqtt_port = free_port();
-    let bad_ca = temp_file("bad-ca", "not a certificate");
-    let config = temp_file(
-        "ca",
-        &format!(
-            "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\n\n[otlp]\nendpoint = \"https://127.0.0.1:4318\"\ntls_ca = \"{}\"\n",
-            toml_path(&bad_ca)
-        ),
-    );
-    let output = mqtt_command()
-        .args(["broker", "-q", "--config"])
-        .arg(&config)
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(!output.stderr.is_empty());
-    assert!(TcpStream::connect(format!("127.0.0.1:{mqtt_port}")).is_err());
-    let _ = std::fs::remove_file(bad_ca);
-    let _ = std::fs::remove_file(config);
+    for scheme in ["https", "http"] {
+        let mqtt_port = free_port();
+        let bad_ca = temp_file("bad-ca", "not a certificate");
+        let config = temp_file(
+            "ca",
+            &format!(
+                "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\n\n[otlp]\nendpoint = \"{scheme}://127.0.0.1:4318\"\ntls_ca = \"{}\"\n",
+                toml_path(&bad_ca)
+            ),
+        );
+        let output = mqtt_command()
+            .args(["broker", "-q", "--config"])
+            .arg(&config)
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{scheme}");
+        assert!(output.stdout.is_empty(), "{scheme}");
+        assert!(!output.stderr.is_empty(), "{scheme}");
+        assert!(
+            TcpStream::connect(format!("127.0.0.1:{mqtt_port}")).is_err(),
+            "{scheme}"
+        );
+        let _ = std::fs::remove_file(bad_ca);
+        let _ = std::fs::remove_file(config);
+    }
 }

@@ -197,9 +197,15 @@ async fn reload_config_loop(
         }
         last_attempted = Some(snapshot);
         if reload_once(&args, &shared, &initial_config) {
-            crate::i18n::status(&crate::i18n::t("cli-broker-config-reloaded"));
+            tracing::info!(
+                i18n_id = "cli-broker-config-reloaded",
+                message = %crate::i18n::t("cli-broker-config-reloaded")
+            );
         } else {
-            crate::i18n::status(&warning_style(&crate::i18n::t("cli-broker-invalid-reload")));
+            tracing::warn!(
+                i18n_id = "cli-broker-invalid-reload",
+                message = %crate::i18n::t("cli-broker-invalid-reload")
+            );
         }
     }
 }
