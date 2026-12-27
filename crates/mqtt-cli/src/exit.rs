@@ -17,23 +17,29 @@ pub const CONNECT: u8 = 3;
 /// Protocol failure.
 pub const PROTOCOL: u8 = 4;
 
-/// Initialize stderr tracing; stdout remains reserved for data.
+/// Initialize tracing; stdout remains reserved for data.
+///
+/// Stderr formatting is suppressed by `quiet`, while the OTLP capture layer stays installed so
+/// a broker configured with `[otlp]` can export telemetry without stderr output.
 pub fn init_tracing(verbose: u8, quiet: bool) {
-    if quiet {
-        return;
-    }
     let default = match verbose {
         0 => "info",
         1 => "debug",
         _ => "trace",
     };
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default));
-    let subscriber = tracing_subscriber::fmt()
-        .event_format(crate::i18n::tracing::Localized)
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr);
+    let fmt = (!quiet).then(|| {
+        tracing_subscriber::fmt::layer()
+            .event_format(crate::i18n::tracing::Localized)
+            .with_writer(std::io::stderr)
+    });
+    use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
-    let _ = subscriber.finish().try_init();
+    let subscriber = tracing_subscriber::registry()
+        .with(filter)
+        .with(fmt)
+        .with(mqtt_broker::otlp::capture_layer());
+    let _ = subscriber.try_init();
 }
 
 /// Execute the CLI and map the result to an exit code.

@@ -35,6 +35,14 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
     validate_config(&cfg)?;
     validate_security_mode(&cfg, args.production)?;
 
+    // Validate runtime-only OTLP material (CA parsing/TLS setup) before any listener binds.
+    let prepared_otlp = cfg
+        .otlp
+        .as_ref()
+        .map(mqtt_broker::otlp::PreparedOtlp::prepare)
+        .transpose()
+        .map_err(CliError::BrokerStartup)?;
+
     // Warn about development-only authentication and listener settings (ADR-0015).
     if !cfg.is_production_safe() {
         if cfg.has_external_plaintext_listener() {
@@ -56,15 +64,45 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
     let sweep_interval = cfg.expiry_sweep_interval;
     let listener_security = cfg.listener_security.clone();
     let ops_listen = cfg.ops_listen;
-    let ops_recorder = if args.metrics || ops_listen.is_some() {
+    let ops_options = if ops_listen.is_some() {
+        let auth_token = match cfg.ops_auth_token_file.as_deref() {
+            Some(path) if !path.trim().is_empty() => Some(
+                mqtt_broker::ops::load_auth_token_file(path).map_err(CliError::BrokerStartup)?,
+            ),
+            _ => None,
+        };
+        let ops_cert = cfg
+            .ops_tls_cert
+            .as_deref()
+            .filter(|path| !path.trim().is_empty());
+        let ops_key = cfg
+            .ops_tls_key
+            .as_deref()
+            .filter(|path| !path.trim().is_empty());
+        let tls = match (ops_cert, ops_key) {
+            (Some(cert), Some(key)) => Some(
+                mqtt_broker::ops::OpsTlsConfig::from_paths(cert, key)
+                    .map_err(CliError::BrokerStartup)?,
+            ),
+            _ => None,
+        };
+        mqtt_broker::ops::OpsOptions { auth_token, tls }
+    } else {
+        mqtt_broker::ops::OpsOptions::default()
+    };
+    let ops_tls_enabled = ops_options.tls.is_some();
+    let otlp_metrics = cfg.otlp.as_ref().is_some_and(|otlp| otlp.metrics);
+    let ops_recorder = if args.metrics || ops_listen.is_some() || otlp_metrics {
         install_metrics_recorder(args.metrics, args.metrics_interval).unwrap_or_default()
     } else {
         mqtt_broker::metrics::SnapshotRecorder::new()
     };
+    let otlp_recorder = ops_recorder.clone();
     // The CLI owns its own `--production` hard gate and development warning above; once it
     // reaches this point a non-production-safe configuration is an explicit dev choice, so it
     // opts out of the library-level listener guard (which otherwise refuses non-safe configs).
     cfg.allow_insecure_listener = true;
+    let initial_config = cfg.clone();
     let shared = shared_with_backend(cfg).map_err(CliError::BrokerStartup)?;
 
     // Bind the optional operations endpoint before starting MQTT accept loops so a bind
@@ -87,16 +125,25 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         Arc::clone(&shared),
     )
     .await?;
+    let otlp = prepared_otlp.map(|prepared| prepared.start(Arc::clone(&shared), otlp_recorder));
     let ops = ops_listener.map(|(addr, listener)| {
+        let scheme = if ops_tls_enabled { "https" } else { "http" };
         crate::i18n::status(&crate::i18n::detail(
             "cli-listening",
-            &format!("http://{addr} (ops)"),
+            &format!("{scheme}://{addr} (ops)"),
         ));
-        tokio::spawn(mqtt_broker::ops::serve(
-            listener,
-            Arc::clone(&shared),
-            ops_recorder,
-        ))
+        let shared = Arc::clone(&shared);
+        tokio::spawn(async move {
+            if let Err(error) =
+                mqtt_broker::ops::serve_with_options(listener, shared, ops_recorder, ops_options)
+                    .await
+            {
+                crate::i18n::status(&warning_style(&crate::i18n::detail(
+                    "cli-ops-error",
+                    &error.to_string(),
+                )));
+            }
+        })
     });
 
     // Periodically remove expired persistent sessions (ADR-0011).
@@ -106,7 +153,11 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         Arc::clone(&shared),
         std::time::Duration::from_secs(5),
     ));
-    let reload = tokio::spawn(reload_config_loop(args.clone(), Arc::clone(&shared)));
+    let reload = tokio::spawn(reload_config_loop(
+        args.clone(),
+        Arc::clone(&shared),
+        initial_config,
+    ));
     let _ = tokio::signal::ctrl_c().await;
     crate::i18n::status(&success_style(&crate::i18n::t("cli-shutting-down")));
     sweep.abort();
@@ -120,26 +171,32 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         task.abort();
         let _ = task.await;
     }
+    if let Some(otlp) = otlp {
+        otlp.shutdown().await;
+    }
     result
 }
 
-async fn reload_config_loop(args: BrokerArgs, shared: Arc<mqtt_broker::BrokerShared>) {
-    let Some(path) = args.config.clone() else {
+async fn reload_config_loop(
+    args: BrokerArgs,
+    shared: Arc<mqtt_broker::BrokerShared>,
+    initial_config: mqtt_broker::BrokerConfig,
+) {
+    let watch_config = args.config.is_some();
+    let watches_dependencies = !security_dependency_paths(&initial_config).is_empty();
+    if !watch_config && !watches_dependencies {
         return;
-    };
-    // Always apply the current file once: a write racing startup must not become the baseline.
-    let mut last_seen: Option<Vec<u8>> = None;
+    }
+    let mut last_attempted: Option<ReloadSnapshot> = None;
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(1));
     loop {
         interval.tick().await;
-        let Ok(current) = std::fs::read(&path) else {
-            continue;
-        };
-        if last_seen.as_ref() == Some(&current) {
+        let snapshot = reload_snapshot(&args, &initial_config);
+        if last_attempted.as_ref() == Some(&snapshot) {
             continue;
         }
-        last_seen = Some(current.clone());
-        if reload_once(&args, &shared, &current) {
+        last_attempted = Some(snapshot);
+        if reload_once(&args, &shared, &initial_config) {
             crate::i18n::status(&crate::i18n::t("cli-broker-config-reloaded"));
         } else {
             crate::i18n::status(&warning_style(&crate::i18n::t("cli-broker-invalid-reload")));
@@ -147,13 +204,87 @@ async fn reload_config_loop(args: BrokerArgs, shared: Arc<mqtt_broker::BrokerSha
     }
 }
 
-/// Apply one file snapshot with the same CLI overrides and gates as startup.
-fn reload_once(args: &BrokerArgs, shared: &mqtt_broker::BrokerShared, bytes: &[u8]) -> bool {
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        return false;
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ReloadSnapshot {
+    config: Option<Vec<u8>>,
+    dependencies: Vec<(String, Option<Vec<u8>>)>,
+}
+
+fn reload_snapshot(
+    args: &BrokerArgs,
+    initial_config: &mqtt_broker::BrokerConfig,
+) -> ReloadSnapshot {
+    let config = args
+        .config
+        .as_ref()
+        .map(std::fs::read)
+        .transpose()
+        .ok()
+        .flatten();
+    let mut paths = security_dependency_paths(initial_config);
+    if let Some(bytes) = &config
+        && let Ok(text) = std::str::from_utf8(bytes)
+        && let Ok(mut parsed) = toml::from_str::<mqtt_broker::BrokerConfig>(text)
+    {
+        apply_cli_overrides(&mut parsed, args);
+        paths.extend(security_dependency_paths(&parsed));
+    }
+    paths.sort();
+    paths.dedup();
+    let dependencies = paths
+        .into_iter()
+        .map(|path| {
+            let content = std::fs::read(&path).ok();
+            (path, content)
+        })
+        .collect();
+    ReloadSnapshot {
+        config,
+        dependencies,
+    }
+}
+
+fn security_dependency_paths(config: &mqtt_broker::BrokerConfig) -> Vec<String> {
+    let mut paths = Vec::new();
+    let mut push = |path: &Option<String>| {
+        if let Some(path) = path.as_deref().filter(|path| !path.trim().is_empty()) {
+            paths.push(path.to_owned());
+        }
     };
-    let Ok(mut config) = toml::from_str::<mqtt_broker::BrokerConfig>(text) else {
-        return false;
+    push(&config.auth_file);
+    push(&config.acl_file);
+    push(&config.tls_cert);
+    push(&config.tls_key);
+    push(&config.tls_client_ca);
+    for security in config.listener_security.values() {
+        push(&security.auth_file);
+        push(&security.tls_cert);
+        push(&security.tls_key);
+        push(&security.tls_client_ca);
+    }
+    paths
+}
+
+/// Apply one effective snapshot with the same CLI overrides and gates as startup.
+fn reload_once(
+    args: &BrokerArgs,
+    shared: &mqtt_broker::BrokerShared,
+    initial_config: &mqtt_broker::BrokerConfig,
+) -> bool {
+    let mut config = match &args.config {
+        Some(path) => {
+            let Ok(bytes) = std::fs::read(path) else {
+                return false;
+            };
+            let Ok(text) = std::str::from_utf8(&bytes) else {
+                return false;
+            };
+            let Ok(config) = toml::from_str::<mqtt_broker::BrokerConfig>(text) else {
+                return false;
+            };
+            config
+        }
+        None => initial_config.clone(),
     };
     apply_cli_overrides(&mut config, args);
     if validate_config(&config).is_err()

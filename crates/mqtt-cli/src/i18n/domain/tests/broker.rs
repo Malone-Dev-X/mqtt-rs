@@ -26,6 +26,12 @@ fn known_broker_protocol_reasons_are_exhaustively_localized() {
             "duplicate principal",
             "重复的主体",
         ),
+        (P::AclFileDuplicateGroup, "duplicate group", "重复的用户组"),
+        (
+            P::AclFileInvalidGroupName,
+            "invalid group name",
+            "无效的用户组名称",
+        ),
         (
             P::AclFileInvalidPublishFilter,
             "publish filter",
@@ -90,6 +96,14 @@ fn known_broker_protocol_reasons_are_exhaustively_localized() {
             "--auth-file",
         ),
         (P::AuthFileEmptyUsers, "--auth-file", "--auth-file"),
+        (
+            P::AuthFileInvalidGroup {
+                user: "alice".into(),
+                group: "ops".into(),
+            },
+            "--auth-file",
+            "--auth-file",
+        ),
         (
             P::StoredOutboundMissingPacketId,
             "has no packet ID",
@@ -180,9 +194,24 @@ fn store_and_builder_details_keep_their_own_categories() {
             "custom builder detail",
             "custom builder detail",
         ),
+        (
+            B::UnknownListener("mqtt://127.0.0.1:19999".into()),
+            "does not match a configured listener",
+            "不匹配已配置的监听器",
+        ),
     ] {
         bilingual(&BrokerError::Builder(reason), en, zh);
     }
+    bilingual(
+        &BrokerError::Ops("invalid token".into()),
+        "Operations endpoint failed",
+        "运维端点失败",
+    );
+    bilingual(
+        &BrokerError::Otlp("invalid CA".into()),
+        "OTLP exporter failed",
+        "OTLP 导出失败",
+    );
     bilingual(
         &BrokerError::Transport(mqtt_broker::BrokerTransportError::Codec(
             mqtt_codec::CodecError::Truncated,

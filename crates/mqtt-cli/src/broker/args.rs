@@ -47,9 +47,18 @@ pub struct BrokerArgs {
     /// Seconds between logged metrics snapshots (requires --metrics).
     #[arg(long, default_value_t = 30, value_name = "SECONDS")]
     pub metrics_interval: u64,
-    /// Optional HTTP operations listener address (/metrics, /healthz, /readyz).
+    /// Optional HTTP operations listener address (/metrics, /healthz, /readyz, /api/v1).
     #[arg(long, value_name = "ADDR")]
     pub ops_listen: Option<SocketAddr>,
+    /// Bearer token file protecting operations endpoints; enables authentication for all ops paths.
+    #[arg(long, value_name = "FILE")]
+    pub ops_auth_token_file: Option<PathBuf>,
+    /// Operations HTTPS certificate file; requires --ops-tls-key.
+    #[arg(long, value_name = "FILE")]
+    pub ops_tls_cert: Option<PathBuf>,
+    /// Operations HTTPS private key file; requires --ops-tls-cert.
+    #[arg(long, value_name = "FILE")]
+    pub ops_tls_key: Option<PathBuf>,
     /// Per-connection ingress PUBLISH rate limit (messages/second; 0 or omitted = off).
     #[arg(long, value_name = "RATE")]
     pub publish_rate_limit_per_conn: Option<u32>,

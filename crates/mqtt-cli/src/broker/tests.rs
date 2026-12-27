@@ -20,6 +20,9 @@ fn empty_args() -> BrokerArgs {
         metrics: false,
         metrics_interval: 30,
         ops_listen: None,
+        ops_auth_token_file: None,
+        ops_tls_cert: None,
+        ops_tls_key: None,
         publish_rate_limit_per_conn: None,
         publish_rate_limit_global: None,
     }
@@ -335,4 +338,82 @@ async fn shutdown_stops_healthy_listeners_and_returns_ok() -> Result<(), Box<dyn
     super::stop_listeners(vec![task], &shared).await?;
 
     Ok(())
+}
+
+#[test]
+fn ops_token_and_tls_cli_flags_override_toml() {
+    let cli = crate::Cli::try_parse_from([
+        "mqtt",
+        "broker",
+        "--ops-auth-token-file",
+        "cli-token",
+        "--ops-tls-cert",
+        "cli-ops.crt",
+        "--ops-tls-key",
+        "cli-ops.key",
+    ])
+    .unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    let mut config = BrokerConfig {
+        ops_auth_token_file: Some("toml-token".into()),
+        ops_tls_cert: Some("toml-ops.crt".into()),
+        ops_tls_key: Some("toml-ops.key".into()),
+        ..BrokerConfig::default()
+    };
+    apply_cli_overrides(&mut config, &args);
+    assert_eq!(config.ops_auth_token_file.as_deref(), Some("cli-token"));
+    assert_eq!(config.ops_tls_cert.as_deref(), Some("cli-ops.crt"));
+    assert_eq!(config.ops_tls_key.as_deref(), Some("cli-ops.key"));
+    assert!(validate_security_mode(&config, false).is_ok());
+}
+
+#[test]
+fn production_requires_token_and_tls_for_non_loopback_ops() {
+    let base = BrokerConfig {
+        listeners: vec!["mqtt://127.0.0.1:1883".into()],
+        require_auth: true,
+        auth_file: Some("users.json".into()),
+        acl_file: Some("acl.json".into()),
+        ops_listen: Some("0.0.0.0:9090".parse().unwrap()),
+        ..BrokerConfig::default()
+    };
+    assert!(validate_security_mode(&base, true).is_err());
+    let mut token_only = base.clone();
+    token_only.ops_auth_token_file = Some("ops-token".into());
+    assert!(validate_security_mode(&token_only, true).is_err());
+    let mut token_tls = token_only;
+    token_tls.ops_tls_cert = Some("ops.crt".into());
+    token_tls.ops_tls_key = Some("ops.key".into());
+    assert!(validate_security_mode(&token_tls, true).is_ok());
+    let mut loopback = base;
+    loopback.ops_listen = Some("127.0.0.1:9090".parse().unwrap());
+    assert!(validate_security_mode(&loopback, true).is_ok());
+}
+
+#[test]
+fn otlp_toml_defaults_and_validation_are_loaded() {
+    let path = std::env::temp_dir().join(format!("mqtt-cli-otlp-{}.toml", std::process::id()));
+    std::fs::write(
+        &path,
+        "listeners = [\"mqtt://127.0.0.1:1883\"]\n\n[otlp]\nendpoint = \"http://127.0.0.1:4318\"\n",
+    )
+    .unwrap();
+    let config = super::load_base_config(&Some(path.clone())).unwrap();
+    let otlp = config.otlp.as_ref().expect("otlp config");
+    assert_eq!(otlp.service_name, "mqtt-rs");
+    assert!(otlp.metrics && otlp.logs && otlp.traces);
+    assert_eq!(otlp.export_interval, std::time::Duration::from_secs(10));
+    assert_eq!(otlp.timeout, std::time::Duration::from_secs(10));
+    assert!(config.validate().is_ok());
+
+    std::fs::write(
+        &path,
+        "listeners = [\"mqtt://127.0.0.1:1883\"]\n\n[otlp]\nendpoint = \"ftp://127.0.0.1:4318\"\n",
+    )
+    .unwrap();
+    let invalid = super::load_base_config(&Some(path.clone())).unwrap();
+    assert!(invalid.validate().is_err());
+    let _ = std::fs::remove_file(path);
 }

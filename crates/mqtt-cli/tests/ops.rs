@@ -256,3 +256,277 @@ fn invalid_ops_listen_address_is_usage_error() {
     assert!(out.stdout.is_empty());
     assert!(!out.stderr.is_empty());
 }
+
+fn http_with_headers(
+    port: u16,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+) -> Option<(u16, String, String)> {
+    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}")).ok()?;
+    stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+    stream
+        .set_write_timeout(Some(Duration::from_secs(5)))
+        .ok()?;
+    let mut request = format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\n");
+    for (name, value) in headers {
+        request.push_str(&format!("{name}: {value}\r\n"));
+    }
+    request.push_str("\r\n");
+    stream.write_all(request.as_bytes()).ok()?;
+    let mut bytes = Vec::new();
+    stream.read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let (head, body) = text.split_once("\r\n\r\n")?;
+    let status = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())?;
+    Some((status, head.to_owned(), body.to_owned()))
+}
+
+fn temp_file(label: &str, contents: &str) -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let path =
+        std::env::temp_dir().join(format!("mqtt-cli-{label}-{}-{nanos}", std::process::id()));
+    std::fs::write(&path, contents).unwrap();
+    path
+}
+
+fn toml_path(path: &std::path::Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+fn cert_path(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("mqtt-py")
+        .join("tests")
+        .join("certs")
+        .join(name)
+}
+
+#[test]
+fn ops_token_from_cli_overrides_toml_and_protects_management() {
+    let mqtt_port = free_port();
+    let ops_port = free_port();
+    let toml_token = temp_file("ops-token-toml", "toml-secret\n");
+    let cli_token = temp_file("ops-token-cli", "  cli-secret  \n");
+    let config = temp_file(
+        "ops-token-config",
+        &format!(
+            "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\nops_listen = \"127.0.0.1:{ops_port}\"\nops_auth_token_file = \"{}\"\n",
+            toml_path(&toml_token)
+        ),
+    );
+    let mut child = ChildGuard(
+        Command::new(env!("CARGO_BIN_EXE_mqtt"))
+            .env("MQTT_LANG", "en")
+            .env("NO_COLOR", "1")
+            .args(["broker", "-q", "--config"])
+            .arg(&config)
+            .arg("--ops-auth-token-file")
+            .arg(&cli_token)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        if let Some((200, _, body)) = http_with_headers(
+            ops_port,
+            "GET",
+            "/healthz",
+            &[("Authorization", "Bearer cli-secret")],
+        ) && body == "ok\n"
+        {
+            break;
+        }
+        assert!(child.0.try_wait().unwrap().is_none(), "broker exited");
+        assert!(
+            std::time::Instant::now() < deadline,
+            "ops endpoint did not become ready"
+        );
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    let denied = http(ops_port, "GET", "/healthz").unwrap();
+    assert_eq!(denied.0, 401);
+    let toml_auth = http_with_headers(
+        ops_port,
+        "GET",
+        "/healthz",
+        &[("Authorization", "Bearer toml-secret")],
+    )
+    .unwrap();
+    assert_eq!(toml_auth.0, 401);
+    let cli_auth = http_with_headers(
+        ops_port,
+        "GET",
+        "/api/v1/clients",
+        &[("Authorization", "Bearer cli-secret")],
+    )
+    .unwrap();
+    assert_eq!(cli_auth.0, 200);
+    assert!(cli_auth.2.contains("\"items\":[]"));
+    drop(child);
+    let _ = std::fs::remove_file(toml_token);
+    let _ = std::fs::remove_file(cli_token);
+    let _ = std::fs::remove_file(config);
+}
+
+#[test]
+fn missing_or_malformed_ops_token_fails_before_mqtt_listener() {
+    for token_contents in [None, Some(" \n\t")] {
+        let mqtt_port = free_port();
+        let ops_port = free_port();
+        let token_path = std::env::temp_dir().join(format!(
+            "mqtt-cli-missing-token-{}-{ops_port}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&token_path);
+        let token_arg = if let Some(contents) = token_contents {
+            std::fs::write(&token_path, contents).unwrap();
+            token_path.clone()
+        } else {
+            token_path.clone()
+        };
+        let config = temp_file(
+            "ops-token-invalid",
+            &format!(
+                "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\nops_listen = \"127.0.0.1:{ops_port}\"\nops_auth_token_file = \"{}\"\n",
+                toml_path(&token_arg)
+            ),
+        );
+        let output = Command::new(env!("CARGO_BIN_EXE_mqtt"))
+            .env("MQTT_LANG", "en")
+            .env("NO_COLOR", "1")
+            .args(["broker", "-q", "--config"])
+            .arg(&config)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+        assert!(!output.stderr.is_empty());
+        assert!(TcpStream::connect(format!("127.0.0.1:{mqtt_port}")).is_err());
+        let _ = std::fs::remove_file(token_path);
+        let _ = std::fs::remove_file(config);
+    }
+}
+
+#[test]
+fn ops_https_with_token_starts_before_mqtt_listeners_and_serves_requests() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let mqtt_port = free_port();
+    let ops_port = free_port();
+    let token = temp_file("ops-https-token", "https-secret\n");
+    let config = temp_file(
+        "ops-https-config",
+        &format!(
+            "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\nops_listen = \"127.0.0.1:{ops_port}\"\nops_auth_token_file = \"{}\"\nops_tls_cert = \"{}\"\nops_tls_key = \"{}\"\n",
+            toml_path(&token),
+            toml_path(&cert_path("server.crt")),
+            toml_path(&cert_path("server.key"))
+        ),
+    );
+    let child = ChildGuard(
+        Command::new(env!("CARGO_BIN_EXE_mqtt"))
+            .env("MQTT_LANG", "en")
+            .env("NO_COLOR", "1")
+            .args(["broker", "-q", "--config"])
+            .arg(&config)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let ca = std::fs::read(cert_path("ca.crt")).unwrap();
+    let uri = mqtt_transport::MqttUri::parse(&format!("mqtts://127.0.0.1:{ops_port}")).unwrap();
+    let transport = mqtt_transport::TransportConfig {
+        ca_pem: Some(ca),
+        ..mqtt_transport::TransportConfig::default()
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let response = runtime.block_on(async {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            match mqtt_transport::connect(&uri, &transport).await {
+                Ok(mut stream) => {
+                    stream
+                        .write_all(
+                            b"GET /healthz HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer https-secret\r\n\r\n",
+                        )
+                        .await
+                        .unwrap();
+                    let mut response = Vec::new();
+                    let mut chunk = [0u8; 512];
+                    loop {
+                        match stream.read(&mut chunk).await {
+                            Ok(0) | Err(_) => break,
+                            Ok(read) => response.extend_from_slice(&chunk[..read]),
+                        }
+                    }
+                    break String::from_utf8_lossy(&response).into_owned();
+                }
+                Err(_) if tokio::time::Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                Err(error) => panic!("HTTPS ops endpoint did not start: {error}"),
+            }
+        }
+    });
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    assert!(response.ends_with("\r\n\r\nok\n"), "{response}");
+    drop(child);
+    let _ = std::fs::remove_file(token);
+    let _ = std::fs::remove_file(config);
+}
+
+#[test]
+fn production_rejects_non_loopback_ops_without_token_and_tls_before_bind() {
+    let mqtt_port = free_port();
+    let ops_port = free_port();
+    let auth_entry = mqtt_broker::auth_hash::new_auth_entry(
+        "alice",
+        "secret",
+        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
+    );
+    let auth = temp_file("prod-auth", &format!("{{\"users\":[{auth_entry}]}}"));
+    let acl = temp_file(
+        "prod-acl",
+        r##"{"principals":[{"principal":"alice","publish":["#"],"subscribe":["#"]}]}"##,
+    );
+    let base = [
+        "broker",
+        "-q",
+        "--listen",
+        &format!("mqtt://127.0.0.1:{mqtt_port}"),
+        "--ops-listen",
+        &format!("0.0.0.0:{ops_port}"),
+        "--auth-file",
+        auth.to_str().unwrap(),
+        "--acl-file",
+        acl.to_str().unwrap(),
+        "--production",
+    ];
+    let out = Command::new(env!("CARGO_BIN_EXE_mqtt"))
+        .env("MQTT_LANG", "en")
+        .env("NO_COLOR", "1")
+        .args(base)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(!out.stderr.is_empty());
+    assert!(TcpStream::connect(format!("127.0.0.1:{mqtt_port}")).is_err());
+    assert!(TcpStream::connect(format!("127.0.0.1:{ops_port}")).is_err());
+    let _ = std::fs::remove_file(auth);
+    let _ = std::fs::remove_file(acl);
+}
