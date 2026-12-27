@@ -13,6 +13,7 @@ fn runtime_will_commits_queue_and_wakeup_once_and_rejects_stale_routes() -> Test
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: Message::new(
             TopicName::new("will/test")?,
@@ -99,6 +100,7 @@ fn an_old_will_cannot_consume_a_replacement_schedule() -> TestResult {
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: Message::new(TopicName::new("will/test")?, Bytes::new(), QoS::AtLeastOnce),
         deadline: std::time::Instant::now(),
@@ -129,6 +131,7 @@ fn old_ack_cannot_clear_transactional_wakeup_after_queue_sequence_restarts() -> 
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: Message::new(TopicName::new("will/test")?, Bytes::new(), QoS::AtLeastOnce),
         deadline: std::time::Instant::now(),

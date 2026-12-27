@@ -18,12 +18,34 @@ impl BrokerConfig {
     /// Production-safe only when authentication and ACL files are configured and every listener is
     /// either loopback plaintext or TLS with a certificate and key.
     pub fn is_production_safe(&self) -> bool {
+        self.is_production_safe_with_injected(false, false, &std::collections::HashSet::new())
+    }
+
+    pub(crate) fn is_production_safe_with_injected(
+        &self,
+        injected_global_auth: bool,
+        injected_global_acl: bool,
+        injected_listeners: &std::collections::HashSet<String>,
+    ) -> bool {
         let configured =
             |path: &Option<String>| path.as_deref().is_some_and(|p| !p.trim().is_empty());
-        if !configured(&self.acl_file) || self.listeners.is_empty() {
+        if (!configured(&self.acl_file) && !injected_global_acl) || self.listeners.is_empty() {
             return false;
         }
-        let global_auth = self.require_auth && configured(&self.auth_file);
+        if let Some(ops) = self.ops_listen
+            && !ops.ip().is_loopback()
+        {
+            let ops_token = self
+                .ops_auth_token_file
+                .as_deref()
+                .is_some_and(|path| !path.trim().is_empty());
+            let ops_tls = configured(&self.ops_tls_cert) && configured(&self.ops_tls_key);
+            if !ops_token || !ops_tls {
+                return false;
+            }
+        }
+        let global_auth =
+            self.require_auth && (configured(&self.auth_file) || injected_global_auth);
         let has_tls_material = configured(&self.tls_cert) && configured(&self.tls_key);
         self.listeners.iter().all(|listener| {
             let security = self.listener_security.get(listener);
@@ -32,19 +54,24 @@ impl BrokerConfig {
                     (configured(&entry.tls_cert) && configured(&entry.tls_key)).then_some(true)
                 })
                 .unwrap_or(has_tls_material);
-            let listener_has_auth = security
-                .and_then(|entry| match entry.require_auth {
-                    Some(true) => Some(
-                        entry
-                            .auth_file
-                            .as_deref()
-                            .is_some_and(|path| !path.trim().is_empty())
-                            || configured(&self.auth_file),
-                    ),
-                    Some(false) => Some(false),
-                    None => None,
-                })
-                .unwrap_or(global_auth);
+            let listener_has_auth = if injected_listeners.contains(listener) {
+                true
+            } else {
+                security
+                    .and_then(|entry| match entry.require_auth {
+                        Some(true) => Some(
+                            entry
+                                .auth_file
+                                .as_deref()
+                                .is_some_and(|path| !path.trim().is_empty())
+                                || configured(&self.auth_file)
+                                || injected_global_auth,
+                        ),
+                        Some(false) => Some(false),
+                        None => None,
+                    })
+                    .unwrap_or(global_auth)
+            };
             if !listener_has_auth {
                 return false;
             }

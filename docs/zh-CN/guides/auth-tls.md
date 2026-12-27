@@ -15,7 +15,8 @@ status: new
 ### 1. 用户名/密码认证档案（`--auth-file`）
 
 认证档案按用户匹配**加盐迭代 SHA-256 哈希**（不落明文口令）。每个条目含
-`salt`、`iterations`、`hash`（十六进制）。用 `mqtt auth-hash` 生成条目：
+`salt`、`iterations`、`hash`（十六进制），并可带可选 `"groups": ["ops", ...]` 参与
+用户组 ACL。用 `mqtt auth-hash` 生成条目：
 
 ```bash
 # 生成一个哈希条目并包入认证档案的 "users" 数组：
@@ -154,6 +155,54 @@ chmod 600 users.json acl.json
 客户端应使用与服务端证书匹配的主机名、`alice` 凭据，以及上面 ACL 授予的主题操作。
 `--production` 会拒绝缺少认证/ACL 来源、监听器为空、存在外网明文监听，或 TLS 监听器
 未配置证书/私钥路径的配置。
+
+#### 用户组、角色与注入式外部认证器
+
+`Identity` 包含 `principal`、`client_id` 与 `groups`。`UserListAuth` 在认证成功后从
+认证档案条目填充 `groups`；自定义 `Authenticator` 可实现
+`identity_groups(&Connect, &str) -> Vec<String>`（默认空）从外部目录/令牌来源返回组。
+空名称被忽略，组在 Will、Session 与 ACL 判定前排序去重。重认证校验身份但不改变已捕获组。
+
+ACL JSON 在 `principals` 外新增 `groups` 数组；两者使用相同的
+`publish`/`subscribe`/`deny_publish`/`deny_subscribe` 字段与模式：
+
+```json
+{
+  "principals": [
+    {"principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"]}
+  ],
+  "groups": [
+    {
+      "group": "ops",
+      "publish": ["shared/#"],
+      "subscribe": ["shared/#"],
+      "deny_publish": ["shared/secret/#"],
+      "deny_subscribe": ["shared/secret/#"]
+    }
+  ]
+}
+```
+
+主体与所有匹配组的规则合并，任意匹配的拒绝规则优先；既无主体条目也无匹配组的身份即使
+在 `denylist` 模式也拒绝。allowlist 需要显式匹配的允许规则；denylist 对已知主体/组
+允许未命中操作，除非被拒绝规则命中。订阅过滤器覆盖、共享订阅前缀与 `$` 隔离跨全部匹配
+规则判定。无效、重复或带首尾空白的组名及未知字段会导致加载失败。
+
+Rust 自定义认证可通过 `BrokerSharedBuilder::auth` 与 `.acl` 注入全局策略，通过
+`.listener_auth(listener_uri, Arc<dyn Authenticator>)` 覆盖该监听器的配置/全局认证器；
+未知监听器键使 `build()` 失败。注入的认证/ACL 来源在 `apply_reload` 后保留，优先于配置
+文件，并计入库级生产安全守卫；监听器集合变化仍会使重载失败。可运行示例演示外部凭据校验、
+返回用户组与纯组 ACL 授权：
+
+```bash
+cargo run -p rs-mqtt-broker --example external_auth --all-features
+```
+
+CLI/TOML 文件适配层加载 `auth_file`、`acl_file` 与 TLS 证书/私钥/CA 依赖。配置
+`--config`（以及仅用 CLI 文件参数）时，broker 除 TOML 外每秒轮询这些文件内容。有效变更
+经完整校验后原子应用到新连接；无效/缺失内容会完整保留上一份认证/ACL/TLS 策略与 TLS
+acceptor；修复内容后自动重试。已有连接保留连接建立时捕获的策略。`ops_*` 与 `[otlp]`
+为启动期配置。
 
 ### 2. TLS 单向（`mqtts://`）
 

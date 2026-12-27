@@ -136,3 +136,41 @@ fn malformed_entries_are_rejected() {
     }
     std::fs::remove_file(&f).ok();
 }
+
+#[test]
+fn auth_file_parses_groups_and_rejects_invalid_or_duplicate_memberships() {
+    let alice = new_auth_entry("alice", "s1", AUTH_HASH_ITERATIONS).to_string();
+    let body = format!(
+        "{{\"users\":[{},\"groups\":[\"ops\",\"dev\"]}}]}}",
+        alice.strip_suffix('}').unwrap()
+    );
+    let f = write_profile("groups", &body);
+    let profile = load_auth_file(&f).unwrap();
+    let connect = connect_with(Some("alice"), Some("s1"));
+    assert_eq!(profile.authenticate(&connect), AuthResult::Allow);
+    assert_eq!(
+        profile.identity_groups(&connect, "alice"),
+        vec!["ops", "dev"]
+    );
+    assert!(profile.identity_groups(&connect, "bob").is_empty());
+
+    for groups in [r#"[""]"#, r#"[" ops"]"#, r#"["ops","ops"]"#] {
+        let alice = new_auth_entry("alice", "s1", AUTH_HASH_ITERATIONS).to_string();
+        let body = format!(
+            "{{\"users\":[{},\"groups\":{groups}}}]}}",
+            alice.strip_suffix('}').unwrap()
+        );
+        let f = write_profile("bad-groups", &body);
+        assert!(
+            matches!(
+                load_auth_file(&f),
+                Err(BrokerError::Protocol(
+                    BrokerProtocolError::AuthFileInvalidGroup { .. }
+                ))
+            ),
+            "accepted groups {groups}"
+        );
+        std::fs::remove_file(&f).ok();
+    }
+    std::fs::remove_file(&f).ok();
+}

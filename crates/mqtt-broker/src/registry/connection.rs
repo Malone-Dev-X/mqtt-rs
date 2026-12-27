@@ -88,6 +88,12 @@ impl ConnectionHandle {
             .is_ok_and(|size| size as u64 <= u64::from(self.max_packet_size))
     }
 
+    /// MQTT protocol version negotiated for this connection.
+    #[must_use]
+    pub fn protocol_version(&self) -> mqtt_proto::ProtocolVersion {
+        self.protocol_version
+    }
+
     /// Refuse admission before a publication can consume unbounded channel bytes.
     pub(crate) fn try_deliver(
         &self,

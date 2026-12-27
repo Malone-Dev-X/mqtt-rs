@@ -35,8 +35,10 @@ broker 周期采集并发布系统指标到 `$SYS/#`（MQTT 3.1/3.1.1/5.0；A4�
 | `$SYS/broker/bytes/received` | `mqtt_sys_bytes_received_total` |
 | `$SYS/broker/bytes/sent` | `mqtt_sys_bytes_sent_total` |
 
-指标端点读取 broker 实时状态，而 `$SYS` 消息按系统主题周期间隔发布。HTTP 端点默认关闭、
-使用明文且无鉴权，仅应绑定回环或受信网络。它同时提供 `/healthz` 与 `/readyz`；详见
+指标端点读取 broker 实时状态，而 `$SYS` 消息按系统主题周期间隔发布。运维端点默认关闭；
+配置 `ops_auth_token_file` 后 `/metrics` 等全部路径要求 Bearer 认证，`ops_tls_cert`/
+`ops_tls_key` 提供 HTTPS。它同时提供 `/healthz`、`/readyz`、需认证的 `/api/v1` 管理路由
+以及可选原生 `[otlp]` 导出；详见[运维指南](../guides/operations.md)、
 [配置](../guides/configuration.md)与[架构](../explanation/architecture.md#_5)。
 
 ### 订阅

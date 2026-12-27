@@ -7,6 +7,7 @@ pub(super) async fn persist_and_schedule(
     duration: Duration,
     deadline: time::Instant,
     allocation: StoreResult<u64>,
+    acl: Arc<dyn Acl>,
 ) -> StoreResult<()> {
     let id = match allocation {
         Ok(id) => id,
@@ -22,6 +23,7 @@ pub(super) async fn persist_and_schedule(
                 },
                 deadline,
                 SaveState::Volatile,
+                Some(acl),
             );
             return Err(error);
         }
@@ -51,7 +53,7 @@ pub(super) async fn persist_and_schedule(
             SaveState::Volatile
         }
     };
-    schedule(shared, record, deadline, state);
+    schedule(shared, record, deadline, state, Some(acl));
     saved
 }
 
@@ -60,6 +62,7 @@ pub(super) fn schedule(
     record: StoredWill,
     deadline: time::Instant,
     saved: SaveState,
+    acl: Option<Arc<dyn Acl>>,
 ) {
     let client_id = record.identity.client_id.clone();
     let record = Arc::new(record);
@@ -72,6 +75,7 @@ pub(super) fn schedule(
             routed: false,
             saved,
             deadline,
+            acl,
             _cancel: cancel,
         },
     );

@@ -27,6 +27,7 @@ async fn route(shared: &Arc<BrokerShared>) {
     let identity = Identity {
         principal: "anonymous".into(),
         client_id: "sender".into(),
+        groups: Vec::new(),
     };
     super::super::routing::fanout(
         shared,
@@ -207,6 +208,7 @@ fn metric_store_failure_is_counted_without_a_publish_write() {
         let identity = Identity {
             principal: "anonymous".into(),
             client_id: "failure".into(),
+            groups: Vec::new(),
         };
         let result = super::super::actions::apply(
             actions,

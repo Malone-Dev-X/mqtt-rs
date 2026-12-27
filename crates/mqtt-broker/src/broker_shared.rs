@@ -55,6 +55,12 @@ pub struct BrokerShared {
     pub auth: Arc<dyn Authenticator>,
     /// ACL active at startup (kept for API compatibility; runtime lookups use policy snapshot).
     pub acl: Arc<dyn Acl>,
+    /// Explicitly injected global authenticator; persists across reloads and overrides config files.
+    pub(crate) injected_global_auth: Option<Arc<dyn Authenticator>>,
+    /// Explicitly injected global ACL; persists across reloads and overrides config files.
+    pub(crate) injected_global_acl: Option<Arc<dyn Acl>>,
+    /// Explicitly injected per-listener authenticators; persist across reloads.
+    pub(crate) injected_listener_auth: std::collections::HashMap<String, Arc<dyn Authenticator>>,
     listener_security: std::sync::RwLock<RuntimeSecurity>,
     tls_slots:
         std::sync::RwLock<std::collections::HashMap<String, mqtt_transport::TlsAcceptorSlot>>,

@@ -13,6 +13,7 @@
 //! Generate entries with `mqtt auth-hash`. A legacy plaintext `password` field is
 //! rejected so the file can be regenerated. Use `chmod 600`; never commit it.
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -29,6 +30,7 @@ pub struct AuthEntry {
     salt: Vec<u8>,
     iterations: u32,
     hash: Vec<u8>,
+    groups: Vec<String>,
 }
 
 /// `--auth-file` credentials: exact per-user credential matching.
@@ -57,6 +59,14 @@ impl Authenticator for UserListAuth {
             None => AuthResult::Reject,
         }
     }
+
+    fn identity_groups(&self, _connect: &Connect, principal: &str) -> Vec<String> {
+        self.users
+            .iter()
+            .find(|entry| entry.user == principal)
+            .map(|entry| entry.groups.clone())
+            .unwrap_or_default()
+    }
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -73,6 +83,8 @@ struct ProfileEntry {
     /// Legacy plaintext password field. Its presence is a hard error so the
     /// file is regenerated with `mqtt auth-hash` (salted hash, no plaintext).
     password: Option<String>,
+    #[serde(default)]
+    groups: Vec<String>,
 }
 
 /// Read and parse `--auth-file` (unreadable path / invalid JSON → typed `BrokerError`).
@@ -123,11 +135,23 @@ impl ProfileEntry {
         if hash.is_empty() {
             return Err(self.malformed());
         }
+        let mut seen = HashSet::with_capacity(self.groups.len());
+        for group in &self.groups {
+            if group.is_empty() || group.trim() != group || !seen.insert(group.as_str()) {
+                return Err(BrokerError::Protocol(
+                    BrokerProtocolError::AuthFileInvalidGroup {
+                        user: self.user.clone(),
+                        group: group.clone(),
+                    },
+                ));
+            }
+        }
         Ok(AuthEntry {
             user: self.user.clone(),
             salt,
             iterations: self.iterations.unwrap_or(AUTH_HASH_ITERATIONS),
             hash,
+            groups: self.groups.clone(),
         })
     }
 

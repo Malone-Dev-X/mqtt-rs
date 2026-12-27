@@ -7,6 +7,8 @@ pub(super) fn private_protocol(error: &mqtt_broker::BrokerProtocolError) -> bool
         E::AclFileRead(_)
             | E::AclFileJson(_)
             | E::AclFileDuplicatePrincipal
+            | E::AclFileDuplicateGroup
+            | E::AclFileInvalidGroupName
             | E::AclFileInvalidPublishFilter
             | E::AclFileInvalidSubscribeFilter
             | E::InvalidReloadConfig
@@ -39,6 +41,8 @@ impl Presenter<'_> {
             // The CLI always opts out of the library guard for its dev path, so this arm is
             // defensive; reuse the existing production-unsafe wording.
             E::UnsafeListener => self.text("cli-broker-unsafe"),
+            E::Ops(v) => self.detail("cli-ops-error", v),
+            E::Otlp(v) => self.detail("cli-otlp-error", v),
         }
     }
 
@@ -60,6 +64,8 @@ impl Presenter<'_> {
             E::MalformedConnectFrame => "cli-broker-connect-frame",
             E::AclFileRead(_) | E::AclFileJson(_) => "cli-acl-file-generic",
             E::AclFileDuplicatePrincipal => "cli-acl-file-duplicate",
+            E::AclFileDuplicateGroup => "cli-acl-file-duplicate-group",
+            E::AclFileInvalidGroupName => "cli-acl-file-invalid-group",
             E::AclFileInvalidPublishFilter => "cli-acl-file-publish-filter",
             E::AclFileInvalidSubscribeFilter => "cli-acl-file-subscribe-filter",
             E::InvalidReloadConfig => "cli-broker-invalid-reload",
@@ -80,6 +86,7 @@ impl Presenter<'_> {
             }
             E::AuthFileLegacyPlaintext { .. } => "cli-auth-file-legacy",
             E::AuthFileMalformedEntry { .. } => "cli-auth-file-malformed",
+            E::AuthFileInvalidGroup { .. } => "cli-auth-file-invalid-group",
             E::StoredOutboundMissingPacketId => "cli-broker-stored-packet-id",
             E::StoredOutboundExceedsBudget => "cli-broker-stored-budget",
             E::SessionSetupTimeout => "cli-broker-session-setup-timeout",
@@ -106,6 +113,9 @@ impl Presenter<'_> {
         match error {
             mqtt_broker::BrokerBuilderError::MissingRouter => self.text("cli-builder-router"),
             mqtt_broker::BrokerBuilderError::MissingConfig => self.text("cli-builder-config"),
+            mqtt_broker::BrokerBuilderError::UnknownListener(v) => {
+                self.detail("cli-builder-unknown-listener", v)
+            }
             mqtt_broker::BrokerBuilderError::Opaque(v) => self.detail("cli-builder-detail", v),
         }
     }

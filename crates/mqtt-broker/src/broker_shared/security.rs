@@ -27,11 +27,12 @@ impl RuntimeSecurity {
         config: &BrokerConfig,
         global_auth: &Arc<dyn Authenticator>,
         global_acl: &Arc<dyn Acl>,
+        injected_listeners: &HashMap<String, Arc<dyn Authenticator>>,
     ) -> Result<Self, BrokerError> {
         let mut listeners = HashMap::with_capacity(config.listeners.len());
         for listener in &config.listeners {
             let entry = config.listener_security.get(listener);
-            let auth = listener_auth(entry, global_auth)?;
+            let auth = listener_auth(listener, entry, global_auth, injected_listeners)?;
             listeners.insert(
                 listener.clone(),
                 ListenerRuntimeSecurity {
@@ -58,9 +59,14 @@ impl RuntimeSecurity {
 }
 
 fn listener_auth(
+    listener: &str,
     entry: Option<&ListenerSecurityConfig>,
     global_auth: &Arc<dyn Authenticator>,
+    injected_listeners: &HashMap<String, Arc<dyn Authenticator>>,
 ) -> Result<Arc<dyn Authenticator>, BrokerError> {
+    if let Some(injected) = injected_listeners.get(listener) {
+        return Ok(Arc::clone(injected));
+    }
     let Some(entry) = entry else {
         return Ok(Arc::clone(global_auth));
     };
@@ -77,14 +83,28 @@ pub(crate) type LoadedGlobalSecurity = (Arc<dyn Authenticator>, Arc<dyn Acl>);
 
 pub(crate) fn load_global_security(
     config: &BrokerConfig,
+    injected_auth: Option<&Arc<dyn Authenticator>>,
+    injected_acl: Option<&Arc<dyn Acl>>,
 ) -> Result<LoadedGlobalSecurity, BrokerError> {
-    let auth: Arc<dyn Authenticator> = match &config.auth_file {
-        Some(path) => crate::auth_file::load_auth_file(Path::new(path))?,
-        None => Arc::new(AllowAllAuth),
+    let auth: Arc<dyn Authenticator> = if let Some(auth) = injected_auth {
+        Arc::clone(auth)
+    } else {
+        match &config.auth_file {
+            Some(path) if !path.trim().is_empty() => {
+                crate::auth_file::load_auth_file(Path::new(path))?
+            }
+            _ => Arc::new(AllowAllAuth),
+        }
     };
-    let acl: Arc<dyn Acl> = match &config.acl_file {
-        Some(path) => Arc::new(crate::acl_file::load_acl_file(Path::new(path))?),
-        None => Arc::new(AllowAllAcl),
+    let acl: Arc<dyn Acl> = if let Some(acl) = injected_acl {
+        Arc::clone(acl)
+    } else {
+        match &config.acl_file {
+            Some(path) if !path.trim().is_empty() => {
+                Arc::new(crate::acl_file::load_acl_file(Path::new(path))?)
+            }
+            _ => Arc::new(AllowAllAcl),
+        }
     };
     Ok((auth, acl))
 }
@@ -168,9 +188,23 @@ impl BrokerShared {
         if config.listeners != self.config.listeners {
             return Err(invalid());
         }
-        config.validate().map_err(|_| invalid())?;
-        let (global_auth, global_acl) = load_global_security(config)?;
-        let next = RuntimeSecurity::new(config, &global_auth, &global_acl)?;
+        let injected: std::collections::HashSet<String> =
+            self.injected_listener_auth.keys().cloned().collect();
+        // Config validation still rejects unknown listener overrides.
+        config
+            .validate_with_injected_listeners(&injected)
+            .map_err(|_| invalid())?;
+        let (global_auth, global_acl) = load_global_security(
+            config,
+            self.injected_global_auth.as_ref(),
+            self.injected_global_acl.as_ref(),
+        )?;
+        let next = RuntimeSecurity::new(
+            config,
+            &global_auth,
+            &global_acl,
+            &self.injected_listener_auth,
+        )?;
         let mut tls_updates = Vec::new();
         {
             let slots = self.tls_slots.read().map_err(|_| invalid())?.clone();
@@ -187,5 +221,18 @@ impl BrokerShared {
             slot.install(prepared);
         }
         Ok(())
+    }
+}
+
+impl BrokerShared {
+    /// Library production guard, recognizing explicitly injected authenticators and ACLs.
+    pub(crate) fn is_production_safe(&self) -> bool {
+        let injected_listeners: std::collections::HashSet<String> =
+            self.injected_listener_auth.keys().cloned().collect();
+        self.config.is_production_safe_with_injected(
+            self.injected_global_auth.is_some(),
+            self.injected_global_acl.is_some(),
+            &injected_listeners,
+        )
     }
 }

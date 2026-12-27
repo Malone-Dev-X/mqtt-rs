@@ -14,14 +14,18 @@ pub(in crate::actor) async fn saved(
     thread.has_will(record).await
 }
 
-pub(super) async fn resolve(shared: &Arc<BrokerShared>, record: &StoredWill) -> StoreResult<()> {
+pub(super) async fn resolve(
+    shared: &Arc<BrokerShared>,
+    record: &StoredWill,
+    acl: Option<&Arc<dyn Acl>>,
+) -> StoreResult<()> {
     let thread = shared
         .recovery_db_thread()
         .ok_or_else(|| BrokerError::Store("joint Will store unavailable".into()))?;
     if !thread.has_will(record).await? {
         return Ok(());
     }
-    let targets = match plan(shared, record).await {
+    let targets = match plan(shared, record, acl).await {
         Ok(targets) => targets,
         Err(error @ BrokerError::AclDenied(_)) => {
             super::will_result(&record.identity, Err(error))?;
@@ -88,8 +92,20 @@ pub(in crate::actor) async fn boot(shared: &BrokerShared) -> StoreResult<u64> {
     Ok(*shared.pending_wills.boot.get().unwrap_or(&id))
 }
 
-async fn plan(shared: &BrokerShared, record: &StoredWill) -> StoreResult<Vec<WillTarget>> {
-    let publish = routing::prepare(shared, &record.identity, &record.message)?;
+async fn plan(
+    shared: &Arc<BrokerShared>,
+    record: &StoredWill,
+    acl: Option<&Arc<dyn Acl>>,
+) -> StoreResult<Vec<WillTarget>> {
+    let fallback;
+    let acl = match acl {
+        Some(acl) => acl,
+        None => {
+            fallback = shared.current_acl();
+            &fallback
+        }
+    };
+    let publish = routing::prepare_with_acl(shared, &record.identity, &record.message, acl)?;
     let mut matches = mqtt_router::RecipientBuffers::new();
     let mut targets = Vec::new();
     for r in routing::recipients(shared, &publish, &mut matches, &record.identity.client_id) {

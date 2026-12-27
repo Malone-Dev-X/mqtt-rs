@@ -36,9 +36,11 @@ including the same live `$SYS` values and recorded `mqtt_*` series (labels prese
 | `$SYS/broker/bytes/sent` | `mqtt_sys_bytes_sent_total` |
 
 The metrics endpoint reads live broker state, whereas `$SYS` messages are published on the
-periodic system-topic interval. The HTTP endpoint is disabled by default, plaintext, and
-unauthenticated; bind loopback or a trusted network. It also serves `/healthz` and
-`/readyz`; see [configuration](../guides/configuration.md) and
+periodic system-topic interval. The operations endpoint is disabled by default; configure
+`ops_auth_token_file` to require Bearer authentication on `/metrics` and other paths, and
+`ops_tls_cert`/`ops_tls_key` for HTTPS. It also serves `/healthz`, `/readyz`, authenticated
+`/api/v1` management routes, and optional native `[otlp]` export; see
+[operations](../guides/operations.md), [configuration](../guides/configuration.md), and
 [architecture](../explanation/architecture.md#observability).
 
 ### Subscribe

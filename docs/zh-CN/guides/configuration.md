@@ -18,9 +18,10 @@ status: new
 
 向 `mqtt broker` 传入 `--config broker.toml`。缺失字段采用 `BrokerConfig::default()`。
 命令行显式给出的 `--listen`、`--max-clients`、`--max-packet-size`、`--auth-file`、
-`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca`、`--publish-rate-limit-*`
-与 `--ops-listen` 会覆盖对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用
-`require_auth`。配置在绑定任何监听器前校验。
+`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca`、`--publish-rate-limit-*`、
+`--ops-listen`、`--ops-auth-token-file`、`--ops-tls-cert` 与 `--ops-tls-key` 会覆盖
+对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用 `require_auth`。`[otlp]`
+仅通过 TOML 配置。配置在绑定任何监听器前校验。
 
 持续时间字段必须使用包含 `secs` 和 `nanos` 的 TOML 内联表，不能写成整数。
 
@@ -52,8 +53,22 @@ tls_client_ca = "./certs/ca.crt"
 auth_file = "./users.json"
 acl_file = "./acl.json"
 require_auth = true
-# ops_listen = "127.0.0.1:9090"  # 启用 HTTP /metrics、/healthz 与 /readyz
+# ops_listen = "127.0.0.1:9090"  # 启用 /metrics、/healthz、/readyz 与 /api/v1
+# ops_auth_token_file = "./ops-token"  # Bearer 令牌保护全部运维路径
+# ops_tls_cert = "./certs/ops.crt"  # 运维 HTTPS 证书与私钥对
+# ops_tls_key = "./certs/ops.key"
 # store_backend = { redb = "data.mqtt.redb" }  # 需启用 redb-store feature
+
+# [otlp]  # 启动期原生 OTLP/HTTP protobuf 导出
+# endpoint = "http://127.0.0.1:4318"
+# service_name = "mqtt-rs"
+# metrics = true
+# logs = true
+# traces = true
+# export_interval = { secs = 10, nanos = 0 }
+# timeout = { secs = 10, nanos = 0 }
+# headers = { "authorization" = "Bearer <token>" }
+# tls_ca = "./certs/otel-ca.pem"
 ```
 
 | 字段 | 默认值 | 含义 |
@@ -79,23 +94,58 @@ require_auth = true
 | `tls_cert`、`tls_key` | 省略 | `mqtts`／`wss` 服务端证书与私钥；须同时提供。 |
 | `tls_client_ca` | 省略 | 双向 TLS 客户端 CA PEM；须配合证书／私钥使用。 |
 | `require_auth` | `false` | 认证开关；生产安全配置必须启用。 |
-| `auth_file` | 省略 | 哈希格式 `--auth-file` 凭据 JSON；非空路径会启用认证。 |
-| `acl_file` | 省略 | 全局按主体配置发布／订阅权限的 ACL JSON；支持 `allowlist`（默认）与 `denylist` 模式，拒绝规则优先。 |
+| `auth_file` | 省略 | 哈希格式 `--auth-file` 凭据 JSON；非空路径会启用认证；条目可带可选 `groups` 参与用户组 ACL。 |
+| `acl_file` | 省略 | 包含 `principals` 与/或 `groups` 规则的全局 ACL JSON；支持 `allowlist`（默认）与 `denylist` 模式，拒绝规则优先。 |
 | `listener_security` | 省略 | 按监听器 URI 索引的认证／TLS 覆盖表（`require_auth`、`auth_file`、`tls_cert`、`tls_key`、`tls_client_ca`）；未设字段继承全局值，ACL 始终全局。 |
 | `expiry_sweep_interval` | `{ secs = 30, nanos = 0 }` | 后台会话／离线／保留消息过期清理周期；必须大于 0。 |
 | `worker_threads` | `0` | Tokio 工作线程数；0 使用系统默认值；`--workers` 覆盖运行时线程数。 |
 | `store_backend` | `"memory"` | `"memory"` 或 `{ redb = "path" }`；redb 需启用 `redb-store` feature。 |
 | `publish_rate_limit_per_conn` | 省略 | 每连接入站 PUBLISH 限速（条/秒）；省略或 0 表示关闭。 |
 | `publish_rate_limit_global` | 省略 | 全局入站 PUBLISH 限速（条/秒）；省略或 0 表示关闭。 |
-| `ops_listen` | 省略 | 可选 HTTP 运维监听地址（`IP:port`），提供 `/metrics`、`/healthz` 与 `/readyz`；启用时会安装 metrics 记录器。该端点使用明文且无鉴权：仅应绑定回环或受信网络。 |
+| `ops_listen` | 省略 | 可选运维监听地址（`IP:port`），提供 `/metrics`、`/healthz`、`/readyz` 与需认证的 `/api/v1/*`；启用时会安装 metrics 记录器。 |
+| `ops_auth_token_file` | 省略 | Bearer 令牌文件；设置后所有运维路径要求 `Authorization: Bearer <token>`；未配置令牌时管理 API 关闭。 |
+| `ops_tls_cert`、`ops_tls_key` | 省略 | 运维 HTTPS 证书与私钥路径；须同时提供。 |
+| `otlp` | 省略 | 可选原生 OTLP/HTTP protobuf 导出表（`endpoint`、`service_name`、`metrics`/`logs`/`traces`、`export_interval`、`timeout`、`headers`、`tls_ca`）；默认关闭且为启动期配置。 |
 | `allow_insecure_listener` | `false` | 库层监听守卫的显式豁免；CLI 在自身 `--production`／警告检查后设置它。 |
 
-无效的资源上限、缺失服务端证书／私钥配对、无效的 `ops_listen` 地址、无法绑定的运维端口
-或不安全的 `--production` 配置都会在 MQTT 监听器开始服务前失败。启用
-`ops_listen`／`--ops-listen` 即使未提供 `--metrics` 也会安装 `SnapshotRecorder`；
-`--metrics` 单独使用仍只保留周期日志快照，不启动 HTTP。运维端点使用明文且无内建鉴权，
-仅应限制在回环或受信网络；它默认关闭，且不会放宽 MQTT 的 `--production` 检查。
-凭据格式与生产守卫见[认证与 TLS](auth-tls.md)、[CLI](cli.md)和[安全态势](../explanation/security-posture.md)。
+无效的资源上限、缺失服务端证书／私钥配对、无效 OTLP 字段、不可读 OTLP CA 材料、
+无效或缺失的运维令牌文件、无效运维 TLS 材料、无法绑定的运维端口或不安全的
+`--production` 配置都会在 MQTT 监听器开始服务前失败。启用 `ops_listen`／`--ops-listen`
+或 OTLP 指标时，即使未提供 `--metrics` 也会安装 `SnapshotRecorder`；`--metrics` 单独
+使用仍只保留周期日志快照，不启动 HTTP。运维端点默认关闭；配置令牌后保护全部路径并启用
+管理 API；`--production` 要求非回环运维地址同时具备令牌与 HTTPS。详见[运维指南](operations.md)、
+[认证与 TLS](auth-tls.md)、[CLI](cli.md)和[安全态势](../explanation/security-posture.md)。
+
+可热重载的安全文件包括生效配置引用的全局与监听器 `auth_file`/`acl_file`/`tls_*`；
+变更经完整原子校验，失败时保留当前策略。`ops_*` 与 `[otlp]` 修改后需重启。
+
+#### 认证组与 ACL 角色
+
+认证文件用户条目支持可选 `"groups": ["ops", "dev"]` 数组；组名须非空、无首尾空白且
+不重复。自定义 `Authenticator` 可通过 `identity_groups` 返回组。ACL 文件同时支持主体与
+用户组条目：
+
+```json
+{
+  "principals": [
+    {"principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"]}
+  ],
+  "groups": [
+    {
+      "group": "ops",
+      "publish": ["shared/#"],
+      "subscribe": ["shared/#"],
+      "deny_publish": ["shared/secret/#"],
+      "deny_subscribe": ["shared/secret/#"]
+    }
+  ]
+}
+```
+
+主体与所有匹配组的规则合并；任意匹配的 `deny_*` 规则优先。缺失身份、未知组、重复名称、
+畸形过滤器、未知字段与无效模式均按拒绝处理。`allowlist` 需要显式匹配的允许规则；
+`denylist` 仅在身份匹配至少一个主体或组条目时允许未命中操作。共享订阅与 `$` 主题隔离
+沿用与仅主体 ACL 相同的过滤器覆盖规则。
 
 ### CLI 连接档案
 

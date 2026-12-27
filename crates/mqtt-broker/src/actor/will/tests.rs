@@ -7,6 +7,7 @@ fn stored(id: u64, client_id: &str, topic: &str) -> Result<StoredWill, Box<dyn s
         identity: Identity {
             client_id: client_id.into(),
             principal: "anonymous".into(),
+            groups: Vec::new(),
         },
         message: mqtt_proto::Message::new(
             mqtt_proto::TopicName::new(topic)?,
@@ -49,7 +50,7 @@ async fn durable_acl_denial_cancels_only_its_own_will() -> Result<(), Box<dyn st
         3,
     );
     // A rejected publication cancels only the current owner's record and leaves no durable effect.
-    commit::resolve(&shared, &record).await?;
+    commit::resolve(&shared, &record, None).await?;
     let wills = shared.sessions.list_wills()?;
     assert!(!wills.iter().any(|will| will.identity.client_id == "owner"));
     assert!(
@@ -62,7 +63,7 @@ async fn durable_acl_denial_cancels_only_its_own_will() -> Result<(), Box<dyn st
     let store = shared.recovery_db().ok_or("missing joint store")?;
     assert!(store.notification_batch(None, 128)?.is_empty());
     // The cancelled record cannot be resolved a second time.
-    commit::resolve(&shared, &record).await?;
+    commit::resolve(&shared, &record, None).await?;
     drop(shared);
     std::fs::remove_file(path)?;
     std::fs::remove_file(acl_path)?;
@@ -87,6 +88,7 @@ async fn uncertain_schedules_resolve_saved_and_absent_records_without_duplicate_
             identity: Identity {
                 client_id: "owner".into(),
                 principal: "anonymous".into(),
+                groups: Vec::new(),
             },
             message: mqtt_proto::Message::new(
                 mqtt_proto::TopicName::new("state/test")?,
@@ -116,6 +118,7 @@ async fn uncertain_schedules_resolve_saved_and_absent_records_without_duplicate_
             record.clone(),
             time::Instant::now(),
             SaveState::Uncertain,
+            None,
         );
         let mut replacement = record.clone();
         replacement.id += 1;
@@ -149,6 +152,7 @@ async fn uncertain_schedules_resolve_saved_and_absent_records_without_duplicate_
                 record.clone(),
                 time::Instant::now(),
                 SaveState::Durable,
+                None,
             );
             resolve_pending_will(&shared, "owner", false).await?;
             assert!(shared.sessions.list_wills()?.is_empty());
@@ -187,6 +191,7 @@ async fn failed_id_allocation_keeps_a_volatile_timer() -> Result<(), Box<dyn std
     let identity = Identity {
         client_id: "owner".into(),
         principal: "anonymous".into(),
+        groups: Vec::new(),
     };
     let publish = mqtt_proto::Message::new(
         mqtt_proto::TopicName::new("state/test")?,
@@ -201,7 +206,8 @@ async fn failed_id_allocation_keeps_a_volatile_timer() -> Result<(), Box<dyn std
             publish,
             Duration::from_secs(2),
             time::Instant::now() + Duration::from_secs(2),
-            Err(BrokerError::Store("allocation failed".into()))
+            Err(BrokerError::Store("allocation failed".into())),
+            shared.current_acl(),
         )
         .await
         .is_err()

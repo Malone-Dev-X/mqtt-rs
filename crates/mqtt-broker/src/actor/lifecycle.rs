@@ -176,6 +176,7 @@ pub(crate) fn recover_sessions(shared: &BrokerShared) -> StoreResult<()> {
             &Identity {
                 principal,
                 client_id: stored.client_id,
+                groups: Vec::new(),
             },
             true,
             &acl,

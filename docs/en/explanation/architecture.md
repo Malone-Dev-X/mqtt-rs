@@ -288,8 +288,9 @@ writes accept bytes only after the underlying sink is ready.
 
 ### Observability
 
-Tracing creates per-connection spans (`client_id`, `remote_addr`); payloads and
-credentials are not logged by default. Broker metrics use the `mqtt_` prefix:
+Tracing creates per-connection `mqtt.connection` spans (`client_id`, `remote`) and
+`ops.request` spans (`method`, `path`); payloads and credentials are not logged by
+default. Broker metrics use the `mqtt_` prefix:
 
 - `mqtt_publish_recv_total{qos}` counts application messages after publish ACL
   acceptance, including Wills. QoS 2 reaches this boundary at PUBREL; duplicate
@@ -332,33 +333,66 @@ Metrics assume one broker per recorder. Store snapshots can lag one sweep interv
 live gauges exclude disconnected durable exchanges. Offline eviction/expiry have
 separate storage behavior and are not inferred from the online refusal counter.
 
-The optional HTTP operations endpoint is configured with `BrokerConfig.ops_listen`
-(TOML `ops_listen`) or `--ops-listen <ADDR>` and is disabled by default. `mqtt_broker::ops::serve`
-runs a bounded HTTP/1.1 service (`8 KiB` header limit, 5-second per-connection deadline, at
-most 64 concurrent connections). `GET/HEAD /metrics` returns Prometheus text
+The optional operations endpoint is configured with `BrokerConfig.ops_listen`
+(TOML `ops_listen`) or `--ops-listen <ADDR>` and is disabled by default.
+`mqtt_broker::ops::serve` keeps the compatibility plaintext/no-token entry point (management
+disabled); `ops::serve_with_options` accepts `OpsOptions` for a bearer token and/or validated
+HTTPS material (`OpsTlsConfig`, redacted Debug). The service is bounded HTTP/1.1 (8 KiB header
+limit, 5-second per-connection/TLS-handshake deadline, at most 64 concurrent connections).
+When a token is configured, every path requires `Authorization: Bearer <token>` with
+constant-time comparison and returns JSON `401` plus `WWW-Authenticate: Bearer` on failure;
+without a token `/api/v1/*` returns JSON `403 management_disabled`. Token/Authorization values
+are never logged.
+
+Without authentication, `GET/HEAD /metrics` returns Prometheus text
 (`text/plain; version=0.0.4; charset=utf-8`) with recorded `mqtt_*` series grouped by `# TYPE`
-(counters, gauges, and histograms as summaries with `_count`/`_sum`) plus `$SYS` samples:
+(counters, gauges, histograms as summaries with `_count`/`_sum`) plus `$SYS` samples:
 `mqtt_sys_connections` (gauge), `mqtt_sys_messages_received_total`,
 `mqtt_sys_messages_sent_total`, `mqtt_sys_bytes_received_total`, and
-`mqtt_sys_bytes_sent_total`. `SnapshotRecorder` distinguishes series by metric name and labels;
-label values are escaped and output is sorted deterministically. `GET/HEAD /healthz` returns
-200 `ok`, and `GET/HEAD /readyz` returns 200 while running or 503 after
-`BrokerShared::request_shutdown()`. Unknown paths return 404, unsupported methods 405 with
-`Allow: GET, HEAD`, malformed requests 400, and all responses carry `Content-Length` and
-`Connection: close`. Enabling the endpoint through the CLI installs the metrics recorder
-without requiring `--metrics`; `--metrics` alone only logs periodic snapshots. The endpoint is
-plaintext and unauthenticated, so bind loopback or a trusted network; it does not relax the
-MQTT `--production` guard. The CLI stops the operations task during shutdown and releases its
-port.
+`mqtt_sys_bytes_sent_total`. `GET/HEAD /healthz` returns 200 `ok`; `/readyz` returns 200 while
+running or 503 after `BrokerShared::request_shutdown()`. Baseline unknown paths return 404,
+unsupported methods 405 with `Allow`, malformed requests 400, with `Content-Length` and
+`Connection: close`.
+
+Authenticated `/api/v1` routes return JSON envelopes with strict `limit` (1..=1000, default
+100) and `offset` pagination: `/clients` lists active connections (sorted by `client_id`) and
+`DELETE /clients/{id}` sends MQTT 5 `0x98 AdministrativeAction`; `/sessions` enumerates stored
+sessions through off-thread storage reads and `DELETE /sessions/{id}` removes only offline
+sessions under an admission lease (`409 session_online` while active), clearing stored session,
+offline queue, exchanges, and routes; `/retained` lists metadata without payloads and
+`DELETE /retained?topic=...` removes one retained topic and releases quota. Errors use stable
+JSON codes (400/401/403/404/405/409/500).
+
+Native OTLP export is configured by `BrokerConfig.otlp` (`[otlp]`, disabled by default):
+`mqtt_broker::otlp::PreparedOtlp` validates HTTPS CA material and connection setup before
+listeners bind; `start` spawns the background export loop, registers the global tracing capture
+layer (`capture_layer`), and returns an `OtlpRuntime` whose bounded shutdown flushes queued
+logs/traces. The loop snapshots `SnapshotRecorder` plus live `$SYS` counters and POSTs OTLP
+protobuf (`application/x-protobuf`) to `<endpoint>/v1/metrics`, `/v1/logs`, `/v1/traces` with
+configured headers and timeout. Metrics preserve labels and cumulative counters; logs map
+sanitized tracing events; traces export connection/ops spans. Export queues are bounded
+(2048 records each), failures are logged without credentials and retried next interval, and
+do not block MQTT or health endpoints. Enabling OTLP metrics installs the metrics recorder
+without requiring `--metrics`/`--ops-listen`; `[otlp]` and ops settings are startup-only.
 
 ### Extension points
 
 - Clustering/cross-node routing/rules: `Router`'s `Recipient` abstraction and storage traits.
 - QUIC: reserved transport extension point; not implemented.
 - WS/WSS listeners: `Listener` and MQTT subprotocol validation exist; authentication follows broker configuration.
-- Authentication files: `Authenticator`/`Acl`; default builder allows all, CLI can load users,
-  and the safety guard requires explicit auth plus TLS or loopback. The default listener set is
-  loopback (`mqtt://127.0.0.1:1883`), and the library entry points `accept_loop` /
-  `accept_loop_tls` refuse a non-production-safe configuration with
-  `BrokerError::UnsafeListener` unless `BrokerConfig::allow_insecure_listener` is set for
-  local development.
+- Authentication files: `Authenticator`/`Acl`; auth files may carry `groups`, custom
+  authenticators can supply groups through `identity_groups`, and ACL files define merged
+  principal/group rules with deny precedence and fail-closed validation. `BrokerSharedBuilder`
+  supports global `.auth`/`.acl` and per-listener `.listener_auth` injection that survives
+  `apply_reload`; unknown listener keys fail build. The safety guard recognizes injected
+  sources and requires explicit auth plus TLS or loopback. The default listener set is loopback
+  (`mqtt://127.0.0.1:1883`), and `accept_loop`/`accept_loop_tls` refuse non-production-safe
+  configurations with `BrokerError::UnsafeListener` unless
+  `BrokerConfig::allow_insecure_listener` is set for local development.
+- Security reload: `BrokerShared::apply_reload` validates and prepares global/listener auth,
+  ACL, and TLS material atomically; the CLI watches TOML and dependency-file contents and keeps
+  the previous policy/acceptor on any failure. Existing connections keep captured policy.
+- Native OTLP/HTTP/Rust tracing: `otlp::capture_layer()` feeds the process-global runtime;
+  `PreparedOtlp`/`OtlpRuntime` own bounded export and shutdown.
+- Management HTTP: `ops::serve_with_options` with `OpsOptions`/`OpsTlsConfig` exposes JSON
+  management routes; `RetainedStore::list()` supports metadata enumeration including `$` topics.

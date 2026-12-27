@@ -43,6 +43,7 @@ fn persistent_online_queue_obeys_storage_limits_and_metrics() {
                     &Identity {
                         principal: "anonymous".into(),
                         client_id: "sender".into(),
+                        groups: Vec::new(),
                     },
                     &Message::new(
                         TopicName::new("queue/data").unwrap(),

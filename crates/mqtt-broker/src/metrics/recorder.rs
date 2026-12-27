@@ -57,6 +57,26 @@ struct Value {
     histogram_sum: Mutex<f64>,
 }
 
+/// Metric series kind used by the OTLP exporter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MetricSeriesKind {
+    /// Monotonic cumulative counter.
+    Counter,
+    /// Instantaneous gauge.
+    Gauge,
+    /// Summary-style histogram with count and sum.
+    Histogram,
+}
+
+/// One labelled metric series with its current snapshot.
+#[derive(Debug, Clone)]
+pub(crate) struct MetricSeries {
+    pub(crate) name: String,
+    pub(crate) labels: Vec<(String, String)>,
+    pub(crate) kind: MetricSeriesKind,
+    pub(crate) snapshot: MetricSnapshot,
+}
+
 /// A single metric series' observed state.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MetricSnapshot {
@@ -106,6 +126,28 @@ impl SnapshotRecorder {
                         histogram_sum: *value.histogram_sum.lock(),
                     },
                 )
+            })
+            .collect()
+    }
+
+    pub(crate) fn series(&self) -> Vec<MetricSeries> {
+        let values = self.inner.values.lock();
+        values
+            .iter()
+            .map(|(key, value)| MetricSeries {
+                name: key.name.clone(),
+                labels: key.labels.clone(),
+                kind: match value.kind {
+                    MetricKind::Counter => MetricSeriesKind::Counter,
+                    MetricKind::Gauge => MetricSeriesKind::Gauge,
+                    MetricKind::Histogram => MetricSeriesKind::Histogram,
+                },
+                snapshot: MetricSnapshot {
+                    counter: value.counter.load(Ordering::Relaxed),
+                    gauge: *value.gauge.lock(),
+                    histogram_records: value.histogram_records.load(Ordering::Relaxed),
+                    histogram_sum: *value.histogram_sum.lock(),
+                },
             })
             .collect()
     }

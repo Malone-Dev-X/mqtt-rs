@@ -20,7 +20,6 @@ pub fn default_shared(config: BrokerConfig) -> Result<Arc<BrokerShared>, BrokerE
 }
 
 fn configured_builder(config: BrokerConfig) -> Result<BrokerSharedBuilder, BrokerError> {
-    let (auth, acl) = super::security::load_global_security(&config)?;
     let retained_limits = RetainedLimits {
         max_entries: config.retained_max_entries,
         max_bytes: config.retained_max_bytes,
@@ -29,9 +28,7 @@ fn configured_builder(config: BrokerConfig) -> Result<BrokerSharedBuilder, Broke
         .router(Arc::new(Router::new(SharedStrategy::RoundRobin)))
         .retained(Arc::new(InMemoryRetainedStore::with_limits(
             retained_limits,
-        )))
-        .auth(auth)
-        .acl(acl))
+        ))))
 }
 
 /// Construct shared state using `config.store_backend` (ADR-0012).

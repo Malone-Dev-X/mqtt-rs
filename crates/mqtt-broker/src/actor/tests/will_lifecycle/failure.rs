@@ -56,6 +56,7 @@ async fn retrying_listener_recovery_only_deletes_the_routed_will() {
         identity: crate::auth::Identity {
             client_id: "will-owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: mqtt_proto::Message::new(will.topic, will.payload, will.qos).retain(true),
         deadline: Instant::now(),

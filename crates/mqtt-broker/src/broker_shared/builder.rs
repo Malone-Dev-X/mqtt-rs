@@ -1,5 +1,6 @@
 //! Injectable dependencies, storage observation, and initial session recovery.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicU64;
@@ -28,6 +29,7 @@ impl BrokerShared {
             retained: None,
             auth: None,
             acl: None,
+            listener_auth: HashMap::new(),
             sys_messages_recv: AtomicU64::new(0),
             sys_messages_sent: AtomicU64::new(0),
             sys_bytes_recv: AtomicU64::new(0),
@@ -46,6 +48,7 @@ pub struct BrokerSharedBuilder {
     retained: Option<Arc<dyn RetainedStore>>,
     auth: Option<Arc<dyn Authenticator>>,
     acl: Option<Arc<dyn Acl>>,
+    listener_auth: HashMap<String, Arc<dyn Authenticator>>,
     sys_messages_recv: AtomicU64,
     sys_messages_sent: AtomicU64,
     sys_bytes_recv: AtomicU64,
@@ -102,6 +105,21 @@ impl BrokerSharedBuilder {
         self
     }
 
+    /// Supply an explicit per-listener authenticator.
+    ///
+    /// The key must match an entry in [`BrokerConfig::listeners`]. An injected authenticator
+    /// takes precedence over the listener's configured `auth_file` and the global authenticator,
+    /// and remains active across configuration reloads.
+    #[must_use]
+    pub fn listener_auth(
+        mut self,
+        listener: impl Into<String>,
+        auth: Arc<dyn Authenticator>,
+    ) -> Self {
+        self.listener_auth.insert(listener.into(), auth);
+        self
+    }
+
     /// Build the shared state (`Router` is required; other dependencies default to in-memory storage/allow-all).
     ///
     /// # Errors
@@ -113,10 +131,20 @@ impl BrokerSharedBuilder {
         let config = self
             .config
             .ok_or(BrokerError::Builder(BrokerBuilderError::MissingConfig))?;
+        if let Some(unknown) = self
+            .listener_auth
+            .keys()
+            .find(|listener| !config.listeners.contains(listener))
+        {
+            return Err(BrokerError::Builder(BrokerBuilderError::UnknownListener(
+                unknown.clone(),
+            )));
+        }
+        let injected_listeners: HashSet<String> = self.listener_auth.keys().cloned().collect();
         // Validate before any constructor can panic on a zero-sized channel,
         // semaphore or timer interval.
         config
-            .validate()
+            .validate_with_injected_listeners(&injected_listeners)
             .map_err(|error| BrokerError::Builder(BrokerBuilderError::Opaque(error.to_string())))?;
         let off_thread = crate::store_offthread::off_thread_for(&config);
         let sessions = Arc::new(crate::store::observed::Observed(
@@ -134,13 +162,10 @@ impl BrokerSharedBuilder {
         let off =
             crate::store_offthread::OffStores::new(off_thread, messages.clone(), retained.clone());
         let publish_rate = config.publish_rate_limit_global.unwrap_or(0) as u64;
-        let global_auth = self
-            .auth
-            .unwrap_or_else(|| Arc::new(crate::auth::AllowAllAuth));
-        let global_acl = self
-            .acl
-            .unwrap_or_else(|| Arc::new(crate::auth::AllowAllAcl));
-        let runtime = super::RuntimeSecurity::new(&config, &global_auth, &global_acl)?;
+        let (global_auth, global_acl) =
+            super::security::load_global_security(&config, self.auth.as_ref(), self.acl.as_ref())?;
+        let runtime =
+            super::RuntimeSecurity::new(&config, &global_auth, &global_acl, &self.listener_auth)?;
         let shared = BrokerShared {
             shutdown: tokio::sync::watch::channel(false).0,
             connection_slots: Arc::new(tokio::sync::Semaphore::new(config.max_clients)),
@@ -160,6 +185,9 @@ impl BrokerSharedBuilder {
             publish_rate_limiter: Mutex::new(crate::rate_limit::TokenBucket::new(publish_rate)),
             auth: global_auth,
             acl: global_acl,
+            injected_global_auth: self.auth,
+            injected_global_acl: self.acl,
+            injected_listener_auth: self.listener_auth,
             listener_security: std::sync::RwLock::new(runtime),
             tls_slots: std::sync::RwLock::new(std::collections::HashMap::new()),
             sys_messages_recv: self.sys_messages_recv,

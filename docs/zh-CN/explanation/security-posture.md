@@ -95,21 +95,40 @@ status: new
 - 库入口 `accept_loop`／`accept_loop_tls` 施加同一守卫：非 production-safe 配置会返回
   `BrokerError::UnsafeListener`，除非置 `BrokerConfig.allow_insecure_listener`（仅限本地开发
   与测试）；CLI 在其（已警告的）开发路径自行置位。
-- 可选 HTTP 运维端点（`ops_listen`／`--ops-listen`）使用明文且无鉴权。它默认关闭，且不会
-  放宽 MQTT 生产安全守卫；仅应绑定回环或受信网络。
+- 可选运维端点（`ops_listen`／`--ops-listen`）默认关闭。配置 `ops_auth_token_file` 后所有
+  路径要求常量时间 Bearer 认证，并启用 `/api/v1` 管理 API；未配置令牌时管理路由返回
+  `403 management_disabled`。`ops_tls_cert`/`ops_tls_key` 提供 HTTPS。`--production` 下
+  非回环运维地址必须同时配置令牌与 TLS。令牌/Authorization 值与 OTLP header 值不会写入
+  日志；管理响应不返回保留载荷或内部存储错误详情。
+- 原生 OTLP 导出（`[otlp]`）需显式启用且为启动期配置。HTTPS 使用内置根证书或配置的
+  `tls_ca` 校验证书（无跳过校验选项）；header 在 Debug/诊断中脱敏；捕获的日志/span 过滤
+  类凭据字段并使用有界队列，导出失败不阻塞 broker 流量或健康检查。
+- 认证文件可带可选 `groups`；ACL 文件合并主体与用户组规则且拒绝优先。缺失身份、未知组、
+  非法/重复名称与过滤器、未知字段均 fail-closed。自定义 `Authenticator::identity_groups`
+  为外部后端提供组；`BrokerSharedBuilder::auth`/`.acl`/`.listener_auth` 注入优先于文件配置、
+  重载后保留，并计入库级守卫的认证/ACL 来源（自定义 trait 实现仍是受信应用代码）。
+- CLI 与 broker 原子热重载 TOML 及全部引用的认证/ACL/TLS 依赖文件内容：完整校验后才切换
+  策略/TLS acceptor；任何无效/缺失文件都完整保留上一个有效策略，后续内容变化会自动重试。
+  已有连接保留其捕获的认证/ACL/TLS 策略。
 
 CLI 对外监听应使用 `--auth-file`、`--acl-file` 和 TLS，并启用 `--production`。回环监听可使用明文。
-此守卫检查声明的文件路径与监听配置，不会验证自定义 Rust trait 实现。
+基于文件的 CLI 守卫检查声明的文件、监听与运维配置；库构造器还可显式注入 Rust 认证/ACL 来源。
 
 认证与 mTLS 开关及历史测试证据：
 
-- `--auth-file <json>`：保存加盐迭代 SHA-256 凭据（`{"users":[{"user","salt","iterations","hash"}]}`，
-  由 `mqtt auth-hash` 生成），加载时含明文 `password` 的旧条目会被拒绝（`AuthFileLegacyPlaintext`）；
+- `--auth-file <json>`：保存加盐迭代 SHA-256 凭据（`{"users":[{"user","salt","iterations","hash","groups"?}]}`，
+  由 `mqtt auth-hash` 生成），加载时含明文 `password` 的旧条目与非法/重复组名会被拒绝
+  （`AuthFileLegacyPlaintext`、`AuthFileInvalidGroup`）；
   CLI 加载即置 `require_auth=true`（broker 内部 `BrokerShared.auth` = `UserListAuth`）；
   无凭据/错凭据 → v5 `NotAuthorized` / v3 `BadUserNamePassword`。认证档案须 `chmod 600` 并勿入仓库/日志；
   `auth-hash` 以命令行参数接收密码，避免将生产密钥留在 shell 历史中。
-- `--acl-file <json>`：格式为 `{ "principals": [{ "principal": "alice", "publish": ["sensors/alice/#"], "subscribe": ["sensors/alice/+"] }] }`。
-  principal 与认证用户名精确匹配；发布按 MQTT 过滤器匹配；订阅授权也是 MQTT 过滤器，
+- `--acl-file <json>`：格式包含 `principals` 与/或 `groups` 条目。例如
+  `{"principals":[{"principal":"alice","publish":["sensors/#"],"subscribe":["sensors/+"]}]}`
+  授予主体权限，而
+  `{"groups":[{"group":"ops","publish":["shared/#"],"deny_publish":["shared/secret/#"]}]}`
+  为用户组授予规则并带显式拒绝。
+  principal 与认证用户名精确匹配，所有匹配的身份组规则合并；任一拒绝规则命中即拒绝，既无
+  主体条目也无匹配组的身份始终拒绝。发布按 MQTT 过滤器匹配；订阅授权也是 MQTT 过滤器，
   按覆盖关系判定：请求匹配的主题必须全部被授权过滤器匹配，字符串相等仍允许。例如
   `sensors/#` 允许订阅 `sensors/+` 或 `sensors/room1/#`，不允许订阅 `#`；首层通配符不覆盖
   `$` 主题；有效的 `$share/<group>/<filter>` 请求按 `<filter>` 检查。缺少或未覆盖的授权
@@ -117,7 +136,11 @@ CLI 对外监听应使用 `--auth-file`、`--acl-file` 和 TLS，并启用 `--pr
 - `--tls-client-ca <pem>`：mTLS——broker 要求客户端出示由该 CA 签发且校验通过的证书
   （rustls `WebPkiClientVerifier` 默认 Deny 匿名客户端）；无/错证书在 TLS 握手阶段被拒。
 - 证据：`crates/mqtt-broker/tests/integration.rs::auth_file_accepts_valid_credentials` /
-  `auth_file_rejects_unauthenticated_connect`；`crates/mqtt-py/tests/test_tls.py`（4 用例，含无 client cert 零投递）。
+  `auth_file_rejects_unauthenticated_connect`、`injected_listener_auth_resolves_groups_and_enforces_group_acl`、
+  `reload_changes_new_connections_while_existing_connection_keeps_captured_policy`；
+  `crates/mqtt-broker/src/acl_file/tests.rs`、`crates/mqtt-broker/src/auth_file/tests.rs`、
+  `crates/mqtt-broker/tests/ops_http.rs`、`crates/mqtt-cli/tests/{ops,reload,observability}.rs`；
+  `crates/mqtt-py/tests/test_tls.py`（4 用例，含无 client cert 零投递）。
 
 ### 供应链与发布签名
 

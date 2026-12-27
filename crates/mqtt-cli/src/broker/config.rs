@@ -58,6 +58,15 @@ pub(crate) fn apply_cli_overrides(cfg: &mut BrokerConfig, args: &BrokerArgs) {
     if let Some(addr) = args.ops_listen {
         cfg.ops_listen = Some(addr);
     }
+    if let Some(path) = &args.ops_auth_token_file {
+        cfg.ops_auth_token_file = Some(path.to_string_lossy().into_owned());
+    }
+    if let Some(path) = &args.ops_tls_cert {
+        cfg.ops_tls_cert = Some(path.to_string_lossy().into_owned());
+    }
+    if let Some(path) = &args.ops_tls_key {
+        cfg.ops_tls_key = Some(path.to_string_lossy().into_owned());
+    }
 }
 
 /// Map the library's config validation failure to the specific CLI field.

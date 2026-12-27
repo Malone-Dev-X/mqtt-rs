@@ -69,7 +69,7 @@ async fn authorize<'a>(
         .validate_client_id()
         .map_err(|_| BrokerError::Protocol(BrokerProtocolError::InvalidClientId))?;
     let assigned_client_id = connect.client_id.is_empty();
-    let identity = Identity {
+    let mut identity = Identity {
         principal: connect
             .username
             .clone()
@@ -79,7 +79,10 @@ async fn authorize<'a>(
         } else {
             connect.client_id.clone()
         },
+        groups: Vec::new(),
     };
+    identity.groups =
+        crate::auth::normalize_groups(auth.identity_groups(connect, &identity.principal));
     let mut props = connack_properties(shared, connect, assigned_client_id, &identity.client_id);
     if !auth_data.is_empty() {
         let _ = props.insert(Property::AuthenticationData(auth_data));

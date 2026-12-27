@@ -7,6 +7,7 @@ fn record() -> Result<crate::StoredWill, Box<dyn std::error::Error>> {
         identity: crate::Identity {
             client_id: "owner".into(),
             principal: "alice".into(),
+            groups: Vec::new(),
         },
         message: Message::new(
             TopicName::new("will/test")?,

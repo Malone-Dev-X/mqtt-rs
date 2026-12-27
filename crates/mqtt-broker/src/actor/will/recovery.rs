@@ -33,7 +33,7 @@ async fn restore(shared: &Arc<BrokerShared>) -> StoreResult<()> {
             #[cfg(feature = "redb-store")]
             if shared.recovery_db().is_some() {
                 // redb will-commit resolution on the dedicated store thread (mechanism a).
-                super::commit::resolve(shared, &record).await?;
+                super::commit::resolve(shared, &record, None).await?;
                 continue;
             }
             match routing::recovered_deliveries(shared, &record).await {
@@ -54,6 +54,7 @@ async fn restore(shared: &Arc<BrokerShared>) -> StoreResult<()> {
                 record,
                 tokio::time::Instant::now() + remaining,
                 super::SaveState::Durable,
+                None,
             );
         }
     }

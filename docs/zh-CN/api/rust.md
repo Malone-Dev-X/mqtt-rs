@@ -44,7 +44,7 @@ asyncio 协程；配置、回调访问器、属性与 `events()` 保持同步。
 ### 示例
 
 - Rust：`crates/mqtt-client/examples/{basic_pubsub,event_pump,mqtt31}.rs`、
-  `crates/mqtt-broker/examples/{soak,retained_perf,enhanced_auth}.rs`。
+  `crates/mqtt-broker/examples/{soak,retained_perf,enhanced_auth,external_auth}.rs`。
 - Python：`examples/python/{sync_example,async_example,pub_sub_retain,pub_sub_lwt,pub_sub_shared,pub_sub_mqtt31,pub_sub_mqttv5,pub_sub_tls}.py`。
 - 互操作：`examples/interop_paho.py`、`examples/cli/quickstart.sh`、`examples/bench_mpub.sh`。
 - 完整清单、前置条件和运行方式见仓库 `examples/README.md`。
@@ -80,6 +80,22 @@ MQTT 3.1／3.1.1 组合在网络访问及工厂调用前拒绝增强认证。
 交换失败会结束连接。传输中断返回 `NotConnected`，关闭时也可能返回 `ShuttingDown`。
 丢弃 future 只会取消等待。
 
+### 用户组、外部认证器与热重载
+
+`Identity` 新增 `groups: Vec<String>`（1.0 前结构体字段变更：完整字面量须补充该字段；
+组在写入前去除空名称、排序并去重）。`Authenticator::identity_groups(&Connect, &str) -> Vec<String>`
+默认返回空，在首次认证成功后调用；`UserListAuth` 从认证文件可选 `groups` 填充。重认证不
+改变已捕获的组。
+
+`BrokerSharedBuilder::listener_auth(listener_uri, Arc<dyn Authenticator>)` 注入监听器级
+认证器并覆盖配置/全局认证器；`.auth`/`.acl` 注入全局策略。未知监听器键返回
+`BrokerBuilderError::UnknownListener`。注入来源优先于配置文件，在
+`BrokerShared::apply_reload` 后保留，并计入库级生产安全守卫。`BrokerProtocolError` 新增
+`AclFileDuplicateGroup`、`AclFileInvalidGroupName` 与 `AuthFileInvalidGroup`；
+`BrokerConfigError` 新增 `OpsTlsMaterialPair`、`OpsAuthTokenFile` 与 `Otlp*` 变体；
+`BrokerError` 新增 `Ops(String)` 与 `Otlp(String)`。CLI 校验与依赖文件热重载在
+`crates/mqtt-cli/src/broker.rs` 监听 TOML 以及认证/ACL/TLS 文件内容。
+
 ### 报文长度 API 与源码兼容性
 
 `Publish::encoded_len(version)` 计算完整 PUBLISH 长度；`Properties::encoded_len(version)`
@@ -104,20 +120,33 @@ Session 时须选择对应版本。`max_packet_size(max)` builder 和
 `SessionError` 和 `ClientError` 新增同名变体。下游穷举匹配和字段模式可能需要更新。
 CLI 与 Python 沿用已有错误／异常路径提供本地化诊断，行为见[资源上限与重连](../explanation/architecture.md#_5)。
 
-### 运维 HTTP API
+### 运维 HTTP API、管理 API 与原生 OTLP
 
-`BrokerConfig.ops_listen: Option<SocketAddr>`（默认 `None`；TOML `ops_listen`；CLI
-`--ops-listen <ADDR>`）配置可选 HTTP 运维地址。CLI 在启用该地址时即使没有 `--metrics`
-也会安装全局 metrics 记录器，并在 MQTT 监听器开始服务前绑定运维端口；无效地址与绑定失败
-会输出 stderr 诊断并终止启动。
+`BrokerConfig` 新增 `ops_listen: Option<SocketAddr>`（默认 `None`；TOML `ops_listen`；
+CLI `--ops-listen`）、`ops_auth_token_file`、`ops_tls_cert`、`ops_tls_key`（CLI
+`--ops-auth-token-file`、`--ops-tls-cert`、`--ops-tls-key`），以及 `otlp: Option<OtlpConfig>`
+（TOML `[otlp]`）。无效地址/配对、OTLP endpoint/header/CA 错误与不安全的 `--production`
+配置会在 MQTT 监听器启动前失败。ops TLS/令牌材料与 OTLP 配置为启动期配置。
 
-`mqtt_broker::ops::serve(listener, shared, recorder)` 通过有界 HTTP/1.1 提供
-`GET/HEAD /metrics`、`/healthz` 与 `/readyz`（请求头字节上限、每连接超时与并发上限）。
-`/metrics` 以 Prometheus 文本格式渲染已记录的 `mqtt_*` 序列与实时 `$SYS` 样本；
-`/healthz` 运行期间返回 200；`/readyz` 在 `BrokerShared::request_shutdown()` 后返回 503。
-该服务使用明文且无鉴权，仅应绑定回环或受信网络。调用方按 broker 生命周期启动并取消任务。
-未安装全局 `SnapshotRecorder` 的库调用方可传入 `SnapshotRecorder::new()`，健康检查与
-`$SYS` 样本仍可用。
+`mqtt_broker::ops::serve(listener, shared, recorder)` 保留明文/无令牌兼容入口（管理 API
+关闭）。`ops::serve_with_options(listener, shared, recorder, OpsOptions)` 支持 Bearer 令牌与
+经 `OpsTlsConfig`（`from_paths`/`from_pem`，Debug 脱敏；`OpsOptions` Debug 隐藏令牌）校验的
+TLS。配置令牌后所有路径要求常量时间 `Authorization: Bearer`；未配置时 `/api/v1/*` 返回 403
+`management_disabled`。需认证路由为 `GET/HEAD /api/v1/clients`、`DELETE
+/api/v1/clients/{id}`、`GET/HEAD /api/v1/sessions`、`DELETE /api/v1/sessions/{id}`、
+`GET/HEAD /api/v1/retained` 与 `DELETE /api/v1/retained?topic=...`，使用严格 `limit`/`offset`
+分页与稳定 JSON 错误码。管理端通过 off-thread 读取会话并以准入租约删除离线会话；保留元数据
+不返回载荷。`RetainedStore::list()` 枚举包含 `$` 主题的全部保留消息。
+`ops::load_auth_token_file` 校验令牌文件且不回显内容。`/metrics` 仍输出 Prometheus 文本，
+`/healthz`/`/readyz` 保持 200/503 契约。
+
+`mqtt_broker::otlp::PreparedOtlp::prepare(&OtlpConfig)` 校验运行时 CA/TLS 材料；
+`start(shared, recorder)` 启动有界 OTLP/HTTP protobuf 指标/日志/链路导出，注册全局
+`capture_layer()` tracing 捕获目标，并返回 `OtlpRuntime`，其 `shutdown()` 在有界超时内
+flush。指标快照已记录的 `mqtt_*` 与实时 `$SYS` 值并保留标签；日志/span 脱敏且队列有界。
+`OtlpConfig` 的 `Debug` 脱敏 header 值与 endpoint 内嵌凭据。Rustdoc 记录
+`mqtt_broker::otlp` 与 `OtlpConfig` 的成员细节。手写示例
+`crates/mqtt-broker/examples/external_auth.rs` 演示注入外部认证与组 ACL。
 
 `SnapshotRecorder::snapshot()` 的键是含排序标签的规范序列标识
 （`name{label="value",...}`），仅标签不同的序列保持独立。运维端点按 Prometheus 规则转义

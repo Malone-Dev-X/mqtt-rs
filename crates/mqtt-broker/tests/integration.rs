@@ -2366,6 +2366,7 @@ async fn acl_file_grants_configured_operations_and_denies_others() {
     let anonymous = Identity {
         principal: "anonymous".into(),
         client_id: "acl-file-check".into(),
+        groups: Vec::new(),
     };
     assert_eq!(
         backend_shared

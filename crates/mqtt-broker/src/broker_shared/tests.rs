@@ -58,6 +58,7 @@ fn both_factories_apply_auth_and_acl_profiles() -> TestResult {
         let identity = Identity {
             principal: "alice".into(),
             client_id: "factory".into(),
+            groups: Vec::new(),
         };
         assert_eq!(
             shared.acl.allow_publish(&identity, "safe/a"),
@@ -279,5 +280,146 @@ fn builder_restores_each_subscription_once() -> TestResult {
         .build()?;
     assert_eq!(acl.0.load(Ordering::Relaxed), 1);
     assert_eq!(shared.router.client_filters("saved"), ["safe/+"]);
+    Ok(())
+}
+
+struct ExternalAuth {
+    groups: Vec<String>,
+    deny_all: bool,
+}
+
+impl crate::auth::Authenticator for ExternalAuth {
+    fn authenticate(&self, connect: &Connect) -> crate::auth::AuthResult {
+        if self.deny_all || connect.username.as_deref() != Some("external") {
+            crate::auth::AuthResult::Reject
+        } else {
+            crate::auth::AuthResult::Allow
+        }
+    }
+
+    fn identity_groups(&self, _connect: &Connect, _principal: &str) -> Vec<String> {
+        self.groups.clone()
+    }
+}
+
+#[test]
+fn injected_listener_auth_overrides_config_and_survives_reload() -> TestResult {
+    let listener = "mqtt://127.0.0.1:18831";
+    let mut config = BrokerConfig {
+        listeners: vec![listener.into()],
+        allow_insecure_listener: true,
+        listener_security: std::collections::BTreeMap::from([(
+            listener.into(),
+            crate::config::ListenerSecurityConfig {
+                require_auth: Some(true),
+                auth_file: Some("missing-listener-auth.json".into()),
+                ..crate::config::ListenerSecurityConfig::default()
+            },
+        )]),
+        ..BrokerConfig::default()
+    };
+    let external: Arc<dyn crate::auth::Authenticator> = Arc::new(ExternalAuth {
+        groups: vec!["ops".into()],
+        deny_all: false,
+    });
+    let shared = BrokerShared::builder(config.clone())
+        .router(Arc::new(Router::new(SharedStrategy::RoundRobin)))
+        .listener_auth(listener, Arc::clone(&external))
+        .build()?;
+    let mut connect = Connect::new(ProtocolVersion::V311, "listener-ext");
+    connect.username = Some("external".into());
+    connect.password = Some(b"ignored".to_vec().into());
+    assert_eq!(
+        shared
+            .listener_security(Some(listener))
+            .0
+            .authenticate(&connect),
+        AuthResult::Allow
+    );
+    assert_eq!(
+        shared
+            .listener_security(Some(listener))
+            .0
+            .identity_groups(&connect, "external"),
+        vec!["ops".to_string()]
+    );
+
+    // Reload keeps the injected listener authenticator even while the config path stays missing.
+    shared.apply_reload(&config)?;
+    assert_eq!(
+        shared
+            .listener_security(Some(listener))
+            .0
+            .authenticate(&connect),
+        AuthResult::Allow
+    );
+
+    config.listeners.push("mqtt://127.0.0.1:18832".into());
+    assert!(shared.apply_reload(&config).is_err());
+    Ok(())
+}
+
+#[test]
+fn unknown_injected_listener_is_a_typed_builder_error() -> TestResult {
+    let error = BrokerShared::builder(BrokerConfig::default())
+        .router(Arc::new(Router::new(SharedStrategy::RoundRobin)))
+        .listener_auth(
+            "mqtt://127.0.0.1:19999",
+            Arc::new(ExternalAuth {
+                groups: Vec::new(),
+                deny_all: true,
+            }),
+        )
+        .build()
+        .err()
+        .ok_or("unknown listener accepted")?;
+    assert!(matches!(
+        error,
+        BrokerError::Builder(crate::BrokerBuilderError::UnknownListener(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn production_guard_recognizes_injected_auth_and_acl() -> TestResult {
+    let listener = "mqtt://127.0.0.1:18833";
+    let config = BrokerConfig {
+        listeners: vec![listener.into()],
+        require_auth: true,
+        ..BrokerConfig::default()
+    };
+    let shared = BrokerShared::builder(config)
+        .router(Arc::new(Router::new(SharedStrategy::RoundRobin)))
+        .auth(Arc::new(ExternalAuth {
+            groups: Vec::new(),
+            deny_all: true,
+        }))
+        .acl(Arc::new(crate::AllowAllAcl))
+        .listener_auth(
+            listener,
+            Arc::new(ExternalAuth {
+                groups: Vec::new(),
+                deny_all: false,
+            }),
+        )
+        .build()?;
+    // Loopback + injected auth + configured ACL path counts as production-safe.
+    assert!(shared.is_production_safe());
+
+    let unsafe_config = BrokerConfig {
+        listeners: vec!["mqtt://0.0.0.0:18834".into()],
+        require_auth: true,
+        acl_file: None,
+        ..BrokerConfig::default()
+    };
+    let shared = BrokerShared::builder(unsafe_config)
+        .router(Arc::new(Router::new(SharedStrategy::RoundRobin)))
+        .auth(Arc::new(ExternalAuth {
+            groups: Vec::new(),
+            deny_all: true,
+        }))
+        .acl(Arc::new(crate::AllowAllAcl))
+        .build()?;
+    assert!(!shared.is_production_safe());
     Ok(())
 }

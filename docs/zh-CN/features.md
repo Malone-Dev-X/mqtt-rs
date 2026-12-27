@@ -37,8 +37,13 @@ status: new
 
 - 监听器与客户端 URI 支持 `mqtt://`、`mqtts://`、`ws://` 与 `wss://`。
 - TLS 基于 rustls，支持仅 CA 校验与可选双向 TLS（`--tls-client-ca`）。
-- 认证档案保存由 `mqtt auth-hash` 生成的加盐迭代 SHA-256 条目；加载时拒绝明文密码条目。
-- `--acl-file` 与 `--production` 强制显式授权策略与监听器策略。
+- 认证档案保存由 `mqtt auth-hash` 生成的加盐迭代 SHA-256 条目并可带用户组；加载时拒绝明文密码条目。
+- `--acl-file` 支持主体与用户组规则且拒绝优先；自定义 Rust 认证器可通过
+  `Authenticator::identity_groups` 或 builder 监听器注入提供用户组。
+- TOML 热重载监听认证、ACL、TLS 依赖文件内容并原子应用有效变更；无效/缺失依赖保留上一策略。
+- `--production` 强制显式授权、监听器策略以及非回环运维端点的令牌/TLS。
+- 可选运维端点支持 Bearer 鉴权、HTTPS 与需认证的客户端/会话/保留消息管理路由；原生
+  `[otlp]` 导出 OTLP/HTTP protobuf 指标、日志与链路，同时保留 Prometheus 与健康端点。
 - 诊断对 URI 用户信息及 password/token/secret/API-key 关联值脱敏，同时保持 MQTT 原因码与异常类等机器接口不变。
 
 部署清单见[认证与 TLS](guides/auth-tls.md)与[安全态势](explanation/security-posture.md)。

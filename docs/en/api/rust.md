@@ -48,7 +48,7 @@ wheel with `uv pip install target/wheels/pyrs_mqtt-*.whl`.
 ### Examples
 
 - Rust: `crates/mqtt-client/examples/{basic_pubsub,event_pump,mqtt31}.rs` and
-  `crates/mqtt-broker/examples/{soak,retained_perf,enhanced_auth}.rs`.
+  `crates/mqtt-broker/examples/{soak,retained_perf,enhanced_auth,external_auth}.rs`.
 - Python: `examples/python/{sync_example,async_example,pub_sub_retain,pub_sub_lwt,pub_sub_shared,pub_sub_mqtt31,pub_sub_mqttv5,pub_sub_tls}.py`.
 - Interop: `examples/interop_paho.py`, `examples/cli/quickstart.sh`, `examples/bench_mpub.sh`.
 - Complete example inventory and prerequisites: repository `examples/README.md`.
@@ -89,6 +89,25 @@ Each exchange uses a fresh `AuthSession` and completes only after `finish` succe
 Exchange failures end the connection. Transport loss returns `NotConnected`;
 shutdown can also return `ShuttingDown`. Dropping the future stops waiting only.
 
+### Groups, external authenticators, and reload
+
+`Identity` adds `groups: Vec<String>` (pre-1.0 source-compatible struct field change:
+complete literals must add the field; groups are normalized by dropping empty names,
+sorting, and deduplicating). `Authenticator::identity_groups(&Connect, &str) -> Vec<String>`
+has a default empty implementation and runs after successful initial authentication;
+`UserListAuth` fills it from optional auth-file `groups`. Reauthentication does not change
+captured groups.
+
+`BrokerSharedBuilder::listener_auth(listener_uri, Arc<dyn Authenticator>)` injects a
+listener-scoped authenticator overriding configured/global auth; `.auth`/`.acl` inject
+global policy. Unknown listener keys return `BrokerBuilderError::UnknownListener`.
+Injected sources take precedence over config files, survive `BrokerShared::apply_reload`,
+and count toward the library production-safety guard. `BrokerProtocolError` adds
+`AclFileDuplicateGroup`, `AclFileInvalidGroupName`, and `AuthFileInvalidGroup`;
+`BrokerConfigError` adds `OpsTlsMaterialPair`, `OpsAuthTokenFile`, and the `Otlp*` variants;
+`BrokerError` adds `Ops(String)` and `Otlp(String)`. CLI validation/dependency-file hot reload
+watches TOML and auth/ACL/TLS file contents in `crates/mqtt-cli/src/broker.rs`.
+
 ### Packet-size APIs and source compatibility
 
 `Publish::encoded_len(version)` measures a complete PUBLISH;
@@ -120,22 +139,38 @@ matches and field patterns may require updates. CLI and Python render localized
 diagnostics through their existing error/exception paths. See
 [limits and reconnect behavior](../explanation/architecture.md#backpressure-and-limits).
 
-### Operations HTTP API
+### Operations HTTP API, management API, and native OTLP
 
-`BrokerConfig.ops_listen: Option<SocketAddr>` (default `None`; TOML `ops_listen`; CLI
-`--ops-listen <ADDR>`) configures the optional HTTP operations address. The CLI installs
-the global metrics recorder when it is enabled, even without `--metrics`, and binds the
-operations port before MQTT listeners start serving. Invalid addresses and bind failures
-fail startup with diagnostics on stderr.
+`BrokerConfig` adds `ops_listen: Option<SocketAddr>` (default `None`; TOML `ops_listen`;
+CLI `--ops-listen`), `ops_auth_token_file`, `ops_tls_cert`, and `ops_tls_key` (CLI
+`--ops-auth-token-file`, `--ops-tls-cert`, `--ops-tls-key`), plus `otlp: Option<OtlpConfig>`
+(TOML `[otlp]`). Invalid addresses/pairs, OTLP endpoint/header/CA errors, and unsafe
+`--production` configurations fail before MQTT listeners start. Ops TLS/token material and
+OTLP config are startup-only.
 
-`mqtt_broker::ops::serve(listener, shared, recorder)` serves `GET/HEAD /metrics`,
-`/healthz`, and `/readyz` over bounded HTTP/1.1 (header byte limit, per-connection timeout,
-and concurrency cap). `/metrics` renders recorded `mqtt_*` series and live `$SYS` samples in
-Prometheus text format; `/healthz` returns 200 while running; `/readyz` returns 200 or 503
-after `BrokerShared::request_shutdown()`. The service is plaintext and unauthenticated:
-bind loopback or a trusted network. Callers spawn and cancel the task with their broker
-lifecycle. A library caller that has not installed a global `SnapshotRecorder` can pass
-`SnapshotRecorder::new()`; health checks and `$SYS` samples still work.
+`mqtt_broker::ops::serve(listener, shared, recorder)` preserves the plaintext/no-token
+compatibility entry point (management disabled). `ops::serve_with_options(listener, shared,
+recorder, OpsOptions)` supports a bearer token and validated TLS via `OpsTlsConfig`
+(`from_paths`/`from_pem`, redacted Debug; `OpsOptions` Debug hides token). With a token every
+path requires constant-time `Authorization: Bearer`; without one `/api/v1/*` returns 403
+`management_disabled`. Authenticated routes are `GET/HEAD /api/v1/clients`, `DELETE
+/api/v1/clients/{id}`, `GET/HEAD /api/v1/sessions`, `DELETE /api/v1/sessions/{id}`,
+`GET/HEAD /api/v1/retained`, and `DELETE /api/v1/retained?topic=...`, using strict `limit`/
+`offset` pagination and stable JSON error codes. Management uses off-thread session reads and
+an admission lease for offline-session deletion; payloads are omitted from retained metadata.
+`RetainedStore::list()` enumerates all retained messages including `$` topics.
+`ops::load_auth_token_file` validates token files without echoing contents.
+`/metrics` still renders Prometheus text and `/healthz`/`/readyz` keep their 200/503 contract.
+
+`mqtt_broker::otlp::PreparedOtlp::prepare(&OtlpConfig)` validates runtime CA/TLS material;
+`start(shared, recorder)` launches bounded OTLP/HTTP protobuf export for metrics/logs/traces,
+registers the global `capture_layer()` tracing capture target, and returns `OtlpRuntime` whose
+`shutdown()` flushes within a bounded timeout. Metrics snapshot recorded `mqtt_*` and live
+`$SYS` values preserving labels; logs/spans are sanitized and queues are bounded. `OtlpConfig`
+`Debug` redacts header values and embedded endpoint credentials. Only
+`mqtt_broker::otlp` root-level public items and `OtlpConfig` are documented here; Rustdoc has
+member details. The manual `crates/mqtt-broker/examples/external_auth.rs` example demonstrates
+injected external authentication and group ACLs.
 
 `SnapshotRecorder::snapshot()` is keyed by canonical series identifiers containing sorted
 labels (`name{label="value",...}`), so series that differ only by labels stay distinct.

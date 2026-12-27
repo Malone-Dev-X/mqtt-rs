@@ -62,7 +62,7 @@ pub(super) async fn save(
         .await
 }
 
-pub(super) async fn destroy(shared: &BrokerShared, client_id: &str) -> StoreResult<()> {
+pub(crate) async fn destroy(shared: &BrokerShared, client_id: &str) -> StoreResult<()> {
     let client_id = client_id.to_string();
     let load_id = client_id.clone();
     let stored = shared
