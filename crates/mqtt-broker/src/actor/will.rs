@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 use tokio::time;
 
 use super::routing::fanout_will;
-use crate::auth::Identity;
+use crate::auth::{Acl, Identity};
 use crate::broker_shared::BrokerShared;
 use crate::error::BrokerError;
 use crate::store::{StoreResult, StoredWill};
@@ -35,6 +35,8 @@ struct PendingWill {
     routed: bool,
     saved: SaveState,
     deadline: time::Instant,
+    /// ACL captured with a live connection; recovered persistent Wills use the active policy.
+    acl: Option<Arc<dyn Acl>>,
     _cancel: oneshot::Sender<()>,
 }
 
@@ -63,13 +65,16 @@ pub(super) async fn resolve_pending_will(
     client_id: &str,
     resumed: bool,
 ) -> StoreResult<()> {
-    let pending = shared
-        .pending_wills
-        .entries
-        .lock()
-        .get(client_id)
-        .map(|p| (p.record.clone(), p.deadline, p.routed, p.saved));
-    if let Some((record, deadline, routed, saved)) = pending {
+    let pending = shared.pending_wills.entries.lock().get(client_id).map(|p| {
+        (
+            p.record.clone(),
+            p.deadline,
+            p.routed,
+            p.saved,
+            p.acl.clone(),
+        )
+    });
+    if let Some((record, deadline, routed, saved, acl)) = pending {
         #[cfg(feature = "redb-store")]
         let saved = if matches!(saved, SaveState::Uncertain) {
             let saved = if commit::saved(shared, &record).await? {
@@ -87,11 +92,12 @@ pub(super) async fn resolve_pending_will(
         if !routed && (!resumed || time::Instant::now() >= deadline) {
             #[cfg(feature = "redb-store")]
             if matches!(saved, SaveState::Durable) && shared.recovery_db().is_some() {
-                commit::resolve(shared, &record).await?;
+                commit::resolve(shared, &record, acl.as_ref()).await?;
                 shared.pending_wills.entries.lock().remove(client_id);
                 return Ok(());
             }
-            route_will(shared, &record.identity, &record.message).await?;
+            let acl = acl.unwrap_or_else(|| shared.current_acl());
+            route_will(shared, &record.identity, &acl, &record.message).await?;
             // A failed delete retries only the commit while this broker owns the record.
             if let Some(entry) = shared.pending_wills.entries.lock().get_mut(client_id) {
                 entry.routed = true;
@@ -126,6 +132,7 @@ pub(super) async fn resolve_pending_will(
 pub(crate) async fn publish_will(
     shared: &Arc<BrokerShared>,
     identity: &Identity,
+    acl: &Arc<dyn Acl>,
     will: &Option<LastWill>,
     delay: u32,
 ) -> StoreResult<()> {
@@ -145,7 +152,7 @@ pub(crate) async fn publish_will(
             .collect(),
     };
     if delay == 0 {
-        return route_will(shared, identity, &publish).await;
+        return route_will(shared, identity, acl, &publish).await;
     }
     let duration = Duration::from_secs(u64::from(delay));
     let deadline = time::Instant::now() + duration;
@@ -156,6 +163,7 @@ pub(crate) async fn publish_will(
         duration,
         deadline,
         super::ownership::allocate(shared).await,
+        Arc::clone(acl),
     )
     .await
 }
@@ -179,16 +187,16 @@ pub(super) fn will_delay_interval(props: &Properties, version: ProtocolVersion) 
 async fn route_will(
     shared: &Arc<BrokerShared>,
     identity: &Identity,
+    acl: &Arc<dyn Acl>,
     publish: &mqtt_proto::Message,
 ) -> StoreResult<()> {
-    let acl = shared.current_acl();
     let result = fanout_will(
         shared,
         &identity.client_id,
         identity,
         publish,
         &mut mqtt_router::RecipientBuffers::new(),
-        &acl,
+        acl,
     )
     .await;
     will_result(identity, result)

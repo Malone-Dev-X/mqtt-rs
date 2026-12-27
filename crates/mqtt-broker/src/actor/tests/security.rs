@@ -39,7 +39,8 @@ async fn will_rechecks_acl_before_retained_write_or_delivery() {
         QoS::AtLeastOnce,
     )
     .retain(true);
-    super::super::will::publish_will(&shared, &identity, &Some(will), 0)
+    let acl = shared.current_acl();
+    super::super::will::publish_will(&shared, &identity, &acl, &Some(will), 0)
         .await
         .unwrap();
     assert!(shared.retained.get(&topic).unwrap().is_none());

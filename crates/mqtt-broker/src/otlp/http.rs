@@ -21,8 +21,13 @@ impl OtlpClient {
     pub(crate) fn new(config: &OtlpConfig) -> Result<Self, BrokerError> {
         let endpoint = url::Url::parse(&config.endpoint)
             .map_err(|_| BrokerError::Otlp("invalid OTLP endpoint".to_owned()))?;
+        let custom_roots = config
+            .tls_ca
+            .as_deref()
+            .map(load_custom_roots)
+            .transpose()?;
         let tls = if endpoint.scheme() == "https" {
-            Some(build_tls_connector(config.tls_ca.as_deref())?)
+            Some(build_tls_connector(custom_roots)?)
         } else {
             None
         };
@@ -162,31 +167,40 @@ fn request_path(endpoint: &url::Url, signal_path: &str) -> String {
     }
 }
 
-fn build_tls_connector(ca_path: Option<&str>) -> Result<TlsConnector, BrokerError> {
+fn load_custom_roots(path: &str) -> Result<rustls::RootCertStore, BrokerError> {
     use rustls::pki_types::CertificateDer;
     use rustls::pki_types::pem::PemObject;
 
+    let bytes = std::fs::read(path)
+        .map_err(|_| BrokerError::Otlp("unable to read OTLP CA certificate".to_owned()))?;
     let mut roots = rustls::RootCertStore::empty();
-    if let Some(path) = ca_path {
-        let bytes = std::fs::read(path)
-            .map_err(|_| BrokerError::Otlp("unable to read OTLP CA certificate".to_owned()))?;
-        let mut count = 0usize;
-        for cert in CertificateDer::pem_slice_iter(&bytes) {
-            let cert =
-                cert.map_err(|_| BrokerError::Otlp("invalid OTLP CA certificate".to_owned()))?;
-            roots
-                .add(cert)
-                .map_err(|_| BrokerError::Otlp("unusable OTLP CA certificate".to_owned()))?;
-            count += 1;
-        }
-        if count == 0 {
-            return Err(BrokerError::Otlp(
-                "OTLP CA certificate contains no certificates".to_owned(),
-            ));
-        }
-    } else {
-        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let mut count = 0usize;
+    for cert in CertificateDer::pem_slice_iter(&bytes) {
+        let cert = cert.map_err(|_| BrokerError::Otlp("invalid OTLP CA certificate".to_owned()))?;
+        roots
+            .add(cert)
+            .map_err(|_| BrokerError::Otlp("unusable OTLP CA certificate".to_owned()))?;
+        count += 1;
     }
+    if count == 0 {
+        return Err(BrokerError::Otlp(
+            "OTLP CA certificate contains no certificates".to_owned(),
+        ));
+    }
+    Ok(roots)
+}
+
+fn build_tls_connector(
+    custom_roots: Option<rustls::RootCertStore>,
+) -> Result<TlsConnector, BrokerError> {
+    let roots = match custom_roots {
+        Some(roots) => roots,
+        None => {
+            let mut roots = rustls::RootCertStore::empty();
+            roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            roots
+        }
+    };
     let provider = rustls::crypto::CryptoProvider::get_default()
         .cloned()
         .unwrap_or_else(|| Arc::new(rustls::crypto::aws_lc_rs::default_provider()));

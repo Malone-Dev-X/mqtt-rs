@@ -65,7 +65,7 @@ impl Response {
         Self {
             status,
             reason,
-            content_type: PLAIN_TEXT,
+            content_type: JSON_TEXT,
             body: Vec::new(),
             extra_headers: Vec::new(),
         }

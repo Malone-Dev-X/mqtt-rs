@@ -41,6 +41,71 @@ impl Drop for Collector {
     }
 }
 
+async fn serve_collector_connection<S>(
+    mut stream: S,
+    stored: Arc<Mutex<Vec<Recorded>>>,
+    failures: Arc<AtomicUsize>,
+) where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
+    let mut buffer = Vec::new();
+    let mut chunk = [0u8; 1024];
+    let head_end = loop {
+        let Ok(read) = stream.read(&mut chunk).await else {
+            return;
+        };
+        if read == 0 {
+            return;
+        }
+        buffer.extend_from_slice(&chunk[..read]);
+        if let Some(position) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
+            break position + 4;
+        }
+    };
+    let head = String::from_utf8_lossy(&buffer[..head_end - 4]).into_owned();
+    let content_length = head
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("content-length")
+                .then(|| value.trim().parse::<usize>().ok())
+                .flatten()
+        })
+        .unwrap_or(0);
+    while buffer.len() < head_end + content_length {
+        let Ok(read) = stream.read(&mut chunk).await else {
+            return;
+        };
+        if read == 0 {
+            break;
+        }
+        buffer.extend_from_slice(&chunk[..read]);
+    }
+    let body = buffer[head_end..head_end + content_length].to_vec();
+    let path = head
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .unwrap_or("")
+        .to_owned();
+    let fail = failures
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
+        .is_ok();
+    let status = if fail { 500 } else { 200 };
+    let reason = if fail { "Internal Server Error" } else { "OK" };
+    let response = format!(
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/x-protobuf\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    );
+    let _ = stream.write_all(response.as_bytes()).await;
+    let _ = stream.flush().await;
+    stored.lock().unwrap().push(Recorded {
+        path,
+        headers: head,
+        body,
+        status,
+    });
+}
+
 async fn spawn_collector(fail_first: usize) -> Collector {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -49,68 +114,65 @@ async fn spawn_collector(fail_first: usize) -> Collector {
     let failures = Arc::new(AtomicUsize::new(fail_first));
     let task = tokio::spawn(async move {
         loop {
-            let Ok((mut stream, _)) = listener.accept().await else {
+            let Ok((stream, _)) = listener.accept().await else {
                 break;
             };
             let stored = Arc::clone(&stored);
             let failures = Arc::clone(&failures);
+            tokio::spawn(serve_collector_connection(stream, stored, failures));
+        }
+    });
+    Collector {
+        addr,
+        requests,
+        task,
+    }
+}
+
+fn test_tls_acceptor() -> tokio_rustls::TlsAcceptor {
+    use rustls::pki_types::PrivateKeyDer;
+    use rustls::pki_types::pem::PemObject;
+
+    let certs = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("mqtt-py")
+        .join("tests")
+        .join("certs");
+    let cert_pem = std::fs::read(certs.join("server.crt")).unwrap();
+    let key_pem = std::fs::read(certs.join("server.key")).unwrap();
+    let certs: Vec<_> = rustls::pki_types::CertificateDer::pem_slice_iter(&cert_pem)
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let key = PrivateKeyDer::from_pem_slice(&key_pem).unwrap();
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .unwrap();
+    tokio_rustls::TlsAcceptor::from(Arc::new(config))
+}
+
+async fn spawn_tls_collector() -> Collector {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let stored = Arc::clone(&requests);
+    let failures = Arc::new(AtomicUsize::new(0));
+    let acceptor = test_tls_acceptor();
+    let task = tokio::spawn(async move {
+        loop {
+            let Ok((stream, _)) = listener.accept().await else {
+                break;
+            };
+            let stored = Arc::clone(&stored);
+            let failures = Arc::clone(&failures);
+            let acceptor = acceptor.clone();
             tokio::spawn(async move {
-                let mut buffer = Vec::new();
-                let mut chunk = [0u8; 1024];
-                let head_end = loop {
-                    let Ok(read) = stream.read(&mut chunk).await else {
-                        return;
-                    };
-                    if read == 0 {
-                        return;
-                    }
-                    buffer.extend_from_slice(&chunk[..read]);
-                    if let Some(position) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
-                        break position + 4;
-                    }
-                };
-                let head = String::from_utf8_lossy(&buffer[..head_end - 4]).into_owned();
-                let content_length = head
-                    .lines()
-                    .find_map(|line| {
-                        let (name, value) = line.split_once(':')?;
-                        name.eq_ignore_ascii_case("content-length")
-                            .then(|| value.trim().parse::<usize>().ok())
-                            .flatten()
-                    })
-                    .unwrap_or(0);
-                while buffer.len() < head_end + content_length {
-                    let Ok(read) = stream.read(&mut chunk).await else {
-                        return;
-                    };
-                    if read == 0 {
-                        break;
-                    }
-                    buffer.extend_from_slice(&chunk[..read]);
+                if let Ok(stream) = acceptor.accept(stream).await {
+                    serve_collector_connection(stream, stored, failures).await;
                 }
-                let body = buffer[head_end..head_end + content_length].to_vec();
-                let path = head
-                    .lines()
-                    .next()
-                    .and_then(|line| line.split_whitespace().nth(1))
-                    .unwrap_or("")
-                    .to_owned();
-                let fail = failures
-                    .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
-                    .is_ok();
-                let status = if fail { 500 } else { 200 };
-                let reason = if fail { "Internal Server Error" } else { "OK" };
-                let response = format!(
-                    "HTTP/1.1 {status} {reason}\r\nContent-Type: application/x-protobuf\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                );
-                let _ = stream.write_all(response.as_bytes()).await;
-                let _ = stream.flush().await;
-                stored.lock().unwrap().push(Recorded {
-                    path,
-                    headers: head,
-                    body,
-                    status,
-                });
             });
         }
     });
@@ -288,6 +350,43 @@ async fn otlp_http_exports_metrics_logs_traces_and_headers_without_sensitive_fie
     }));
     assert!(!shared.is_shutting_down());
     let _ = handle;
+}
+
+#[tokio::test]
+async fn otlp_https_uses_configured_tls_ca() {
+    let collector = spawn_tls_collector().await;
+    let recorder = SnapshotRecorder::new();
+    let shared = default_shared(BrokerConfig {
+        allow_insecure_listener: true,
+        ..BrokerConfig::default()
+    })
+    .unwrap();
+    let ca = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("mqtt-py")
+        .join("tests")
+        .join("certs")
+        .join("ca.crt");
+    let cfg = OtlpConfig {
+        endpoint: format!("https://{}", collector.addr),
+        tls_ca: Some(ca.to_string_lossy().into_owned()),
+        metrics: true,
+        logs: false,
+        traces: false,
+        ..config(String::new(), false)
+    };
+    let runtime = PreparedOtlp::prepare(&cfg)
+        .unwrap()
+        .start(Arc::clone(&shared), recorder);
+    wait_for_paths(&collector, &["/v1/metrics"]).await;
+    runtime.shutdown().await;
+    let requests = collector.requests.lock().unwrap().clone();
+    assert!(
+        requests
+            .iter()
+            .any(|request| request.path == "/v1/metrics" && request.status == 200)
+    );
+    assert!(!shared.is_shutting_down());
 }
 
 #[tokio::test]

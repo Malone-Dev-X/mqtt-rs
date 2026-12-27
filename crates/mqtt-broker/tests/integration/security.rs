@@ -321,6 +321,94 @@ async fn injected_listener_auth_resolves_groups_and_enforces_group_acl() {
 }
 
 #[tokio::test]
+async fn existing_connection_will_keeps_acl_captured_before_reload() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let uri = format!("mqtt://{addr}");
+    let suffix = NEXT_ACL_FILE_ID.fetch_add(1, Ordering::Relaxed);
+    let acl_path = std::env::temp_dir().join(format!(
+        "mqtt-rs-will-reload-acl-{}-{suffix}.json",
+        std::process::id()
+    ));
+    let write_acl = |publish: &str, subscribe: &str| {
+        std::fs::write(
+            &acl_path,
+            format!(
+                "{{\"principals\":[{{\"principal\":\"alice\",\"publish\":[\"{publish}\"],\"subscribe\":[\"{subscribe}\"]}}]}}"
+            ),
+        )
+        .unwrap();
+    };
+    write_acl("allowed/#", "allowed/#");
+    let config = BrokerConfig {
+        listeners: vec![uri.clone()],
+        acl_file: Some(acl_path.to_string_lossy().into_owned()),
+        allow_insecure_listener: true,
+        ..BrokerConfig::default()
+    };
+    let shared = default_shared(config.clone()).unwrap();
+    let accept_shared = shared.clone();
+    let accept_uri = uri.clone();
+    tokio::spawn(async move {
+        let _ = mqtt_broker::accept_loop_for_listener(listener, accept_shared, accept_uri).await;
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    let (mut observer_read, mut observer_write, ack) =
+        open(&addr, connect("will-observer", "alice", true)).await;
+    assert_eq!(ack.reason, ReasonCode::Success);
+    observer_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("allowed/#").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let Packet::Suback(suback) = receive(&mut observer_read).await else {
+        panic!("expected suback");
+    };
+    assert_eq!(suback.entries[0].reason, ReasonCode::GrantedQoS1);
+
+    let mut owner_request = connect("will-owner", "alice", true);
+    owner_request.will = Some(LastWill {
+        topic: TopicName::new("allowed/will").unwrap(),
+        payload: Bytes::from_static(b"captured-policy-will"),
+        qos: QoS::AtMostOnce,
+        retain: false,
+        props: Properties::new(),
+    });
+    let (_owner_read, mut owner_write, ack) = open(&addr, owner_request).await;
+    assert_eq!(ack.reason, ReasonCode::Success);
+
+    write_acl("next/#", "#");
+    shared.apply_reload(&config).unwrap();
+
+    let mut new_request = connect("will-denied", "alice", true);
+    new_request.will = Some(LastWill {
+        topic: TopicName::new("allowed/will").unwrap(),
+        payload: Bytes::from_static(b"denied-will"),
+        qos: QoS::AtMostOnce,
+        retain: false,
+        props: Properties::new(),
+    });
+    let (_, _, ack) = open(&addr, new_request).await;
+    assert_eq!(ack.reason, ReasonCode::NotAuthorized);
+
+    let _ = owner_write.close().await;
+    let delivery = receive(&mut observer_read).await;
+    let Packet::Publish(publish) = delivery else {
+        panic!("expected captured-policy Will delivery, got {delivery:?}");
+    };
+    assert_eq!(publish.topic.as_str(), "allowed/will");
+    assert_eq!(publish.payload.as_ref(), b"captured-policy-will");
+    let _ = std::fs::remove_file(acl_path);
+}
+
+#[tokio::test]
 async fn reload_changes_new_connections_while_existing_connection_keeps_captured_policy() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap().to_string();

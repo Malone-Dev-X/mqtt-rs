@@ -376,7 +376,8 @@ async fn will_retained_quota_refusal_routes_without_retention()
         .retain(true),
     );
     // A quota refusal must not fail the Will path: it routes without retention.
-    super::super::will::publish_will(&shared, &identity, &will, 0).await?;
+    let acl = shared.current_acl();
+    super::super::will::publish_will(&shared, &identity, &acl, &will, 0).await?;
     let delivery = tokio::time::timeout(Duration::from_secs(1), sub.next())
         .await?
         .ok_or("subscriber disconnected before the Will")??;

@@ -262,7 +262,7 @@ impl Default for OtlpConfig {
 impl std::fmt::Debug for OtlpConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OtlpConfig")
-            .field("endpoint", &self.endpoint)
+            .field("endpoint", &redacted_endpoint(&self.endpoint))
             .field("service_name", &self.service_name)
             .field("metrics", &self.metrics)
             .field("logs", &self.logs)
@@ -273,6 +273,17 @@ impl std::fmt::Debug for OtlpConfig {
             .field("tls_ca", &self.tls_ca)
             .finish()
     }
+}
+
+fn redacted_endpoint(endpoint: &str) -> String {
+    let Ok(mut url) = url::Url::parse(endpoint) else {
+        return "<invalid>".to_owned();
+    };
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.set_query(None);
+    url.set_fragment(None);
+    url.to_string()
 }
 
 impl OtlpConfig {
@@ -324,12 +335,30 @@ impl OtlpConfig {
                 return Err(BrokerConfigError::OtlpTlsCa);
             }
             let bytes = std::fs::read(path).map_err(|_| BrokerConfigError::OtlpTlsCa)?;
-            if bytes.is_empty() {
-                return Err(BrokerConfigError::OtlpTlsCa);
-            }
+            validate_ca_pem(&bytes)?;
         }
         Ok(())
     }
+}
+
+fn validate_ca_pem(bytes: &[u8]) -> Result<(), BrokerConfigError> {
+    use rustls::pki_types::CertificateDer;
+    use rustls::pki_types::pem::PemObject;
+
+    if bytes.is_empty() {
+        return Err(BrokerConfigError::OtlpTlsCa);
+    }
+    let mut roots = rustls::RootCertStore::empty();
+    let mut count = 0usize;
+    for cert in CertificateDer::pem_slice_iter(bytes) {
+        let cert = cert.map_err(|_| BrokerConfigError::OtlpTlsCa)?;
+        roots.add(cert).map_err(|_| BrokerConfigError::OtlpTlsCa)?;
+        count += 1;
+    }
+    if count == 0 {
+        return Err(BrokerConfigError::OtlpTlsCa);
+    }
+    Ok(())
 }
 
 fn is_http_token_char(byte: u8) -> bool {

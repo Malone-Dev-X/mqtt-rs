@@ -425,6 +425,7 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
     let mqtt_addr = mqtt_listener.local_addr().unwrap().to_string();
     let shared = default_shared(BrokerConfig {
         allow_insecure_listener: true,
+        retained_max_entries: 1,
         ..BrokerConfig::default()
     })
     .unwrap();
@@ -585,6 +586,34 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
     )
     .await;
     assert_eq!(missing_session.status, 404);
+    let exchange = Publish::new(
+        TopicName::new("ops/exchange").unwrap(),
+        bytes::Bytes::from_static(b"exchange"),
+        QoS::AtLeastOnce,
+    )
+    .packet_id(Some(mqtt_proto::PacketId(99)));
+    shared
+        .messages
+        .put_inbound("offline-session", &exchange)
+        .unwrap();
+    shared
+        .messages
+        .put_outbound("offline-session", &exchange)
+        .unwrap();
+    assert!(
+        !shared
+            .messages
+            .list_inbound("offline-session")
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        !shared
+            .messages
+            .list_outbound("offline-session")
+            .unwrap()
+            .is_empty()
+    );
     let deleted_session = request_with_headers(
         ops_addr,
         "DELETE",
@@ -594,6 +623,7 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
     .await;
     assert_eq!(deleted_session.status, 204);
     assert!(deleted_session.body.is_empty());
+    assert!(deleted_session.headers.contains("application/json"));
     assert!(
         shared
             .sessions
@@ -607,6 +637,20 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
             .next_offline("offline-session")
             .unwrap()
             .is_none()
+    );
+    assert!(
+        shared
+            .messages
+            .list_inbound("offline-session")
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        shared
+            .messages
+            .list_outbound("offline-session")
+            .unwrap()
+            .is_empty()
     );
     assert!(shared.router.client_filters("offline-session").is_empty());
 
@@ -633,6 +677,7 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
     )
     .await;
     assert_eq!(deleted_retained.status, 204);
+    assert!(deleted_retained.headers.contains("application/json"));
     assert!(shared.retained.get(&retained_topic).unwrap().is_none());
     let missing_retained = request_with_headers(
         ops_addr,
@@ -642,6 +687,27 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
     )
     .await;
     assert_eq!(missing_retained.status, 404);
+    publisher_write
+        .send(Packet::Publish(
+            Publish::new(
+                TopicName::new("retained/after-delete").unwrap(),
+                bytes::Bytes::from_static(b"released"),
+                QoS::AtMostOnce,
+            )
+            .retain(true),
+        ))
+        .await
+        .unwrap();
+    let after_delete_topic = TopicName::new("retained/after-delete").unwrap();
+    wait_until(|| {
+        shared
+            .retained
+            .get(&after_delete_topic)
+            .ok()
+            .flatten()
+            .is_some()
+    })
+    .await;
 
     for (method, path) in [
         ("GET", "/api/v1/clients?limit=0"),
@@ -699,6 +765,7 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
     )
     .await;
     assert_eq!(disconnect.status, 204);
+    assert!(disconnect.headers.contains("application/json"));
     let reason = tokio::time::timeout(Duration::from_secs(2), async {
         loop {
             match active_read.next().await {
@@ -719,8 +786,182 @@ async fn management_api_lists_and_mutates_clients_sessions_and_retained() {
     )
     .await;
     assert_eq!(missing_client.status, 404);
+
+    let (mut slash_read, _slash_write) = connect_v5_persistent(&mqtt_addr, "slash/id", None).await;
+    let deleted_slash = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/clients/slash%2Fid",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(deleted_slash.status, 204);
+    assert!(deleted_slash.headers.contains("application/json"));
+    let slash_reason = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            match slash_read.next().await {
+                Some(Ok(Packet::Publish(_))) => continue,
+                Some(Ok(Packet::Disconnect(disconnect))) => break Some(disconnect.reason),
+                _ => break None,
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(slash_reason, Some(ReasonCode::AdministrativeAction));
+    wait_until(|| {
+        shared.registry.get("slash/id").is_none()
+            && shared
+                .sessions
+                .load_session("slash/id")
+                .ok()
+                .flatten()
+                .is_some()
+    })
+    .await;
+    let deleted_slash_session = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/sessions/slash%2Fid",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(deleted_slash_session.status, 204);
+    assert!(deleted_slash_session.headers.contains("application/json"));
+
+    let stream = TcpStream::connect(&mqtt_addr).await.unwrap();
+    let (rd, wr) = stream.into_split();
+    let mut v3_write = FramedWrite::new(wr, MqttCodec::with_default_limit(ProtocolVersion::V311));
+    v3_write
+        .send(Packet::Connect(Connect {
+            protocol_version: ProtocolVersion::V311,
+            client_id: "v3-client".into(),
+            clean_start: true,
+            keep_alive: 60,
+            username: None,
+            password: None,
+            will: None,
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let mut v3_read = FramedRead::new(rd, MqttCodec::with_default_limit(ProtocolVersion::V311));
+    let Packet::Connack(v3_ack) = tokio::time::timeout(Duration::from_secs(2), v3_read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    else {
+        panic!("expected v3 connack");
+    };
+    assert_eq!(v3_ack.reason, ReasonCode::Success);
+    let deleted_v3 = request_with_headers(
+        ops_addr,
+        "DELETE",
+        "/api/v1/clients/v3-client",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(deleted_v3.status, 204);
+    let closed = tokio::time::timeout(Duration::from_secs(2), v3_read.next())
+        .await
+        .unwrap();
+    assert!(matches!(closed, None | Some(Err(_))));
+
     let _ = tokio::time::timeout(Duration::from_secs(2), active_write.close()).await;
     let _ = publisher_write.close().await;
+    ops_task.abort();
+    let _ = ops_task.await;
+}
+
+struct FailingRetainedStore;
+
+impl mqtt_broker::RetainedStore for FailingRetainedStore {
+    fn can_set(
+        &self,
+        _topic: &TopicName,
+        _message: &mqtt_broker::RetainedMessage,
+    ) -> mqtt_broker::store::StoreResult<bool> {
+        Err(test_store_error())
+    }
+
+    fn set(
+        &self,
+        _topic: &TopicName,
+        _message: Option<mqtt_broker::RetainedMessage>,
+    ) -> mqtt_broker::store::StoreResult<()> {
+        Err(test_store_error())
+    }
+
+    fn get(
+        &self,
+        _topic: &TopicName,
+    ) -> mqtt_broker::store::StoreResult<Option<mqtt_broker::RetainedMessage>> {
+        Err(test_store_error())
+    }
+
+    fn matching(
+        &self,
+        _filter: &TopicFilter,
+    ) -> mqtt_broker::store::StoreResult<Vec<mqtt_broker::RetainedMessage>> {
+        Err(test_store_error())
+    }
+
+    fn list(&self) -> mqtt_broker::store::StoreResult<Vec<mqtt_broker::RetainedMessage>> {
+        Err(test_store_error())
+    }
+
+    fn purge_expired_retained(
+        &self,
+        _now: std::time::Instant,
+    ) -> mqtt_broker::store::StoreResult<usize> {
+        Err(test_store_error())
+    }
+}
+
+fn test_store_error() -> mqtt_broker::BrokerError {
+    mqtt_broker::BrokerError::Store("super-secret-store-detail".into())
+}
+
+#[tokio::test]
+async fn management_api_reports_bounded_internal_error() {
+    let config = BrokerConfig {
+        allow_insecure_listener: true,
+        ..BrokerConfig::default()
+    };
+    let shared = Arc::new(
+        BrokerShared::builder(config)
+            .router(Arc::new(mqtt_router::Router::new(
+                mqtt_router::SharedStrategy::RoundRobin,
+            )))
+            .retained(Arc::new(FailingRetainedStore))
+            .build()
+            .unwrap(),
+    );
+    let ops_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ops_addr = ops_listener.local_addr().unwrap();
+    let ops_task = tokio::spawn(serve_with_options(
+        ops_listener,
+        shared,
+        SnapshotRecorder::new(),
+        OpsOptions {
+            auth_token: Some("error-token".to_owned()),
+            tls: None,
+        },
+    ));
+    let token = auth_header("error-token");
+    let response = request_with_headers(
+        ops_addr,
+        "GET",
+        "/api/v1/retained",
+        &[("Authorization", &token)],
+    )
+    .await;
+    assert_eq!(response.status, 500);
+    assert!(response.headers.contains("application/json"));
+    let body: serde_json::Value = serde_json::from_str(&response.body).unwrap();
+    assert_eq!(body["error"], "internal_error");
+    assert!(!response.body.contains("super-secret-store-detail"));
     ops_task.abort();
     let _ = ops_task.await;
 }

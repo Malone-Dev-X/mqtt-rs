@@ -247,6 +247,15 @@ fn otlp_config_validates_endpoint_signals_timing_headers_and_ca() {
     assert!(valid.validate().is_ok());
     assert!(!format!("{valid:?}").contains("secret"));
     assert!(format!("{valid:?}").contains("authorization"));
+    let credentialed = OtlpConfig {
+        endpoint: "http://alice:super-secret@127.0.0.1:4318/path?token=hidden".into(),
+        ..OtlpConfig::default()
+    };
+    let debug = format!("{credentialed:?}");
+    assert!(!debug.contains("super-secret"));
+    assert!(!debug.contains("alice"));
+    assert!(!debug.contains("hidden"));
+    assert!(debug.contains("127.0.0.1:4318"));
 
     for endpoint in [
         "",
@@ -312,4 +321,30 @@ fn otlp_config_validates_endpoint_signals_timing_headers_and_ca() {
         ..OtlpConfig::default()
     };
     assert_eq!(missing_ca.validate(), Err(BrokerConfigError::OtlpTlsCa));
+    let invalid_ca_path =
+        std::env::temp_dir().join(format!("mqtt-broker-invalid-ca-{}.pem", std::process::id()));
+    std::fs::write(&invalid_ca_path, "not a certificate").unwrap();
+    for endpoint in ["http://127.0.0.1:4318", "https://127.0.0.1:4318"] {
+        let invalid_ca = OtlpConfig {
+            endpoint: endpoint.into(),
+            tls_ca: Some(invalid_ca_path.to_string_lossy().into_owned()),
+            ..OtlpConfig::default()
+        };
+        assert_eq!(invalid_ca.validate(), Err(BrokerConfigError::OtlpTlsCa));
+    }
+    let _ = std::fs::remove_file(invalid_ca_path);
+    let valid_ca_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("mqtt-py")
+        .join("tests")
+        .join("certs")
+        .join("ca.crt");
+    for endpoint in ["http://127.0.0.1:4318", "https://127.0.0.1:4318"] {
+        let valid_ca = OtlpConfig {
+            endpoint: endpoint.into(),
+            tls_ca: Some(valid_ca_path.to_string_lossy().into_owned()),
+            ..OtlpConfig::default()
+        };
+        assert!(valid_ca.validate().is_ok());
+    }
 }
