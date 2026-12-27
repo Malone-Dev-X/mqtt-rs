@@ -1,9 +1,9 @@
 //! Delivery structures and QoS adjustment (delivery QoS = min(publish QoS, subscription QoS)).
 
 use mqtt_proto::Message;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::{Publish, SubscribeOptions};
 use mqtt_proto::properties::Property;
-use mqtt_proto::qos::QoS;
 
 use crate::store::RetainedMessage;
 

@@ -15,6 +15,14 @@ pub(super) fn encode_connect<D: ProtocolDialect, S: WireSink>(
         ProtocolVersion::V31 => ("MQIsdp", 3u8),
         ProtocolVersion::V311 => ("MQTT", 4u8),
         ProtocolVersion::V5 => ("MQTT", 5u8),
+        _ => {
+            return Err(CodecError::Proto(
+                mqtt_proto::ProtoError::UnsupportedProtocol {
+                    name: "MQTT".into(),
+                    level: c.protocol_version as u8,
+                },
+            ));
+        }
     };
     encode_utf8(body, name)?;
     body.put_u8(level);

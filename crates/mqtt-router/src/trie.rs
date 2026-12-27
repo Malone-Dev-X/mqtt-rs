@@ -26,6 +26,7 @@ pub struct Recipient {
 
 /// Match: normal delivery or shared candidate ([`crate::Router`] selects group members).
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum Match {
     /// Normal delivery (fanout outside groups).
     Normal(Recipient),
@@ -42,7 +43,7 @@ pub enum Match {
 
 /// Subscription entry stored at a terminal Trie node.
 #[derive(Debug, Clone)]
-pub struct Sub {
+pub(crate) struct Sub {
     /// Client identifier owning the subscription.
     pub client_id: String,
     /// Session incarnation that owns the subscription.
@@ -84,7 +85,7 @@ impl Node {
 
 /// Subscription Trie.
 #[derive(Debug, Default)]
-pub struct Trie {
+pub(crate) struct Trie {
     root: Node,
 }
 
@@ -147,13 +148,6 @@ impl Trie {
             .collect()
     }
 
-    /// Match a topic (O(L) structured traversal). `$` topics are immune to first-level `+`/`#`.
-    pub fn recipients(&self, topic: &TopicName) -> Vec<Match> {
-        let mut out = Vec::new();
-        self.recipients_into(topic, &mut out);
-        out
-    }
-
     /// Reuse `out` for matching (zero-allocation hot path): clear, fill, and return its reference.
     /// Match in place using caller buffers; return `()` and let callers read `out` directly.
     pub fn recipients_into(&self, topic: &TopicName, out: &mut Vec<Match>) {
@@ -171,6 +165,7 @@ impl Trie {
                 TopicLevel::Single => node.plus.get_or_insert_with(|| Box::new(Node::default())),
                 // Terminal `#`: store here, ignore further levels (validation ensures # is final).
                 TopicLevel::Multi => return node,
+                _ => return node,
             };
         }
         node

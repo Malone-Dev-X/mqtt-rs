@@ -5,6 +5,7 @@ use crate::error::{MalformedErrorDetail, ProtoError, ProtocolErrorDetail};
 /// QoS 0 (at most once) / 1 (at least once) / 2 (exactly once). QoS 3 is malformed (close connection).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum QoS {
     /// At most once delivery (QoS 0).
     #[default]

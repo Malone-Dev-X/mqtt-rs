@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::RwLock};
 
 use mqtt_proto::packet::Publish;
-use mqtt_session::session::StoredOutbound;
+use mqtt_session::StoredOutbound;
 
 use super::{OfflineLimits, OfflineQueue, StoreResult, StoredOffline, poisoned};
 

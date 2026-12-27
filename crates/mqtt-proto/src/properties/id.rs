@@ -1,5 +1,6 @@
 /// v5 property ID (byte value = protocol Property Identifier).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PropertyId {
     /// Payload Format Indicator: 0 = unspecified bytes, 1 = UTF-8 (0x01).
     PayloadFormatIndicator = 0x01,

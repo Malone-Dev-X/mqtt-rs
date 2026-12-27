@@ -25,7 +25,7 @@ use crate::error::{BrokerError, BrokerProtocolError};
 
 /// One stored user entry: a salted, iterated-SHA-256 hash of the password.
 #[derive(Debug, Clone)]
-pub struct AuthEntry {
+pub(crate) struct AuthEntry {
     user: String,
     salt: Vec<u8>,
     iterations: u32,

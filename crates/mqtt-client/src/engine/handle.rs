@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use mqtt_proto::Message;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::SubscribeOptions;
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 use tokio::sync::{Notify, mpsc, oneshot};
 

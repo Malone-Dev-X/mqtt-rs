@@ -92,6 +92,12 @@ pub(crate) async fn bind_listeners_with_security(
                     .await
                 }));
             }
+            _ => {
+                return Err(CliError::Usage(crate::i18n::detail(
+                    "cli-uri-scheme",
+                    &uri.scheme.to_string(),
+                )));
+            }
         }
     }
     Ok(listeners)

@@ -6,7 +6,7 @@ use futures::{SinkExt, StreamExt};
 use mqtt_proto::packet::{Connack, Connect, PacketId, SubRequest, Subscribe};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
 use mqtt_proto::{Packet, ProtocolVersion};
-use mqtt_session::session::{Action, Session, SessionConfig, SessionRole};
+use mqtt_session::{Action, Session, SessionConfig, SessionRole};
 use tokio_util::codec::{FramedRead, FramedWrite};
 
 use super::authentication::{Authentication, finish, validate_config};

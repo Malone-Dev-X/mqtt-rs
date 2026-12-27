@@ -1,9 +1,45 @@
-//! mqtt-proto: MQTT protocol types, packet models, and validation.
+//! mqtt-proto: MQTT 3.1/3.1.1/5.0 protocol types, packet models, and validation.
 //!
-//! Packet types, value objects, and validation. **No codec logic, I/O, networking, or tokio.**
-//! Constraints: pure logic, zero-copy (`bytes::Bytes`), `thiserror`, no `unwrap`/`panic`, `forbid(unsafe_code)`.
+//! Pure protocol layer with no codec, I/O, networking, or Tokio dependency; payloads use
+//! `bytes::Bytes` and one packet model covers all three protocol versions (MQTT 5 properties are
+//! empty on v3 connections).
 //!
-//! One model supports MQTT 3.1, 3.1.1, and 5.0: all packet variants carry `props: Properties` (empty in v3).
+//! # Entry points
+//!
+//! - Construct validated values with [`TopicName`], [`TopicFilter`], [`QoS`], [`Properties`], and
+//!   [`ReasonCode`]; [`checked_str`] and [`validate_utf8_string`] expose strict UTF-8 checks.
+//! - Model control packets with [`Packet`] and its variant structs (`Connect`, `Publish`, ...);
+//!   validate MQTT 5 property placement with [`validate_packet_properties`].
+//! - Defaults and limits are re-exported at the crate root (`DEFAULT_*`, [`MAX_TOPIC_LEVELS`]).
+//!
+//! The documented protocol-domain modules [`packet`], [`properties`], [`topic`], [`reason`],
+//! [`validate`], and [`error`] remain public advanced paths; every supported item is also
+//! available from the crate root.
+//!
+//! # Features and no_std
+//!
+//! `std` is enabled by default. `--no-default-features` builds `#![no_std]` with `alloc` for
+//! constrained targets; only types and validation are provided.
+//!
+//! # Errors and compatibility
+//!
+//! Fallible constructors and validators return [`ProtoError`] with typed
+//! [`MalformedErrorDetail`] or [`ProtocolErrorDetail`] causes. Public enums are
+//! `#[non_exhaustive]`; downstream matches must include a wildcard arm for future variants.
+//!
+//! # Examples
+//!
+//! ```
+//! use bytes::Bytes;
+//! use mqtt_proto::{Packet, PacketId, Publish, QoS, TopicName};
+//!
+//! let topic = TopicName::new("sensors/room1/temp").unwrap();
+//! let publish = Publish::new(topic, Bytes::from_static(b"21.5"), QoS::AtLeastOnce)
+//!     .packet_id(Some(PacketId(7)));
+//! let packet = Packet::Publish(publish);
+//! assert!(matches!(packet, Packet::Publish(_)));
+//! assert_eq!(QoS::from_bits(2).unwrap(), QoS::ExactlyOnce);
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -21,7 +57,7 @@ mod capabilities;
 pub mod error;
 pub mod packet;
 pub mod properties;
-pub mod qos;
+mod qos;
 pub mod reason;
 pub mod topic;
 pub mod validate;
@@ -37,18 +73,25 @@ pub use packet::{
     Publish, Pubrec, Pubrel, SubRequest, Suback, SubackEntry, Subscribe, SubscribeOptions,
     Unsuback, UnsubackReason, Unsubscribe,
 };
-pub use properties::{Properties, Property, PropertyId, UserProperty};
+pub use properties::{
+    Properties, Property, PropertyId, UserProperty, validate_packet_properties,
+    validate_property_values,
+};
 pub use qos::QoS;
 pub use reason::{
     DEFAULT_KEEP_ALIVE, DEFAULT_MAX_PACKET_SIZE, DEFAULT_OFFLINE_QUEUE_MAX_BYTES,
-    DEFAULT_OFFLINE_QUEUE_MAX_ENTRIES, DEFAULT_RECEIVE_MAXIMUM, DEFAULT_RETAINED_MAX_BYTES,
-    DEFAULT_RETAINED_MAX_ENTRIES, ReasonCode,
+    DEFAULT_OFFLINE_QUEUE_MAX_ENTRIES, DEFAULT_OUTBOUND_QUEUE_MAX_BYTES,
+    DEFAULT_OUTBOUND_QUEUE_MAX_ENTRIES, DEFAULT_RECEIVE_MAXIMUM, DEFAULT_RETAINED_MAX_BYTES,
+    DEFAULT_RETAINED_MAX_ENTRIES, DEFAULT_WILL_OUTBOX_MAX_BYTES, DEFAULT_WILL_OUTBOX_MAX_ENTRIES,
+    ReasonCode,
 };
 pub use topic::{TopicFilter, TopicLevel, TopicName};
+pub use validate::{MAX_TOPIC_LEVELS, checked_str, validate_utf8_string};
 
 /// MQTT protocol negotiation values: 3.1 (MQIsdp/3), 3.1.1 (MQTT/4), and 5.0 (MQTT/5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum ProtocolVersion {
     /// "MQIsdp"/3 — MQTT 3.1 (legacy)
     V31 = 3,
@@ -76,6 +119,7 @@ impl ProtocolVersion {
 /// Packet type (upper 4 fixed-header bits), used for codec dispatch and flag validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
+#[non_exhaustive]
 pub enum PacketKind {
     /// CONNECT (1): client connection request.
     Connect = 1,

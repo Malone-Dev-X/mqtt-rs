@@ -7,6 +7,7 @@ use crate::validate::validate_utf8_string;
 
 /// One validated property value.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Property {
     /// Payload Format Indicator (0/1)
     PayloadFormatIndicator(bool),

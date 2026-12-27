@@ -255,11 +255,7 @@ async fn acl_file_load_errors_are_not_reported_as_auth_file_errors() {
         "mqtt-rs-cli-valid-auth-{}.json",
         std::process::id()
     ));
-    let entry = mqtt_broker::auth_hash::new_auth_entry(
-        "alice",
-        "secret",
-        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-    );
+    let entry = mqtt_broker::new_auth_entry("alice", "secret", mqtt_broker::AUTH_HASH_ITERATIONS);
     std::fs::write(&auth_path, format!("{{\"users\":[{entry}]}}")).unwrap();
     let mut args = empty_args();
     args.listen = vec![format!("mqtt://{address}")];
@@ -582,11 +578,7 @@ async fn reload_once_applies_valid_updates_and_rejects_unreadable_invalid_or_uns
     let auth = dir.join("auth.json");
     let acl = dir.join("acl.json");
     let config_path = dir.join("broker.toml");
-    let entry = mqtt_broker::auth_hash::new_auth_entry(
-        "alice",
-        "secret",
-        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-    );
+    let entry = mqtt_broker::new_auth_entry("alice", "secret", mqtt_broker::AUTH_HASH_ITERATIONS);
     std::fs::write(&auth, format!("{{\"users\":[{entry}]}}")).unwrap();
     std::fs::write(
         &acl,

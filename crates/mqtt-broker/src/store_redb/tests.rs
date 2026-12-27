@@ -1,6 +1,6 @@
 use super::*;
 use mqtt_proto::Message;
-use mqtt_session::session::{OutboundPhase, StoredOutbound};
+use mqtt_session::{OutboundPhase, StoredOutbound};
 
 mod backend;
 #[cfg(target_os = "linux")]

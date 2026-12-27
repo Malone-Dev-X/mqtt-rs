@@ -189,7 +189,7 @@ fn metric_persistent_sessions_tracks_recovery_and_expiry() {
 
 #[test]
 fn metric_store_failure_is_counted_without_a_publish_write() {
-    use mqtt_session::session::Action;
+    use mqtt_session::Action;
     use tokio_util::codec::FramedWrite;
     run(async |recorder| {
         let shared = Arc::new(

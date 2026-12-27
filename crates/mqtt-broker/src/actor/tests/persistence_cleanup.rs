@@ -1,6 +1,6 @@
 use super::*;
 use mqtt_proto::{PacketId, TopicName};
-use mqtt_session::session::{OutboundPhase, StoredOutbound};
+use mqtt_session::{OutboundPhase, StoredOutbound};
 
 fn seeded() -> Arc<BrokerShared> {
     let shared = default_shared(BrokerConfig::default()).unwrap();

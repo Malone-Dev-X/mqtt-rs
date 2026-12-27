@@ -6,12 +6,12 @@
 
 use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
-use mqtt_broker::metrics::SnapshotRecorder;
+use mqtt_broker::SnapshotRecorder;
 use mqtt_broker::{BrokerConfig, accept_loop, default_shared};
 use mqtt_codec::MqttCodec;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::{Connect, Publish};
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::topic::TopicName;
 use mqtt_proto::{Packet, ProtocolVersion};
 use tokio::net::{TcpListener, TcpStream};

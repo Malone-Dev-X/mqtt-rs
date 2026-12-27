@@ -6,8 +6,8 @@ use std::net::SocketAddr;
 use std::sync::atomic::Ordering;
 
 use mqtt_broker::BrokerConfig;
+use mqtt_broker::SnapshotRecorder;
 use mqtt_broker::default_shared;
-use mqtt_broker::metrics::SnapshotRecorder;
 use mqtt_broker::ops;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

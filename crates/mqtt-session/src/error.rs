@@ -4,6 +4,7 @@ use mqtt_proto::{PacketId, QoS, error::ProtoError};
 
 /// Session-layer errors.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum SessionError {
     /// Protocol validation failure.
     #[error(transparent)]

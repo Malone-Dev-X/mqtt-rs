@@ -14,6 +14,7 @@ pub use delivery::QueuedPublish;
 
 /// Broker commands for connection Actors (bounded channel).
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ConnCmd {
     /// Deliver a publication with QoS adjusted to min(publish, subscribe).
     Deliver(QueuedPublish),

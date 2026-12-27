@@ -120,6 +120,7 @@ cli-connect-timeout = Connection timed out after { $detail } seconds.
 cli-channel-closed = Event channel closed.
 cli-connect-unavailable = Broker is unreachable or refused the connection.
 cli-connect-hint = hint: Check that --uri/--profile points to a running broker (default mqtt://127.0.0.1:1883). Start one with `mqtt broker --listen mqtt://0.0.0.0:1883`.
+cli-unexpected-error = Unexpected error: { $detail }
 cli-runtime-error = Runtime error: { $detail }
 cli-no-payload = No payload source: pass a payload argument, --stdin, or --file. Noninteractive and quiet modes require an explicit source.
 cli-payload-prompt = Payload

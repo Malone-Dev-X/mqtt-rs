@@ -14,6 +14,38 @@ targets, and roles; the declarations below are extracted from actual Rust defini
 at documentation build time. Private implementation details in a declaration do not
 make them public APIs. Rustdoc remains the comprehensive member-level reference.
 
+<a id="library-facades"></a>
+### Library facades and compatibility
+
+Each Rust library crate's crate root is its supported stable facade; all supported types,
+traits, functions, constants, and errors are reachable from the crate-root path. Submodules are
+private by default. Only documented advanced paths remain public:
+`mqtt_broker::{ops,otlp,store,store_redb}` and
+`mqtt_proto::{packet,properties,topic,reason,validate,error}`; every item in those modules is
+also re-exported from the crate root. Former implementation paths such as
+`mqtt_codec::decode`, `mqtt_session::session`, `mqtt_router::trie`, `mqtt_client::event`,
+`mqtt_transport::uri`, `mqtt_broker::actor`, and `mqtt_proto::qos` are private; import supported
+items from the crate root instead.
+
+Each crate's `lib.rs` documents responsibilities, entry points, feature behavior (`std`/`no_std`
+for `mqtt_proto` and `mqtt_session`; `redb-store` for `mqtt_broker`), and a compile-checked
+quickstart:
+
+- `mqtt_proto`: construct packets and validated topics, properties, QoS, and reason values.
+- `mqtt_codec`: encode and decode frames, or adapt `MqttCodec` to Tokio.
+- `mqtt_session`: drive `Session::handle` with events and injected `Instant`.
+- `mqtt_router`: register subscriptions and match recipients.
+- `mqtt_transport`: parse URIs and connect or listen.
+- `mqtt_client`: configure, connect, and consume events.
+- `mqtt_broker`: validate configuration, build shared state, and serve connections or operations.
+- `mqtt_i18n`: resolve languages and format localizer messages.
+
+All public enums across the eight library crates are marked `#[non_exhaustive]`. Downstream
+matches must keep a wildcard arm, including matches on protocol values, events, results, and
+errors; adding a variant is then a non-breaking change within the pre-1.0 policy. Public struct
+literal construction and path renames remain pre-1.0 source-breaking changes that are recorded in
+this guide.
+
 ### Package matrix
 
 | Cargo package | Rust target | Role |
@@ -52,7 +84,7 @@ wheel with `uv pip install target/wheels/pyrs_mqtt-*.whl`.
 - Python: `examples/python/{sync_example,async_example,pub_sub_retain,pub_sub_lwt,pub_sub_shared,pub_sub_mqtt31,pub_sub_mqttv5,pub_sub_tls}.py`.
 - Interop: `examples/interop_paho.py`, `examples/cli/quickstart.sh`, `examples/bench_mpub.sh`.
 - Complete example inventory and prerequisites: repository `examples/README.md`.
-- [Quick Start](../quick-start.md); crate `lib.rs` Rustdoc explains internal contracts.
+- [Quick Start](../quick-start.md); each crate's `lib.rs` Rustdoc contains its quickstart and library contract.
 
 ### MQTT 5 enhanced authentication
 
@@ -148,10 +180,11 @@ CLI `--ops-listen`), `ops_auth_token_file`, `ops_tls_cert`, and `ops_tls_key` (C
 `--production` configurations fail before MQTT listeners start. Ops TLS/token material and
 OTLP config are startup-only.
 
-`mqtt_broker::ops::serve(listener, shared, recorder)` preserves the plaintext/no-token
-compatibility entry point (management disabled). `ops::serve_with_options(listener, shared,
+`mqtt_broker::serve(listener, shared, recorder)` preserves the plaintext/no-token
+compatibility entry point (management disabled). `mqtt_broker::serve_with_options(listener, shared,
 recorder, OpsOptions)` supports a bearer token and validated TLS via `OpsTlsConfig`
-(`from_paths`/`from_pem`, redacted Debug; `OpsOptions` Debug hides token). With a token every
+(`from_paths`/`from_pem`, redacted Debug; `OpsOptions` Debug hides token). The `ops` module remains
+the documented advanced path for the same entry points. With a token every
 path requires constant-time `Authorization: Bearer`; without one `/api/v1/*` returns 403
 `management_disabled`. Authenticated routes are `GET/HEAD /api/v1/clients`, `DELETE
 /api/v1/clients/{id}`, `GET/HEAD /api/v1/sessions`, `DELETE /api/v1/sessions/{id}`,
@@ -159,17 +192,17 @@ path requires constant-time `Authorization: Bearer`; without one `/api/v1/*` ret
 `offset` pagination and stable JSON error codes. Management uses off-thread session reads and
 an admission lease for offline-session deletion; payloads are omitted from retained metadata.
 `RetainedStore::list()` enumerates all retained messages including `$` topics.
-`ops::load_auth_token_file` validates token files without echoing contents.
+`mqtt_broker::load_auth_token_file` validates token files without echoing contents.
 `/metrics` still renders Prometheus text and `/healthz`/`/readyz` keep their 200/503 contract.
 
-`mqtt_broker::otlp::PreparedOtlp::prepare(&OtlpConfig)` validates runtime CA/TLS material;
+`mqtt_broker::PreparedOtlp::prepare(&OtlpConfig)` validates runtime CA/TLS material;
 `start(shared, recorder)` launches bounded OTLP/HTTP protobuf export for metrics/logs/traces,
 registers the global `capture_layer()` tracing capture target, and returns `OtlpRuntime` whose
 `shutdown()` flushes within a bounded timeout. Metrics snapshot recorded `mqtt_*` and live
 `$SYS` values preserving labels; logs/spans are sanitized and queues are bounded. `OtlpConfig`
-`Debug` redacts header values and embedded endpoint credentials. Only
-`mqtt_broker::otlp` root-level public items and `OtlpConfig` are documented here; Rustdoc has
-member details. The manual `crates/mqtt-broker/examples/external_auth.rs` example demonstrates
+`Debug` redacts header values and embedded endpoint credentials. `OtlpConfig` and the root-level OTLP items (`PreparedOtlp`, `OtlpRuntime`, `capture_layer`,
+`OtlpLayer`) are re-exported from `mqtt_broker`; the `otlp` module remains the documented advanced
+path. Rustdoc has member details. The manual `crates/mqtt-broker/examples/external_auth.rs` example demonstrates
 injected external authentication and group ACLs.
 
 `SnapshotRecorder::snapshot()` is keyed by canonical series identifiers containing sorted

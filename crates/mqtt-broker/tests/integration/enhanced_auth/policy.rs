@@ -1,5 +1,5 @@
 use bytes::Bytes;
-use mqtt_broker::auth::{AuthReply, AuthResult, Authenticator, EnhancedAuthSession};
+use mqtt_broker::{AuthReply, AuthResult, Authenticator, EnhancedAuthSession};
 use mqtt_proto::packet::Connect;
 use mqtt_proto::properties::{Property, PropertyId};
 use std::sync::atomic::{AtomicUsize, Ordering};

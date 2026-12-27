@@ -56,6 +56,7 @@ pub(crate) fn proto(localizer: &Localizer, error: &ProtoError) -> String {
         E::ProtocolError(_) => ("py-protocol-error", None),
         E::Malformed(_) => ("py-malformed-packet", None),
         E::ClientIdNotValid => ("py-client-id-invalid", None),
+        _ => ("py-protocol-error", None),
     };
     match value {
         Some(value) => {
@@ -124,6 +125,7 @@ fn client(localizer: &Localizer, error: &ClientError) -> String {
         E::Codec(detail) => detail_message(localizer, "py-codec-error", &codec(localizer, detail)),
         E::ShuttingDown => localizer.text("py-shutting-down"),
         E::ProtocolViolation => localizer.text("py-protocol-error"),
+        _ => localizer.text("py-protocol-error"),
     }
 }
 
@@ -131,6 +133,7 @@ fn connect(localizer: &Localizer, error: &mqtt_client::ClientConnectError) -> St
     match error {
         mqtt_client::ClientConnectError::Transport(error) => nested::transport(localizer, error),
         mqtt_client::ClientConnectError::Opaque(detail) => sanitize_diagnostic(detail),
+        _ => sanitize_diagnostic(&error.to_string()),
     }
 }
 
@@ -139,6 +142,7 @@ fn codec(localizer: &Localizer, error: &mqtt_client::ClientCodecError) -> String
         mqtt_client::ClientCodecError::Codec(error) => nested::codec(localizer, error),
         mqtt_client::ClientCodecError::Session(error) => nested::session(localizer, error),
         mqtt_client::ClientCodecError::Opaque(detail) => sanitize_diagnostic(detail),
+        _ => sanitize_diagnostic(&error.to_string()),
     }
 }
 

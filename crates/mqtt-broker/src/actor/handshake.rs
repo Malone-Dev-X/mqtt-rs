@@ -1,11 +1,11 @@
 //! CONNECT framing, capability negotiation, and assigned client IDs.
 
 use bytes::{Bytes, BytesMut};
-use mqtt_codec::{MqttCodec, decode::probe_connect_version};
+use mqtt_codec::{MqttCodec, probe_connect_version};
 use mqtt_proto::packet::Connect;
 use mqtt_proto::properties::{Properties, Property, PropertyId};
 use mqtt_proto::{Packet, ProtocolVersion};
-use mqtt_session::session::{Session, SessionConfig, SessionRole};
+use mqtt_session::{Session, SessionConfig, SessionRole};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::time;

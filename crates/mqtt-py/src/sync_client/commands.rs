@@ -158,7 +158,7 @@ impl Client {
     ) -> PyResult<u8> {
         // Reject invalid QoS synchronously with the same ValueError used by
         // subscribe and Message, instead of a background RuntimeError.
-        mqtt_proto::qos::QoS::parse_strict(qos).map_err(|source| {
+        mqtt_proto::QoS::parse_strict(qos).map_err(|source| {
             pyo3::exceptions::PyValueError::new_err(crate::localization::qos_message(
                 &self.localizer,
                 "py-invalid-qos",

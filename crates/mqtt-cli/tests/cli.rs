@@ -255,11 +255,7 @@ fn auth_file_missing_errors() {
 #[test]
 fn auth_file_starts_broker() {
     let f = std::env::temp_dir().join(format!("mqtt-auth-cli-{}.json", std::process::id()));
-    let entry = mqtt_broker::auth_hash::new_auth_entry(
-        "alice",
-        "s1",
-        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-    );
+    let entry = mqtt_broker::new_auth_entry("alice", "s1", mqtt_broker::AUTH_HASH_ITERATIONS);
     std::fs::write(&f, format!("{{\"users\":[{entry}]}}")).unwrap();
     let port = free_port();
     let mut broker = mqtt()

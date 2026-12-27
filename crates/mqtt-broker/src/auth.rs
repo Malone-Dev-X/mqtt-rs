@@ -7,6 +7,7 @@ use mqtt_proto::packet::Connect;
 
 /// Authentication result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AuthResult {
     /// Allow.
     Allow,
@@ -95,6 +96,7 @@ pub trait Authenticator: Send + Sync + 'static {
 
 /// Publish/subscribe decision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AclDecision {
     /// The action is permitted.
     Allow,

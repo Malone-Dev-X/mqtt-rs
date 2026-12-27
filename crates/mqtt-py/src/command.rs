@@ -2,8 +2,8 @@
 //! `mqtt_proto::SubscribeOptions` remains the authoritative option structure.
 
 use mqtt_client::PublishResult;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::SubscribeOptions as ProtoSubscribeOptions;
-use mqtt_proto::qos::QoS;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use std::sync::mpsc;
@@ -15,6 +15,7 @@ pub(crate) fn publish_status(result: PublishResult) -> u8 {
     match result {
         PublishResult::Sent => 0,
         PublishResult::QueuedOffline => 1,
+        _ => 1,
     }
 }
 

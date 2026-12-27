@@ -1,7 +1,7 @@
 //! Versioned outbound state; legacy values contain an unprefixed PUBLISH.
 
 use super::*;
-use mqtt_session::session::{OutboundPhase, StoredOutbound};
+use mqtt_session::{OutboundPhase, StoredOutbound};
 
 // A legacy topic length cannot exceed MQTT's u16 string limit.
 const MAGIC: [u8; 4] = u32::MAX.to_le_bytes();
@@ -13,6 +13,7 @@ pub(super) fn encode(state: &StoredOutbound) -> Vec<u8> {
         OutboundPhase::AwaitingPuback => 0,
         OutboundPhase::AwaitingPubrec => 1,
         OutboundPhase::AwaitingPubcomp => 2,
+        _ => u8::MAX,
     });
     blob.extend_from_slice(&state.sequence.to_le_bytes());
     blob.extend_from_slice(&encode_publish(&state.publish));

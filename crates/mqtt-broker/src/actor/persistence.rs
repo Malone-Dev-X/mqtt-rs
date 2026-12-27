@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use mqtt_session::session::{Action, Event, OutboundPhase, PersistRecord, Session};
+use mqtt_session::{Action, Event, OutboundPhase, PersistRecord, Session};
 
 use crate::broker_shared::BrokerShared;
 use crate::metrics;
@@ -22,6 +22,9 @@ pub(super) fn persist(
         }
         PersistRecord::ClearOutbound(pid) => shared.messages.clear_outbound(client_id, pid.0),
         PersistRecord::ClearInbound(pid) => shared.messages.clear_inbound(client_id, pid.0),
+        _ => Err(crate::error::BrokerError::Store(
+            "unknown persistence record".into(),
+        )),
     }
 }
 

@@ -35,6 +35,7 @@ impl Presenter<'_> {
             E::Codec(v) => self.client_codec(v),
             E::ShuttingDown => self.text("cli-shutting-down"),
             E::ProtocolViolation => self.text("cli-proto-protocol"),
+            _ => self.detail("cli-unexpected-error", &error.to_string()),
         }
     }
 
@@ -42,6 +43,7 @@ impl Presenter<'_> {
         match error {
             mqtt_client::ClientConnectError::Transport(v) => self.transport(v),
             mqtt_client::ClientConnectError::Opaque(v) => self.detail("cli-connect-error", v),
+            _ => self.detail("cli-connect-error", &error.to_string()),
         }
     }
 
@@ -50,6 +52,7 @@ impl Presenter<'_> {
             mqtt_client::ClientCodecError::Codec(v) => self.codec(v),
             mqtt_client::ClientCodecError::Session(v) => self.session(v),
             mqtt_client::ClientCodecError::Opaque(v) => self.detail("cli-codec-detail", v),
+            _ => self.detail("cli-codec-detail", &error.to_string()),
         }
     }
 
@@ -69,6 +72,7 @@ impl Presenter<'_> {
             E::Truncated => self.text("cli-codec-truncated"),
             E::Proto(v) => self.proto(v),
             E::Io(v) => self.detail("cli-io-error", &v.to_string()),
+            _ => self.detail("cli-codec-detail", &error.to_string()),
         }
     }
 
@@ -95,6 +99,7 @@ impl Presenter<'_> {
                 &format!("{delivered:?}/{subscribed:?}"),
             ),
             E::ProtocolError(v) => self.detail("cli-session-protocol", v),
+            _ => self.detail("cli-session-protocol", &error.to_string()),
         }
     }
 }

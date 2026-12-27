@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 documentation.workspace = true
+readme.workspace = true
 authors.workspace = true
 description = "Embedded, thread-safe English and Simplified Chinese localization for mqtt-rs"
 

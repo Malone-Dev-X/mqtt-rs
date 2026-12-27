@@ -14,6 +14,13 @@ remote repository and account permissions before creating a public tag or upload
 to PyPI/crates.io. See the [historical validation wrapper](../history/releases.md)
 for the unchanged 0.1.0 evidence.
 
+The Rust library crates are consumed as workspace path dependencies or Git
+dependencies (`git = "https://github.com/Malone-Dev-X/mqtt-rs"`), not from crates.io.
+This flow does not publish crates, bump Rust versions, or create tags/Releases. The
+supported crate-root facade, retained advanced modules, `#[non_exhaustive]` enum
+policy, and pre-1.0 migration rules are documented under
+[Rust API library facades and compatibility](../api/rust.md#library-facades).
+
 ### Versions and license
 
 - The root `Cargo.toml` `workspace.package.version` is the Rust version source.

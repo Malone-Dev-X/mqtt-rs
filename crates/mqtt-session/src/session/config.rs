@@ -6,6 +6,7 @@ use mqtt_proto::{ProtocolVersion, ServerCapabilities};
 
 /// Session role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SessionRole {
     /// Client-side session state machine.
     Client,

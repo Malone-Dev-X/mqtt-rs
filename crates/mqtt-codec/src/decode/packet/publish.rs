@@ -1,9 +1,9 @@
 //! Publication and acknowledgment body decoding share the negotiated dialect.
 
+use mqtt_proto::QoS;
 use mqtt_proto::error::MalformedErrorDetail;
 use mqtt_proto::packet::{PacketId, Puback, Pubcomp, Publish, Pubrec, Pubrel};
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::TopicName;
 use mqtt_proto::{PacketKind, ProtoError};

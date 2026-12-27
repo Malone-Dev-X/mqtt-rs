@@ -2,7 +2,7 @@ use super::*;
 use crate::broker_shared::shared_with_backend;
 use crate::config::StoreBackend;
 use crate::store::OfflineLimits;
-use mqtt_session::session::{OutboundPhase, StoredOutbound};
+use mqtt_session::{OutboundPhase, StoredOutbound};
 
 #[tokio::test]
 async fn size_discards_and_fitting_completion_survive_redb_restart()

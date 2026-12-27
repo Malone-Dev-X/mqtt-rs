@@ -8,9 +8,9 @@ use crate::session::{
 use crate::time::{Duration, Instant};
 #[cfg(not(feature = "std"))]
 use alloc::{vec, vec::Vec};
+use mqtt_proto::QoS;
 use mqtt_proto::packet::Publish;
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::topic::TopicName;
 use mqtt_proto::{Message, Packet, PacketId};
 

@@ -32,6 +32,7 @@ pub(super) fn remove(
             }
             removed
         }
+        _ => false,
     }
 }
 

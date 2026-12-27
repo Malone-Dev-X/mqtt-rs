@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
-use mqtt_broker::auth::{AllowAllAcl, AuthReply, AuthResult, Authenticator, Identity};
+use mqtt_broker::{AllowAllAcl, AuthReply, AuthResult, Authenticator, Identity};
 use mqtt_broker::{BrokerConfig, BrokerShared};
 use mqtt_codec::MqttCodec;
 use mqtt_proto::packet::{Auth, Connect};

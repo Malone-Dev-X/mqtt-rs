@@ -14,6 +14,7 @@ static CHINESE: OnceLock<Option<Arc<Bundle>>> = OnceLock::new();
 
 /// A named Fluent argument; numbers retain numeric plural-selection behavior.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub enum Value<'a> {
     /// Text argument.
     Text(&'a str),

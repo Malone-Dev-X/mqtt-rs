@@ -30,6 +30,7 @@ pub const DEFAULT_RETAINED_MAX_BYTES: usize = 64 * 1024 * 1024;
 
 /// MQTT 5.0 Reason Code values, restricted by packet type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ReasonCode {
     /// 0x00: Success / Granted QoS 0 / Complete
     Success = 0x00,

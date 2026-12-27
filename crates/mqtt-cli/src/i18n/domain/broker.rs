@@ -43,6 +43,7 @@ impl Presenter<'_> {
             E::UnsafeListener => self.text("cli-broker-unsafe"),
             E::Ops(v) => self.detail("cli-ops-error", v),
             E::Otlp(v) => self.detail("cli-otlp-error", v),
+            _ => self.detail("cli-unexpected-error", &error.to_string()),
         }
     }
 
@@ -50,12 +51,13 @@ impl Presenter<'_> {
         match error {
             mqtt_broker::BrokerTransportError::Transport(v) => self.transport(v),
             mqtt_broker::BrokerTransportError::Codec(v) => self.codec(v),
+            _ => self.detail("cli-unexpected-error", &error.to_string()),
         }
     }
 
     pub(super) fn broker_protocol(&self, error: &mqtt_broker::BrokerProtocolError) -> String {
         use mqtt_broker::BrokerProtocolError as E;
-        self.text(match error {
+        let id = match error {
             E::PeerClosedBeforeConnect => "cli-broker-peer-closed",
             E::PeerReadFailed => "cli-broker-peer-read",
             E::ConnectFrameTooLarge => "cli-broker-connect-too-large",
@@ -92,7 +94,9 @@ impl Presenter<'_> {
             E::SessionSetupTimeout => "cli-broker-session-setup-timeout",
             E::ConnectionShutdownDeadlineExceeded => "cli-broker-shutdown-timeout",
             E::RetainedDeliveryClosedSession => "cli-broker-retained-closed",
-        })
+            _ => return self.detail("cli-unexpected-error", &error.to_string()),
+        };
+        self.text(id)
     }
 
     pub(super) fn store(&self, error: &mqtt_broker::BrokerStoreError) -> String {
@@ -106,6 +110,7 @@ impl Presenter<'_> {
             E::BackendUnavailable => self.text("cli-store-unavailable"),
             E::LegacyQueue { client_id } => self.detail("cli-store-legacy", client_id),
             E::Opaque(v) => self.detail("cli-store-detail", v),
+            _ => self.detail("cli-store-detail", &error.to_string()),
         }
     }
 
@@ -117,6 +122,7 @@ impl Presenter<'_> {
                 self.detail("cli-builder-unknown-listener", v)
             }
             mqtt_broker::BrokerBuilderError::Opaque(v) => self.detail("cli-builder-detail", v),
+            _ => self.detail("cli-builder-detail", &error.to_string()),
         }
     }
 }

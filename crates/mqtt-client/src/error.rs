@@ -4,6 +4,7 @@ use mqtt_proto::error::ProtoError;
 
 /// Transport connection failures before the first CONNECT completes.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ClientConnectError {
     /// Transport-level failure while connecting.
     #[error("{0}")]
@@ -27,6 +28,7 @@ impl From<&str> for ClientConnectError {
 
 /// Codec or session failures while framing or processing packets.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ClientCodecError {
     /// Framing or encoding/decoding error.
     #[error("{0}")]
@@ -44,6 +46,7 @@ pub enum ClientCodecError {
 /// The five `Reauthentication*` variants require updates to exhaustive matches
 /// written against earlier pre-1.0 versions.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ClientError {
     /// MQTT 5 enhanced authentication was not configured.
     #[error("reauthentication requires MQTT 5 enhanced authentication")]

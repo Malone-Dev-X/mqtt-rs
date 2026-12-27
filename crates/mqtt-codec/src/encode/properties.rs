@@ -51,6 +51,7 @@ fn encoded_property_len(p: &Property) -> usize {
         | Property::ResponseInformation(s) => 2 + s.len(),
         Property::CorrelationData(b) | Property::AuthenticationData(b) => 2 + b.len(),
         Property::UserProp(up) => 2 + up.key.len() + 2 + up.value.len(),
+        _ => 1,
     }
 }
 
@@ -97,5 +98,6 @@ fn encode_property<S: WireSink>(p: &Property, buf: &mut S) {
             encode_utf8_bounded(buf, &up.key);
             encode_utf8_bounded(buf, &up.value);
         }
+        _ => {}
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::callback::parse_qos;
 use crate::callback::{AnyError, to_runtime_err};
-use mqtt_proto::qos::QoS as Q;
+use mqtt_proto::QoS as Q;
 use std::error::Error;
 
 mod connection_options;

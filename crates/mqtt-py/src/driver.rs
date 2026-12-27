@@ -278,5 +278,6 @@ fn deliver(event: ClientEvent, context: &Context, callbacks: &Worker) -> bool {
                 reason_string.as_deref(),
             ),
         )),
+        _ => true,
     }
 }

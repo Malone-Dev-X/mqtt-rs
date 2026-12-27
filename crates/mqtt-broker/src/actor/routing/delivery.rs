@@ -1,7 +1,7 @@
 //! Online delivery through bounded connection channels, with the persistent offline fallback.
 
 use mqtt_proto::packet::Publish;
-use mqtt_router::trie::Recipient;
+use mqtt_router::Recipient;
 use std::sync::Arc;
 
 use super::BrokerShared;

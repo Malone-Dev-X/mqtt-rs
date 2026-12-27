@@ -5,6 +5,7 @@ use mqtt_proto::reason::ReasonCode;
 
 /// Publish result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PublishResult {
     /// Sent (QoS0 immediately; QoS1/2 entered the send window).
     Sent,
@@ -23,6 +24,7 @@ pub struct ConnectFailure {
 
 /// Client event (applications consume the `events` channel).
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum ClientEvent {
     /// Message received from the broker (QoS delivery).
     Message(Message),

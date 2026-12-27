@@ -14,12 +14,13 @@ impl Presenter<'_> {
             E::Connect(v) => self.detail("cli-connect-error", v),
             E::Listen(v) => self.detail("cli-listen-error", v),
             E::Io(v) => self.detail("cli-io-error", &v.to_string()),
+            _ => self.detail("cli-unexpected-error", &error.to_string()),
         }
     }
 
     pub(super) fn tls_config(&self, error: &mqtt_transport::TlsConfigError) -> String {
         use mqtt_transport::TlsConfigError as E;
-        self.text(match error {
+        let id = match error {
             E::MissingCertificate => "cli-tls-missing-certificate",
             E::EmptyCertificate => "cli-tls-empty-certificate",
             E::NoCertificates => "cli-tls-no-certificates",
@@ -30,6 +31,8 @@ impl Presenter<'_> {
             E::NoCaCertificates => "cli-tls-no-ca",
             E::EmptyClientCa => "cli-tls-empty-client-ca",
             E::NoClientCaCertificates => "cli-tls-no-client-ca",
-        })
+            _ => return self.detail("cli-unexpected-error", &error.to_string()),
+        };
+        self.text(id)
     }
 }

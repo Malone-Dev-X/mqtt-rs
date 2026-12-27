@@ -2,7 +2,7 @@
 
 use mqtt_client::{Client, PublishResult};
 use mqtt_proto::ProtocolVersion;
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 
 use crate::conn::{ClientConnection, wait_connected};
 use crate::error::{CliError, from_client};
@@ -97,6 +97,7 @@ pub async fn run(
                 }
                 | mqtt_client::ClientEvent::Disconnected { .. }
                 | mqtt_client::ClientEvent::Message(_) => {}
+                _ => {}
             }
         }
     })
@@ -112,5 +113,9 @@ fn require_sent(result: PublishResult) -> Result<(), CliError> {
         PublishResult::QueuedOffline => {
             Err(CliError::Connect(crate::i18n::t("cli-offline-queued")))
         }
+        _ => Err(CliError::Connect(crate::i18n::detail(
+            "cli-unexpected-error",
+            &format!("{result:?}"),
+        ))),
     }
 }

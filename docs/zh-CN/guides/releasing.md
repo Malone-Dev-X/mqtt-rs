@@ -14,6 +14,12 @@ Rust crates 暂不发布。创建公开 tag 或向 PyPI、crates.io 上传前，
 
 验证范围与结果见 [0.1.0 本地验证记录](../history/releases.md)。
 
+Rust 库 crate 通过 workspace 路径依赖或 Git 依赖
+（`git = "https://github.com/Malone-Dev-X/mqtt-rs"`）使用，不从 crates.io 获取。本流程不发布
+crate、不提升 Rust 版本，也不创建 tag 或 Release。受支持的 crate-root facade、保留的高级模块、
+`#[non_exhaustive]` 枚举策略与 1.0 前迁移规则见
+[Rust API 的库级 facade 与兼容性](../api/rust.md#library-facades)。
+
 ### 版本与许可证
 
 - Rust 版本单一来源为根 `Cargo.toml` 的 `workspace.package.version`。

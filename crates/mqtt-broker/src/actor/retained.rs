@@ -4,7 +4,7 @@ use mqtt_codec::MqttCodec;
 use mqtt_proto::packet::SubscribeOptions;
 use mqtt_proto::topic::TopicFilter;
 use mqtt_router::RecipientBuffers;
-use mqtt_session::session::{Event, Session};
+use mqtt_session::{Event, Session};
 use std::sync::Arc;
 use std::time::Instant;
 use tokio_util::codec::FramedWrite;

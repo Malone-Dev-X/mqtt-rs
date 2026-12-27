@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::Publish;
 use mqtt_proto::properties::Properties;
-use mqtt_proto::qos::QoS;
 use mqtt_proto::topic::TopicName;
 use tokio::time;
 
@@ -16,7 +16,7 @@ use crate::broker_shared::BrokerShared;
 use crate::deliver::RoutedPublish;
 
 /// Broker system-topic path constants.
-pub mod paths {
+mod paths {
     /// Current active connections.
     pub const CONNECTIONS: &str = "$SYS/broker/connections";
     /// Total received messages.

@@ -6,7 +6,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use mqtt_proto::qos::QoS;
+use mqtt_proto::QoS;
 use tokio::task::JoinSet;
 
 use crate::conn::ClientConnection;

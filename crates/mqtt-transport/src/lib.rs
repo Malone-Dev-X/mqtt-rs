@@ -1,30 +1,65 @@
-//! Transport abstraction: unified byte streams and listeners for TCP, TLS, WS, and WSS.
+//! mqtt-transport: unified byte streams and listeners for TCP, TLS, WebSocket, and secure WebSocket.
 //!
-//! - **Unified stream**: [`Stream`] abstracts `TcpStream` / `rustls` client/server `TlsStream` / WS
-//!   ([`WsByteStream`]); upper layers need only `AsyncRead + AsyncWrite`.
-//! - **Client**: [`connect()`] selects TCP / TLS / WS / WSS via [`MqttUri`]'s scheme;
-//!   [`TransportConfig`] holds explicit CA, client certificate, and key; without a CA the client
-//!   trusts the bundled Mozilla public roots, and an explicit CA replaces them.
-//! - **Server**: [`listen`] binds TCP / TLS / WS / WSS by scheme, returning [`Listener`];
-//!   [`Listener::accept`] / [`Listener::accept_or_skip`] (the latter classifies **connection-level**
-//!   TLS/WS handshake failures as `Ok(None)`, allowing callers to skip them and keep accepting).
-//!   [`ListenerConfig`] holds server certificate/key; configuring a client CA enables mTLS and rejects anonymous clients.
-//! - **WS subprotocol**: require `Sec-WebSocket-Protocol: mqtt` during handshake; MQTT frames may span
-//!   WS frames ([`WsByteStream`] buffers and reassembles them).
-//! - **Security**: configured `ca_pem` without parseable certificates is an error, never an empty-store fallback.
+//! [`Stream`] erases TCP streams, `rustls` TLS streams, and [`WsByteStream`] behind
+//! `AsyncRead + AsyncWrite`, so upper layers do not branch on transport. [`MqttUri`] parses
+//! `mqtt://`, `mqtts://`, `ws://`, and `wss://` targets and [`Scheme`] classifies them.
 //!
-//! This crate forbids local unsafe code with `#![forbid(unsafe_code)]`.
+//! # Entry points
+//!
+//! - Client: [`connect()`] opens a stream for an [`MqttUri`] using [`TransportConfig`]. Without an
+//!   explicit CA, the bundled Mozilla roots are trusted; an explicit `ca_pem` replaces them.
+//! - Server: [`listen`] binds an [`MqttUri`] with [`ListenerConfig`] and returns a [`Listener`].
+//!   [`Listener::accept`] and [`Listener::accept_or_skip`] yield streams and peer addresses,
+//!   where `accept_or_skip` returns `Ok(None)` for connection-level TLS or WebSocket handshake
+//!   failures and keeps the listener healthy. [`PreparedTlsAcceptor`] and [`TlsAcceptorSlot`]
+//!   support atomically replacing TLS material, [`PendingConnection`] separates TCP acceptance
+//!   from handshake, and [`WsStreamSocket`] exposes WebSocket message framing.
+//! - WebSocket connections require the `mqtt` subprotocol; MQTT frames may span WebSocket frames,
+//!   and [`WsByteStream`] buffers and reassembles them.
+//!
+//! All supported items are available from the crate root; no submodules are public.
+//!
+//! # Security, errors, and compatibility
+//!
+//! Configured `ca_pem` without parseable certificates is an error rather than an empty trust-store
+//! fallback. Failures return [`TransportError`] or [`TlsConfigError`]; public enums are
+//! `#[non_exhaustive]` and require wildcard arms in downstream matches.
+//!
+//! # Examples
+//!
+//! Parse a URI without network I/O:
+//!
+//! ```
+//! use mqtt_transport::{MqttUri, Scheme};
+//!
+//! let uri = MqttUri::parse("mqtts://broker.example:8883/mqtt").unwrap();
+//! assert_eq!(uri.scheme, Scheme::Tls);
+//! assert_eq!(uri.socket_addr(), "broker.example:8883");
+//! ```
+//!
+//! Connect with the same URI:
+//!
+//! ```no_run
+//! use mqtt_transport::{MqttUri, TransportConfig, connect};
+//!
+//! # async fn demo() -> Result<(), mqtt_transport::TransportError> {
+//! let uri = MqttUri::parse("mqtt://127.0.0.1:1883").unwrap();
+//! let stream = connect(&uri, &TransportConfig::default()).await?;
+//! let _ = stream;
+//! # Ok(())
+//! # }
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 mod accept;
 mod connect;
-pub mod error;
+mod error;
 mod listener;
 mod stream;
 mod tls;
-pub mod uri;
+mod uri;
 mod websocket;
 
 pub use accept::PendingConnection;

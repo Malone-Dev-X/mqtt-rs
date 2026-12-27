@@ -1,7 +1,7 @@
 //! Immutable Python language selection and semantic validation adapters.
 
 use mqtt_i18n::{Localizer, Value, resolve, system_inputs};
-use mqtt_proto::{ProtoError, packet::LastWill, qos::QoS, topic::TopicName};
+use mqtt_proto::{ProtoError, QoS, packet::LastWill, topic::TopicName};
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 /// Python opts into environment discovery only with `language="auto"`.

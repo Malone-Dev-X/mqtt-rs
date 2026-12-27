@@ -1,6 +1,6 @@
 //! Typed nested codec, session, and transport messages for Python diagnostics.
 
-use mqtt_i18n::{Localizer, Value};
+use mqtt_i18n::{Localizer, Value, sanitize_diagnostic};
 
 use super::{detail_message, proto};
 
@@ -22,6 +22,7 @@ pub(super) fn codec(localizer: &Localizer, error: &mqtt_codec::CodecError) -> St
         E::Truncated => localizer.text("py-truncated"),
         E::Proto(error) => proto(localizer, error),
         E::Io(error) => detail_message(localizer, "py-io-error", &error.to_string()),
+        _ => detail_message(localizer, "py-codec-error", &error.to_string()),
     }
 }
 
@@ -60,6 +61,7 @@ pub(super) fn session(localizer: &Localizer, error: &mqtt_session::SessionError)
             )],
         ),
         E::ProtocolError(detail) => detail_message(localizer, "py-session-protocol", detail),
+        _ => detail_message(localizer, "py-session-protocol", &error.to_string()),
     }
 }
 
@@ -76,6 +78,7 @@ pub(super) fn transport(localizer: &Localizer, error: &mqtt_transport::Transport
         E::Connect(detail) => detail_message(localizer, "py-connect-detail", detail),
         E::Listen(detail) => detail_message(localizer, "py-listen-detail", detail),
         E::Io(error) => detail_message(localizer, "py-io-error", &error.to_string()),
+        _ => sanitize_diagnostic(&error.to_string()),
     }
 }
 
@@ -92,5 +95,6 @@ fn tls_config(localizer: &Localizer, error: &mqtt_transport::TlsConfigError) -> 
         E::NoCaCertificates => "py-tls-no-ca",
         E::EmptyClientCa => "py-tls-empty-client-ca",
         E::NoClientCaCertificates => "py-tls-no-client-ca",
+        _ => "py-protocol-error",
     })
 }

@@ -63,6 +63,7 @@ async fn pump(events: &mut EventReceiver, max_messages: u32, timeout: Duration) 
                     return handled;
                 }
             }
+            _ => println!("[pump] unknown event"),
         }
     }
 }

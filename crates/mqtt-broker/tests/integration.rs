@@ -23,16 +23,16 @@ use std::time::Duration;
 use bytes::Bytes;
 use futures::{SinkExt, StreamExt};
 use mqtt_broker::BrokerShared;
-use mqtt_broker::auth::{AclDecision, AuthResult, Authenticator, Identity};
+use mqtt_broker::{AclDecision, AuthResult, Authenticator, Identity};
 use mqtt_broker::{BrokerConfig, OverflowPolicy, default_shared, shared_with_backend};
 use mqtt_codec::MqttCodec;
+use mqtt_proto::QoS;
 use mqtt_proto::packet::PacketId;
 use mqtt_proto::packet::{
     Connack, Connect, LastWill, Pubcomp, Publish, Pubrel, SubRequest, Suback, Subscribe,
     SubscribeOptions,
 };
 use mqtt_proto::properties::{Properties, Property, PropertyId, UserProperty};
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 use mqtt_proto::{Packet, ProtocolVersion};
@@ -2083,7 +2083,7 @@ async fn spawn_broker_with_sys() -> String {
     });
     // Also spawn system_topic_loop (100ms, at least one round within the test window).
     tokio::spawn(async move {
-        mqtt_broker::sys_topic::system_topic_loop(shared_clone, Duration::from_millis(100)).await;
+        mqtt_broker::system_topic_loop(shared_clone, Duration::from_millis(100)).await;
     });
     tokio::time::sleep(Duration::from_millis(50)).await;
     addr
@@ -2203,7 +2203,7 @@ impl Authenticator for RejectingConnectAuth {
 async fn spawn_broker_with_auth_acls(
     mut cfg: BrokerConfig,
     auth: Arc<dyn Authenticator>,
-    acl: Arc<dyn mqtt_broker::auth::Acl>,
+    acl: Arc<dyn mqtt_broker::Acl>,
 ) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap().to_string();
@@ -2229,7 +2229,7 @@ async fn connect_rejected_by_authenticator_closes_v5() {
     let addr = spawn_broker_with_auth_acls(
         BrokerConfig::default(),
         Arc::new(RejectingConnectAuth),
-        Arc::new(mqtt_broker::auth::AllowAllAcl),
+        Arc::new(mqtt_broker::AllowAllAcl),
     )
     .await;
     let stream = TcpStream::connect(&addr).await.unwrap();
@@ -2277,8 +2277,8 @@ async fn connect_rejected_by_authenticator_closes_v5() {
 async fn deny_all_acl_denies_subscribe() {
     let addr = spawn_broker_with_auth_acls(
         BrokerConfig::default(),
-        Arc::new(mqtt_broker::auth::AllowAllAuth),
-        Arc::new(mqtt_broker::auth::DenyAllAcl),
+        Arc::new(mqtt_broker::AllowAllAuth),
+        Arc::new(mqtt_broker::DenyAllAcl),
     )
     .await;
     let (mut read, mut write) = connect_client_v5(&addr, "acl-denied").await;
@@ -2315,8 +2315,8 @@ async fn deny_all_acl_denies_subscribe() {
 async fn deny_all_acl_denies_publish() {
     let addr = spawn_broker_with_auth_acls(
         BrokerConfig::default(),
-        Arc::new(mqtt_broker::auth::AllowAllAuth),
-        Arc::new(mqtt_broker::auth::DenyAllAcl),
+        Arc::new(mqtt_broker::AllowAllAuth),
+        Arc::new(mqtt_broker::DenyAllAcl),
     )
     .await;
     let (mut read, mut write) = connect_client_v5(&addr, "acl-pub-denied").await;
@@ -2491,8 +2491,8 @@ async fn subscription_cap_denies_new_filter() {
     };
     let addr = spawn_broker_with_auth_acls(
         cfg,
-        Arc::new(mqtt_broker::auth::AllowAllAuth),
-        Arc::new(mqtt_broker::auth::AllowAllAcl),
+        Arc::new(mqtt_broker::AllowAllAuth),
+        Arc::new(mqtt_broker::AllowAllAcl),
     )
     .await;
     let (mut read, mut write) = connect_client_v5(&addr, "cap-test").await;
@@ -2588,8 +2588,8 @@ async fn max_clients_rejects_new_connection() {
     };
     let addr = spawn_broker_with_auth_acls(
         cfg,
-        Arc::new(mqtt_broker::auth::AllowAllAuth),
-        Arc::new(mqtt_broker::auth::AllowAllAcl),
+        Arc::new(mqtt_broker::AllowAllAuth),
+        Arc::new(mqtt_broker::AllowAllAcl),
     )
     .await;
     // First client occupies the only slot (registry.len()==1).
@@ -2845,11 +2845,7 @@ async fn client_engine_v5_connect_carries_capability_properties() {
 #[tokio::test]
 async fn auth_file_rejects_unauthenticated_connect() {
     let f = std::env::temp_dir().join(format!("mqtt-auth-file-it-{}.json", std::process::id()));
-    let entry = mqtt_broker::auth_hash::new_auth_entry(
-        "alice",
-        "s1",
-        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-    );
+    let entry = mqtt_broker::new_auth_entry("alice", "s1", mqtt_broker::AUTH_HASH_ITERATIONS);
     std::fs::write(&f, format!("{{\"users\":[{entry}]}}")).unwrap();
     let cfg = BrokerConfig {
         auth_file: Some(f.to_string_lossy().into_owned()),
@@ -2874,11 +2870,7 @@ async fn auth_file_rejects_unauthenticated_connect() {
 #[tokio::test]
 async fn auth_file_accepts_valid_credentials() {
     let f = std::env::temp_dir().join(format!("mqtt-auth-file-ok-{}.json", std::process::id()));
-    let entry = mqtt_broker::auth_hash::new_auth_entry(
-        "alice",
-        "s1",
-        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-    );
+    let entry = mqtt_broker::new_auth_entry("alice", "s1", mqtt_broker::AUTH_HASH_ITERATIONS);
     std::fs::write(&f, format!("{{\"users\":[{entry}]}}")).unwrap();
     let cfg = BrokerConfig {
         auth_file: Some(f.to_string_lossy().into_owned()),

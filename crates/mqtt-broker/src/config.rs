@@ -11,6 +11,7 @@ use serde::Deserialize;
 /// Slow-consumer overflow policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum OverflowPolicy {
     /// Drop the new message.
     DropNew,
@@ -142,6 +143,7 @@ pub struct ListenerSecurityConfig {
 /// Storage backend selection (default memory, optional crash-persistent redb).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum StoreBackend {
     /// Default memory backend (no crash persistence).
     #[default]
@@ -387,6 +389,7 @@ fn is_http_token_char(byte: u8) -> bool {
 /// Carries the field name so diagnostics can localize it without matching
 /// English error text.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum BrokerConfigError {
     /// `max_clients` must be positive.
     #[error("max_clients must be > 0")]

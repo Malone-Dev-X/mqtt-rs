@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use super::*;
+use mqtt_proto::QoS;
 use mqtt_proto::properties::{Properties, Property, PropertyId, UserProperty};
-use mqtt_proto::qos::QoS;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 

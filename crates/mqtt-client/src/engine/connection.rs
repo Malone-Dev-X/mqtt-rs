@@ -6,7 +6,7 @@ use std::time::Duration;
 use futures::StreamExt;
 use mqtt_proto::properties::Properties;
 use mqtt_proto::{Packet, ProtocolVersion};
-use mqtt_session::session::{ControlKind, Event, Session};
+use mqtt_session::{ControlKind, Event, Session};
 use tokio::sync::{Notify, mpsc};
 use tokio_util::codec::{FramedRead, FramedWrite};
 
@@ -228,7 +228,7 @@ async fn handle_tick(conn: &mut Connection, event_tx: &EventSender, cfg: &Client
 
 async fn apply_or_disconnect(
     conn: &mut Connection,
-    actions: Vec<mqtt_session::session::Action>,
+    actions: Vec<mqtt_session::Action>,
     event_tx: &EventSender,
     cfg: &ClientConfig,
 ) -> bool {

@@ -120,6 +120,7 @@ cli-connect-timeout = 连接超时（{ $detail } 秒）。
 cli-channel-closed = 事件通道已关闭。
 cli-connect-unavailable = 消息代理不可达或拒绝连接。
 cli-connect-hint = 提示：请确认 --uri/--profile 指向运行中的消息代理（默认 mqtt://127.0.0.1:1883）。可用 `mqtt broker --listen mqtt://0.0.0.0:1883` 启动。
+cli-unexpected-error = 意外错误：{ $detail }
 cli-runtime-error = 运行时错误：{ $detail }
 cli-no-payload = 未指定载荷来源：请传入载荷参数，或使用 --stdin、--file。非交互及静默模式必须显式指定来源。
 cli-payload-prompt = 载荷

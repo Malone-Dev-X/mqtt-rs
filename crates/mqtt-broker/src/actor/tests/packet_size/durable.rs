@@ -1,5 +1,5 @@
 use super::*;
-use mqtt_session::session::{OutboundPhase, StoredOutbound};
+use mqtt_session::{OutboundPhase, StoredOutbound};
 
 fn store_pair(shared: &BrokerShared) {
     for size in [64, 1] {

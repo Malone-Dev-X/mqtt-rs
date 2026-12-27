@@ -18,6 +18,7 @@ pub use subscribe::{
 
 /// Unified packet enum.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum Packet {
     /// CONNECT packet.
     Connect(Connect),

@@ -1,5 +1,5 @@
 use super::*;
-use mqtt_broker::auth::{Acl, AllowAllAuth, DenyAllAcl};
+use mqtt_broker::{Acl, AllowAllAuth, DenyAllAcl};
 use mqtt_proto::packet::Disconnect;
 
 type Reader = FramedRead<tokio::net::tcp::OwnedReadHalf, MqttCodec>;
@@ -423,11 +423,8 @@ async fn reload_changes_new_connections_while_existing_connection_keeps_captured
         std::process::id()
     ));
     let write_auth = |password: &str| {
-        let entry = mqtt_broker::auth_hash::new_auth_entry(
-            "alice",
-            password,
-            mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-        );
+        let entry =
+            mqtt_broker::new_auth_entry("alice", password, mqtt_broker::AUTH_HASH_ITERATIONS);
         std::fs::write(&auth_path, format!("{{\"users\":[{entry}]}}")).unwrap();
     };
     let write_acl = |topic: &str| {

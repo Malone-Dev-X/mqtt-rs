@@ -58,11 +58,7 @@ fn mqtt() -> Command {
 }
 
 fn write_auth(path: &Path, user: &str, password: &str) {
-    let entry = mqtt_broker::auth_hash::new_auth_entry(
-        user,
-        password,
-        mqtt_broker::auth_hash::AUTH_HASH_ITERATIONS,
-    );
+    let entry = mqtt_broker::new_auth_entry(user, password, mqtt_broker::AUTH_HASH_ITERATIONS);
     std::fs::write(
         path,
         format!(

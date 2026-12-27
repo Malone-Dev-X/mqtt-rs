@@ -95,7 +95,7 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
     let ops_recorder = if args.metrics || ops_listen.is_some() || otlp_metrics {
         install_metrics_recorder(args.metrics, args.metrics_interval).unwrap_or_default()
     } else {
-        mqtt_broker::metrics::SnapshotRecorder::new()
+        mqtt_broker::SnapshotRecorder::new()
     };
     let otlp_recorder = ops_recorder.clone();
     // The CLI owns its own `--production` hard gate and development warning above; once it
@@ -149,7 +149,7 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
     // Periodically remove expired persistent sessions (ADR-0011).
     let sweep = tokio::spawn(expiry_sweep_loop(Arc::clone(&shared), sweep_interval));
     // Refresh `$SYS/#` counters for subscribers of the running broker.
-    let sys = tokio::spawn(mqtt_broker::sys_topic::system_topic_loop(
+    let sys = tokio::spawn(mqtt_broker::system_topic_loop(
         Arc::clone(&shared),
         std::time::Duration::from_secs(5),
     ));
