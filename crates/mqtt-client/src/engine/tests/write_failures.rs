@@ -64,6 +64,7 @@ fn connection(failure: Failure) -> Connection {
     Connection {
         session: Session::new(config),
         subscriptions: crate::engine::subscriptions::PendingSubscriptions::default(),
+        persistence: crate::persistence::disabled_handle(),
         read: FramedRead::new(
             read,
             mqtt_codec::MqttCodec::with_default_limit(ProtocolVersion::V5),

@@ -79,7 +79,7 @@ pub(super) async fn bench_subscriber(
     let start_real = SystemTime::now();
     let mut last = Instant::now();
     loop {
-        crate::sub::next_message(&client, &mut events, &filters, qos).await?;
+        let message = crate::sub::next_message(&client, &mut events, &filters, qos).await?;
         let now = Instant::now();
         let gap = now - last;
         last = now;
@@ -91,6 +91,19 @@ pub(super) async fn bench_subscriber(
                 gap.as_millis(),
                 real_divergence_ms(start_real, now - start_mono),
             );
+        }
+        if counters.e2e.load(std::sync::atomic::Ordering::Relaxed) && message.payload.len() >= 8 {
+            let mut stamp = [0u8; 8];
+            stamp.copy_from_slice(&message.payload[..8]);
+            let sent_nanos = u64::from_be_bytes(stamp);
+            let received_nanos = SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos() as u64;
+            let latency_ms = received_nanos.saturating_sub(sent_nanos) as f64 / 1_000_000.0;
+            if let Ok(mut samples) = counters.e2e_latencies.lock() {
+                samples.push(latency_ms);
+            }
         }
         counters
             .delivered

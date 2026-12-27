@@ -151,7 +151,7 @@ See [benchmarking](../performance/benchmarks.md). Machine-report labels remain E
 
 ```text
 mqtt bench [--connections N] [--subscribers N] [--fanout N] [--rate N] [--duration S]
-            [--qos N] [--payload-size N] [--processes N] [--generate]
+            [--qos N] [--payload-size N] [--processes N] [--generate] [--e2e]
             [--ca F] [--cert F] [--key F] [--username NAME]
 ```
 
@@ -159,7 +159,10 @@ Positive `--subscribers` sets the subscriber count; otherwise positive `--fanout
 sets it; otherwise it defaults to `--connections`. Every subscriber receives each
 publication, so effective fanout equals the subscriber count and positive
 `--subscribers`/`--fanout` values that differ are rejected with exit code 2 before
-connecting or spawning workers.
+connecting or spawning workers. `--rate 0` holds connected clients without publishing
+(`--subscribers 0 --fanout 0` selects a connection-only hold). `--e2e` measures
+receiver-observed QoS 1 end-to-end latency from an embedded payload timestamp and
+requires `--qos 1`, `--processes 1`, and `--payload-size` at least 8.
 
 ### `config`
 

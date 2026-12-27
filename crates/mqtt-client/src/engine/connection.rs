@@ -13,11 +13,12 @@ use tokio_util::codec::{FramedRead, FramedWrite};
 use super::actions::apply_actions;
 use super::command::QueuedCommand;
 use super::reconnect;
-use super::subscriptions::PendingSubscriptions;
+use super::subscriptions::{PendingAction, PendingSubscriptions};
 use crate::config::ClientConfig;
 use crate::error::ClientError;
 use crate::event::ClientEvent;
 use crate::event_queue::EventSender;
+use crate::persistence::PersistenceHandle;
 
 mod commands;
 mod packets;
@@ -34,6 +35,7 @@ pub(super) use reauthentication::AuthRequests;
 pub(super) struct Connection {
     pub(super) session: Session,
     pub(super) subscriptions: PendingSubscriptions,
+    pub(super) persistence: PersistenceHandle,
     pub(super) write:
         FramedWrite<tokio::io::WriteHalf<Box<dyn mqtt_transport::Stream>>, mqtt_codec::MqttCodec>,
     pub(super) read:
@@ -126,15 +128,20 @@ async fn handle_inbound(
                     let actions =
                         conn.session
                             .complete_control(ack.packet_id, ControlKind::Subscribe, now);
-                    conn.subscriptions.complete(ack);
+                    if !complete_subscription(conn, ack) {
+                        notify_disconnected(event_tx, None).await;
+                        return false;
+                    }
                     actions
                 }
                 Packet::Unsuback(ack) => {
                     let actions =
                         conn.session
                             .complete_control(ack.packet_id, ControlKind::Unsubscribe, now);
-                    conn.subscriptions
-                        .complete_unsubscribe(ack, cfg.protocol_version);
+                    if !complete_unsubscription(conn, ack, cfg.protocol_version) {
+                        notify_disconnected(event_tx, None).await;
+                        return false;
+                    }
                     actions
                 }
                 packet => conn.session.handle(Event::Inbound(packet), now),
@@ -167,6 +174,49 @@ async fn handle_inbound(
             false
         }
     }
+}
+
+fn complete_subscription(conn: &mut Connection, ack: mqtt_proto::packet::Suback) -> bool {
+    let completion = conn.subscriptions.complete(ack);
+    complete_control(conn, completion)
+}
+
+fn complete_unsubscription(
+    conn: &mut Connection,
+    ack: mqtt_proto::packet::Unsuback,
+    version: ProtocolVersion,
+) -> bool {
+    let completion = conn.subscriptions.complete_unsubscribe(ack, version);
+    complete_control(conn, completion)
+}
+
+fn complete_control(
+    conn: &Connection,
+    completion: Option<super::subscriptions::Completion>,
+) -> bool {
+    let Some(mut completion) = completion else {
+        return true;
+    };
+    if completion.result.is_ok() {
+        let saved = match &completion.action {
+            Some(PendingAction::Subscribe { filter, options }) => {
+                crate::persistence::lock(&conn.persistence)
+                    .set_subscription(filter.clone(), *options)
+            }
+            Some(PendingAction::Unsubscribe { filter }) => {
+                crate::persistence::lock(&conn.persistence).remove_subscription(filter)
+            }
+            None => Ok(()),
+        };
+        if let Err(error) = saved {
+            completion.result = Err(error.into());
+        }
+    }
+    let failed_restore = completion.reply.is_none() && completion.result.is_err();
+    if let Some(reply) = completion.reply {
+        let _ = reply.send(completion.result);
+    }
+    !failed_restore
 }
 
 async fn handle_tick(conn: &mut Connection, event_tx: &EventSender, cfg: &ClientConfig) -> bool {

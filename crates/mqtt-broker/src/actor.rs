@@ -21,7 +21,9 @@ pub(crate) mod will;
 pub use connection::run_connection;
 pub use expiry::{SweepCounts, expiry_sweep_loop, sweep_once};
 pub(crate) use lifecycle::recover_sessions;
-pub use listeners::{accept_loop, accept_loop_tls};
+pub use listeners::{
+    accept_loop, accept_loop_for_listener, accept_loop_tls, accept_loop_tls_for_listener,
+};
 pub use mqtt_router::SharedStrategy as RouterStrategy;
 
 #[cfg(test)]

@@ -131,13 +131,16 @@ mqtt sub [FILTERS]... [--qos N] [--count N] [--timeout S] [--shared GROUP] [--fo
 
 ```text
 mqtt bench [--connections N] [--subscribers N] [--fanout N] [--rate N] [--duration S]
-            [--qos N] [--payload-size N] [--processes N] [--generate]
+            [--qos N] [--payload-size N] [--processes N] [--generate] [--e2e]
             [--ca F] [--cert F] [--key F] [--username NAME]
 ```
 
 正的 `--subscribers` 设置订阅者数；否则正的 `--fanout` 设置订阅者数；否则取
 `--connections`。每个订阅者都会收到每条发布，因此有效 fanout 等于订阅者数；同时指定
 不等的正 `--subscribers` 与 `--fanout` 时，命令在连接或派发工作进程前以退出码 2 拒绝。
+`--rate 0` 保持客户端连接但不发布（`--subscribers 0 --fanout 0` 表示仅保持连接）；
+`--e2e` 通过载荷内嵌时间戳测量接收端观测到的 QoS 1 端到端延迟，要求 `--qos 1`、
+`--processes 1` 且 `--payload-size` 至少 8 字节。
 
 ### `config`
 

@@ -7,6 +7,7 @@ pip install .
 """
 
 import builtins
+import os
 from typing import Any, Callable, Literal, Optional, Protocol, Tuple, TypedDict, Union
 
 class Message:
@@ -144,8 +145,10 @@ class Client:
         will: Optional[Tuple[str, bytes, int, bool]] = None,
         *,
         language: str = 'en',
+        clean_start: Optional[bool] = None,
+        persistence_path: Optional[Union[str, os.PathLike[str]]] = None,
     ) -> None:
-        """Construct without connecting; `language` is keyword-only and resolved before Will validation."""
+        """Construct without connecting; `language`, `clean_start`, and `persistence_path` are keyword-only and validated before use."""
         ...
     @property
     def language(self) -> str:
@@ -300,8 +303,10 @@ class AsyncClient:
         will: Optional[Tuple[str, bytes, int, bool]] = None,
         *,
         language: str = 'en',
+        clean_start: Optional[bool] = None,
+        persistence_path: Optional[Union[str, os.PathLike[str]]] = None,
     ) -> None:
-        """Construct without connecting; `language` is keyword-only and resolved before Will validation."""
+        """Construct without connecting; `language`, `clean_start`, and `persistence_path` are keyword-only and validated before use."""
         ...
     @property
     def language(self) -> str:

@@ -1,6 +1,7 @@
 use super::*;
 
 mod offline;
+mod persistence;
 
 async fn accept(listener: &TcpListener, present: bool, window: u16) -> Peer {
     let (stream, _) = timeout(Duration::from_secs(2), listener.accept())

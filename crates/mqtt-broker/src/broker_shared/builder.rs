@@ -134,6 +134,13 @@ impl BrokerSharedBuilder {
         let off =
             crate::store_offthread::OffStores::new(off_thread, messages.clone(), retained.clone());
         let publish_rate = config.publish_rate_limit_global.unwrap_or(0) as u64;
+        let global_auth = self
+            .auth
+            .unwrap_or_else(|| Arc::new(crate::auth::AllowAllAuth));
+        let global_acl = self
+            .acl
+            .unwrap_or_else(|| Arc::new(crate::auth::AllowAllAcl));
+        let runtime = super::RuntimeSecurity::new(&config, &global_auth, &global_acl)?;
         let shared = BrokerShared {
             shutdown: tokio::sync::watch::channel(false).0,
             connection_slots: Arc::new(tokio::sync::Semaphore::new(config.max_clients)),
@@ -151,12 +158,10 @@ impl BrokerSharedBuilder {
             #[cfg(feature = "redb-store")]
             store_thread: None,
             publish_rate_limiter: Mutex::new(crate::rate_limit::TokenBucket::new(publish_rate)),
-            auth: self
-                .auth
-                .unwrap_or_else(|| Arc::new(crate::auth::AllowAllAuth)),
-            acl: self
-                .acl
-                .unwrap_or_else(|| Arc::new(crate::auth::AllowAllAcl)),
+            auth: global_auth,
+            acl: global_acl,
+            listener_security: std::sync::RwLock::new(runtime),
+            tls_slots: std::sync::RwLock::new(std::collections::HashMap::new()),
             sys_messages_recv: self.sys_messages_recv,
             sys_messages_sent: self.sys_messages_sent,
             sys_bytes_recv: self.sys_bytes_recv,

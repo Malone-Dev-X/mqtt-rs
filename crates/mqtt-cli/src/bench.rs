@@ -80,10 +80,16 @@ struct Counters {
     published: std::sync::atomic::AtomicU64,
     delivered: std::sync::atomic::AtomicU64,
     dropped: std::sync::atomic::AtomicU64,
+    pubacks: std::sync::atomic::AtomicU64,
     publishers_ready: std::sync::atomic::AtomicU64,
     subscribers_ready: std::sync::atomic::AtomicU64,
+    e2e: std::sync::atomic::AtomicBool,
+    barrier: std::sync::Mutex<Option<std::sync::Arc<tokio::sync::Barrier>>>,
+    finished_barrier: std::sync::Mutex<Option<std::sync::Arc<tokio::sync::Barrier>>>,
+    hold_started: std::sync::Mutex<Option<Instant>>,
     subscription_changed: tokio::sync::Notify,
     latencies: Mutex<LatencySamples>,
+    e2e_latencies: Mutex<LatencySamples>,
 }
 
 impl Counters {
@@ -92,11 +98,31 @@ impl Counters {
             published: std::sync::atomic::AtomicU64::new(0),
             delivered: std::sync::atomic::AtomicU64::new(0),
             dropped: std::sync::atomic::AtomicU64::new(0),
+            pubacks: std::sync::atomic::AtomicU64::new(0),
             publishers_ready: std::sync::atomic::AtomicU64::new(0),
             subscribers_ready: std::sync::atomic::AtomicU64::new(0),
+            e2e: std::sync::atomic::AtomicBool::new(false),
+            barrier: Mutex::new(None),
+            finished_barrier: Mutex::new(None),
+            hold_started: Mutex::new(None),
             subscription_changed: tokio::sync::Notify::new(),
             latencies: Mutex::new(LatencySamples::new()),
+            e2e_latencies: Mutex::new(LatencySamples::new()),
         }
+    }
+
+    fn mark_hold_started(&self) {
+        let mut held = self.hold_started.lock().unwrap_or_else(|e| e.into_inner());
+        if held.is_none() {
+            *held = Some(Instant::now());
+        }
+    }
+
+    fn held_seconds(&self) -> f64 {
+        self.hold_started
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .map_or(0.0, |started| started.elapsed().as_secs_f64())
     }
 }
 
@@ -130,6 +156,8 @@ fn resolve_subscribers(args: &BenchArgs) -> Result<usize, CliError> {
         args.subscribers
     } else if args.fanout > 0 {
         args.fanout
+    } else if args.rate == 0 {
+        0
     } else {
         args.connections.max(1)
     })
@@ -145,8 +173,13 @@ pub async fn run(
     quiet: bool,
 ) -> Result<(), CliError> {
     let qos = parse_qos(&args.qos.to_string())?;
-    if args.rate == 0 {
-        return Err(CliError::Usage(crate::i18n::t("cli-invalid-rate")));
+    if args.e2e && (args.processes.max(1) > 1 || args.rate == 0) {
+        return Err(CliError::Usage(crate::i18n::t(
+            "cli-bench-e2e-single-process",
+        )));
+    }
+    if args.e2e && args.payload_size < 8 {
+        return Err(CliError::Usage(crate::i18n::t("cli-bench-e2e-payload")));
     }
     let conns = args.connections.max(1);
     let subs = resolve_subscribers(args)?;
@@ -157,6 +190,15 @@ pub async fn run(
     let connection = std::sync::Arc::new(connection.clone());
     let payload = vec![0x41u8; args.payload_size];
     let counters = std::sync::Arc::new(Counters::new());
+    counters
+        .e2e
+        .store(args.e2e, std::sync::atomic::Ordering::Relaxed);
+    if let Ok(mut barrier) = counters.barrier.lock() {
+        *barrier = Some(std::sync::Arc::new(tokio::sync::Barrier::new(conns)));
+    }
+    if let Ok(mut barrier) = counters.finished_barrier.lock() {
+        *barrier = Some(std::sync::Arc::new(tokio::sync::Barrier::new(conns)));
+    }
     let started = Instant::now();
     progress::write(args.progress_file.as_deref(), &counters, started)?;
     // Honor the actual subscriber count independently of publisher connections.
@@ -181,7 +223,9 @@ pub async fn run(
             report_stalls,
         ));
     }
-    subscriber::wait_ready(&mut sub_tasks, &counters, subs).await?;
+    if subs > 0 {
+        subscriber::wait_ready(&mut sub_tasks, &counters, subs).await?;
+    }
 
     // Split the requested publication rate across concurrent publisher tasks.
     let mut pub_tasks = JoinSet::new();
@@ -205,7 +249,7 @@ pub async fn run(
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     while !pub_tasks.is_empty() {
         tokio::select! {
-            Some(result) = sub_tasks.join_next() => check_subscriber(result)?,
+            Some(result) = sub_tasks.join_next(), if !sub_tasks.is_empty() => check_subscriber(result)?,
             Some(result) = pub_tasks.join_next() => {
                 result.map_err(|e| {
                     CliError::General(crate::i18n::detail("cli-publisher-join", &e.to_string()))
@@ -216,7 +260,11 @@ pub async fn run(
             }
         }
     }
-    drain_subscribers(&mut sub_tasks).await?;
+    if subs > 0 {
+        drain_subscribers(&mut sub_tasks).await?;
+    } else {
+        sub_tasks.shutdown().await;
+    }
     progress::write(args.progress_file.as_deref(), &counters, started)?;
 
     report::emit(args, &counters, conns, subs)

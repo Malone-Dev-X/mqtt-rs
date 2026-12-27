@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use futures::{SinkExt, StreamExt};
-use mqtt_proto::packet::{Connack, Connect};
+use mqtt_proto::packet::{Connack, Connect, PacketId, SubRequest, Subscribe};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
 use mqtt_proto::{Packet, ProtocolVersion};
 use mqtt_session::session::{Action, Session, SessionConfig, SessionRole};
@@ -14,6 +14,7 @@ use super::connection::Connection;
 use super::subscriptions::PendingSubscriptions;
 use crate::config::ClientConfig;
 use crate::error::{ClientConnectError, ClientError};
+use crate::persistence::{PersistenceHandle, StoredSubscription};
 
 type ClientRead =
     FramedRead<tokio::io::ReadHalf<Box<dyn mqtt_transport::Stream>>, mqtt_codec::MqttCodec>;
@@ -21,9 +22,19 @@ type ClientWrite =
     FramedWrite<tokio::io::WriteHalf<Box<dyn mqtt_transport::Stream>>, mqtt_codec::MqttCodec>;
 
 /// Authenticate one connection before reconciling any retained delivery state.
+#[cfg(test)]
 pub(super) async fn connect_once(
     cfg: &ClientConfig,
     previous: &mut Option<Session>,
+) -> Result<(Connection, Vec<Action>), ClientError> {
+    let persistence = crate::persistence::disabled_handle();
+    connect_once_with_persistence(cfg, previous, &persistence).await
+}
+
+pub(super) async fn connect_once_with_persistence(
+    cfg: &ClientConfig,
+    previous: &mut Option<Session>,
+    persistence: &PersistenceHandle,
 ) -> Result<(Connection, Vec<Action>), ClientError> {
     validate_config(cfg)?;
     let uri = mqtt_transport::MqttUri::parse(&cfg.uri).map_err(ClientError::from)?;
@@ -48,24 +59,75 @@ pub(super) async fn connect_once(
     write
         .encoder_mut()
         .set_outbound_max_packet_size(scfg.max_packet_size);
+    let fresh_session = previous.is_none();
     let mut session = previous
         .take()
         .unwrap_or_else(|| Session::new(scfg.clone()));
-    let actions = session.reconnect(
-        scfg,
-        ack.session_present && !cfg.clean_start,
-        std::time::Instant::now(),
-    );
+    let now = std::time::Instant::now();
+    if fresh_session {
+        let saved = crate::persistence::lock(persistence);
+        for state in saved.outbound() {
+            session.restore_outbound(state, now)?;
+        }
+        for publish in saved.inbound() {
+            session.restore_inbound(publish);
+        }
+    }
+    let session_present = ack.session_present && !cfg.clean_start;
+    if !session_present {
+        crate::persistence::lock(persistence).clear_session_exchanges()?;
+    }
+    let mut actions = session.reconnect(scfg, session_present, now);
+    let mut connection = Connection {
+        session,
+        subscriptions: PendingSubscriptions::default(),
+        persistence: persistence.clone(),
+        write,
+        read,
+    };
+    if !session_present {
+        let saved = crate::persistence::lock(persistence).subscriptions();
+        restore_subscriptions(&mut connection, saved, &mut actions, cfg)?;
+    }
+    Ok((connection, actions))
+}
 
-    Ok((
-        Connection {
-            session,
-            subscriptions: PendingSubscriptions::default(),
-            write,
-            read,
-        },
-        actions,
-    ))
+fn restore_subscriptions(
+    conn: &mut Connection,
+    saved: Vec<StoredSubscription>,
+    actions: &mut Vec<Action>,
+    cfg: &ClientConfig,
+) -> Result<(), ClientError> {
+    for entry in saved {
+        let StoredSubscription { filter, options } = entry;
+        let props = if cfg.protocol_version == ProtocolVersion::V5 {
+            options
+                .subscription_id
+                .map(Property::SubscriptionIdentifier)
+                .into_iter()
+                .collect()
+        } else {
+            Properties::new()
+        };
+        let mut packet = Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: filter.clone(),
+                options,
+            }],
+            props,
+        };
+        conn.validate_packet(&Packet::Subscribe(packet.clone()))?;
+        let Some(packet_id) =
+            conn.subscriptions
+                .register_restore(&mut conn.session, filter, options)
+        else {
+            continue;
+        };
+        packet.packet_id = packet_id;
+        actions.push(Action::Send(Packet::Subscribe(packet)));
+    }
+    Ok(())
 }
 
 fn connect_properties(cfg: &ClientConfig) -> Properties {

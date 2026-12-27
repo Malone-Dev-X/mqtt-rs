@@ -27,13 +27,37 @@ pub(super) async fn bench_publisher(cfg: PublisherCfg) -> Result<(), CliError> {
     counters
         .publishers_ready
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    // This publisher does not consume events; close the receiver to avoid backpressure.
-    drop(events);
+    let e2e = counters.e2e.load(std::sync::atomic::Ordering::Relaxed);
+    let event_task = if e2e {
+        let counters = counters.clone();
+        Some(tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                if matches!(event, mqtt_client::ClientEvent::Published { .. }) {
+                    counters
+                        .pubacks
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+        }))
+    } else {
+        // This publisher does not consume events; close the receiver to avoid backpressure.
+        drop(events);
+        None
+    };
+    let start_barrier = counters
+        .barrier
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    if let Some(barrier) = start_barrier {
+        barrier.wait().await;
+    }
     let start = Instant::now();
     let deadline = start + Duration::from_secs(duration);
     if rate == 0 {
-        // Keep the requested connection topology even when the budget is smaller.
+        counters.mark_hold_started();
         tokio::time::sleep_until(deadline.into()).await;
+        wait_finished(&counters).await;
         return Ok(());
     }
     let fixed_topic = super::fixed_topic(worker);
@@ -90,13 +114,20 @@ pub(super) async fn bench_publisher(cfg: PublisherCfg) -> Result<(), CliError> {
             }
             sent += 1;
             // Randomize topics and payloads to avoid deterministic cache artifacts.
-            let (topic, body) = if generate {
+            let (topic, mut body) = if generate {
                 let t = format!("bench/w{worker}/{seq}");
                 seq += 1;
                 (t, rng.gen_payload(payload.len().max(1)))
             } else {
                 (fixed_topic.clone(), payload.clone())
             };
+            if e2e && body.len() >= 8 {
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos() as u64;
+                body[..8].copy_from_slice(&nanos.to_be_bytes());
+            }
             let t0 = Instant::now();
             match client.publish(topic, body, qos, false).await {
                 Ok(mqtt_client::PublishResult::Sent) => {
@@ -122,5 +153,32 @@ pub(super) async fn bench_publisher(cfg: PublisherCfg) -> Result<(), CliError> {
     }
     // Clear visible progress; hidden progress requires no output.
     pb.finish_and_clear();
+    wait_finished(&counters).await;
+    if e2e {
+        let target = counters
+            .published
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let drain_deadline = Instant::now() + Duration::from_secs(30);
+        while counters.pubacks.load(std::sync::atomic::Ordering::Relaxed) < target
+            && Instant::now() < drain_deadline
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        client.disconnect().await;
+        if let Some(task) = event_task {
+            let _ = tokio::time::timeout(Duration::from_secs(1), task).await;
+        }
+    }
     Ok(())
+}
+
+async fn wait_finished(counters: &super::Counters) {
+    let barrier = counters
+        .finished_barrier
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    if let Some(barrier) = barrier {
+        barrier.wait().await;
+    }
 }

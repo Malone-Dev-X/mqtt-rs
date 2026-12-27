@@ -11,7 +11,7 @@ pub struct BenchArgs {
     /// Expected deliveries per publication; defaults to subscribers.
     #[arg(long, default_value_t = 0)]
     pub fanout: usize,
-    /// Publication rate in messages per second.
+    /// Publication rate in messages per second; 0 holds connected clients without publishing.
     #[arg(long, default_value_t = 100)]
     pub rate: u32,
     /// Duration in seconds.
@@ -32,6 +32,9 @@ pub struct BenchArgs {
     /// Generate random topics and payloads with Xorshift.
     #[arg(long)]
     pub generate: bool,
+    /// Measure receiver-observed QoS 1 end-to-end latency with embedded send timestamps.
+    #[arg(long)]
+    pub e2e: bool,
     /// Internal single-process progress snapshot for the Linux long-run driver.
     #[arg(long, hide = true, conflicts_with = "processes")]
     pub progress_file: Option<std::path::PathBuf>,

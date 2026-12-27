@@ -21,6 +21,7 @@ pub mod engine;
 pub mod error;
 pub mod event;
 mod event_queue;
+mod persistence;
 
 pub use auth::{AuthSession, EnhancedAuth};
 pub use config::ClientConfig;

@@ -80,6 +80,86 @@ fn both_factories_apply_auth_and_acl_profiles() -> TestResult {
 }
 
 #[test]
+fn listener_security_overrides_global_authenticator_and_reload_is_atomic() -> TestResult {
+    let users = ConfigFile::new(&format!(
+        "{{\"users\":[{} , {}]}}",
+        crate::auth_hash::new_auth_entry("alice", "s1", crate::auth_hash::AUTH_HASH_ITERATIONS),
+        crate::auth_hash::new_auth_entry("bob", "s2", crate::auth_hash::AUTH_HASH_ITERATIONS),
+    ))?;
+    let listener = "mqtt://127.0.0.1:18830";
+    let mut config = BrokerConfig {
+        listeners: vec![listener.into()],
+        allow_insecure_listener: true,
+        listener_security: std::collections::BTreeMap::from([(
+            listener.into(),
+            crate::config::ListenerSecurityConfig {
+                require_auth: Some(true),
+                auth_file: Some(users.0.to_string_lossy().into_owned()),
+                ..crate::config::ListenerSecurityConfig::default()
+            },
+        )]),
+        ..BrokerConfig::default()
+    };
+    let shared = default_shared(config.clone())?;
+    let mut connect = Connect::new(ProtocolVersion::V311, "listener");
+    connect.username = Some("alice".into());
+    connect.password = Some("s1".into());
+    assert_eq!(
+        shared
+            .listener_security(Some(listener))
+            .0
+            .authenticate(&connect),
+        AuthResult::Allow
+    );
+    assert_eq!(
+        shared.listener_security(None).0.authenticate(&connect),
+        AuthResult::Allow
+    );
+
+    config.auth_file = Some("missing-auth.json".into());
+    assert!(shared.apply_reload(&config).is_err());
+    let replacement = ConfigFile::new(&format!(
+        "{{\"users\":[{}]}}",
+        crate::auth_hash::new_auth_entry(
+            "alice",
+            "changed",
+            crate::auth_hash::AUTH_HASH_ITERATIONS
+        ),
+    ))?;
+    let mut next = config.clone();
+    next.auth_file = Some(replacement.0.to_string_lossy().into_owned());
+    next.listener_security
+        .get_mut(listener)
+        .ok_or("missing listener override")?
+        .auth_file = Some(replacement.0.to_string_lossy().into_owned());
+    shared.apply_reload(&next)?;
+    assert_eq!(
+        shared
+            .listener_security(Some(listener))
+            .0
+            .authenticate(&connect),
+        AuthResult::Reject
+    );
+    assert_eq!(
+        shared.listener_security(None).0.authenticate(&connect),
+        AuthResult::Reject
+    );
+    next.listener_security.clear();
+    next.auth_file = Some(users.0.to_string_lossy().into_owned());
+    shared.apply_reload(&next)?;
+    next.listeners.clear();
+    assert!(shared.apply_reload(&next).is_err());
+    assert_eq!(
+        shared
+            .listener_security(Some(listener))
+            .0
+            .authenticate(&connect),
+        AuthResult::Allow
+    );
+    Ok(())
+}
+
+#[test]
 fn both_factories_reject_unreadable_or_malformed_profiles() -> TestResult {
     let invalid = ConfigFile::new("{invalid")?;
     let paths = [invalid.0.clone(), invalid.0.join("missing.json")];

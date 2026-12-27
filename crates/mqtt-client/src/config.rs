@@ -60,6 +60,11 @@ pub struct ClientConfig {
     pub session_expiry_interval: Option<u32>,
     /// Local Topic Alias Maximum (v5; None = not advertised; >0 accepts broker aliases).
     pub topic_alias_max: Option<u16>,
+    /// Optional local persistence file for offline publications, session exchanges, and subscriptions.
+    ///
+    /// `None` keeps state only in memory. A configured path survives client restarts and is bound
+    /// to the client identity and broker URI.
+    pub persistence_path: Option<std::path::PathBuf>,
     /// Transport configuration (TLS CA / client certificate+key; Default = no TLS).
     pub transport_config: TransportConfig,
 }
@@ -86,6 +91,7 @@ impl Default for ClientConfig {
             max_packet_size: mqtt_proto::DEFAULT_MAX_PACKET_SIZE,
             session_expiry_interval: None,
             topic_alias_max: None,
+            persistence_path: None,
             transport_config: TransportConfig::default(),
         }
     }
@@ -196,6 +202,12 @@ impl ClientConfig {
     /// Set the maximum bytes for queued offline publications.
     pub fn offline_queue_max_bytes(mut self, max: u64) -> Self {
         self.offline_queue_max_bytes = max;
+        self
+    }
+
+    /// Configure a local persistence file for restart recovery of session and queued state.
+    pub fn persistence_path(mut self, path: impl Into<std::path::PathBuf>) -> Self {
+        self.persistence_path = Some(path.into());
         self
     }
 }

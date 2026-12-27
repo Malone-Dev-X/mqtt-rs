@@ -13,8 +13,10 @@ use crate::store::{MessageStore, RetainedStore, SessionStore};
 
 mod builder;
 mod factory;
+mod security;
 pub use builder::BrokerSharedBuilder;
 pub use factory::{default_shared, shared_with_backend};
+pub(crate) use security::RuntimeSecurity;
 
 #[cfg(test)]
 mod tests;
@@ -49,10 +51,13 @@ pub struct BrokerShared {
     pub(crate) store_thread: Option<crate::store_thread::StoreThread>,
     /// Global ingress PUBLISH rate limiter; a no-op when its rate is unset (0).
     pub(crate) publish_rate_limiter: Mutex<crate::rate_limit::TokenBucket>,
-    /// Connection authenticator.
+    /// Authenticator active at startup (kept for API compatibility; runtime lookups use policy snapshot).
     pub auth: Arc<dyn Authenticator>,
-    /// Publish/subscribe access-control policy.
+    /// ACL active at startup (kept for API compatibility; runtime lookups use policy snapshot).
     pub acl: Arc<dyn Acl>,
+    listener_security: std::sync::RwLock<RuntimeSecurity>,
+    tls_slots:
+        std::sync::RwLock<std::collections::HashMap<String, mqtt_transport::TlsAcceptorSlot>>,
     /// Cumulative received-message count ($SYS/broker/messages/received).
     pub sys_messages_recv: AtomicU64,
     /// Cumulative sent-message count ($SYS/broker/messages/sent).

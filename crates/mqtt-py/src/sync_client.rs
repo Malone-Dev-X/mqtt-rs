@@ -36,13 +36,13 @@ pub struct Client {
 
 #[pymethods]
 impl Client {
-    /// Construct without connecting; `language` is keyword-only and resolved before Will validation.
+    /// Construct without connecting; keyword-only settings are resolved before Will validation.
     #[new]
     #[expect(
         clippy::too_many_arguments,
         reason = "Preserve the public Python constructor's positional parameters"
     )]
-    #[pyo3(signature = (uri, client_id = None, keep_alive = None, session_expiry_interval = None, receive_maximum = None, max_packet_size = None, topic_alias_max = None, username = None, password = None, will = None, *, language = "en"))]
+    #[pyo3(signature = (uri, client_id = None, keep_alive = None, session_expiry_interval = None, receive_maximum = None, max_packet_size = None, topic_alias_max = None, username = None, password = None, will = None, *, language = "en", clean_start = None, persistence_path = None))]
     fn new(
         uri: &str,
         client_id: Option<String>,
@@ -55,6 +55,8 @@ impl Client {
         password: Option<String>,
         will: Option<(String, Vec<u8>, u8, bool)>,
         language: &str,
+        clean_start: Option<bool>,
+        persistence_path: Option<std::path::PathBuf>,
     ) -> PyResult<Self> {
         let localizer = crate::localization::select(language)?;
         let will = will
@@ -73,6 +75,8 @@ impl Client {
                 username,
                 password,
                 will,
+                clean_start,
+                persistence_path,
                 ..ConnectionOptions::default()
             },
             cmd_tx: None,

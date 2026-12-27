@@ -1,4 +1,6 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use super::*;
+use mqtt_proto::QoS;
 use mqtt_session::session::{ControlKind, Session, SessionConfig, SessionRole};
 
 #[test]
@@ -7,7 +9,15 @@ fn cancelled_waiter_keeps_identifier_until_late_suback() {
     let mut subscriptions = PendingSubscriptions::default();
     let (reply, receiver) = oneshot::channel();
     let id = PacketId(1);
-    assert_eq!(subscriptions.register(&mut session, reply), Some(id));
+    assert_eq!(
+        subscriptions.register(
+            &mut session,
+            TopicFilter::new("a/+").unwrap(),
+            SubscribeOptions::new(QoS::AtLeastOnce),
+            reply
+        ),
+        Some(id)
+    );
     drop(receiver);
     subscriptions.prune();
     for _ in 1..u16::MAX {

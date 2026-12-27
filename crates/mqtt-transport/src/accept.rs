@@ -27,13 +27,20 @@ pub struct PendingConnection {
 impl Listener {
     /// Accept only TCP; the caller owns the handshake deadline and concurrency slot.
     pub async fn accept_pending(&self) -> Result<PendingConnection, TransportError> {
-        let (listener, mode) = match &self.inner {
-            ListenerInner::Tcp(listener) => (listener, Mode::Tcp),
-            ListenerInner::Tls(listener, acceptor) => (listener, Mode::Tls(acceptor.clone())),
-            ListenerInner::Ws(listener) => (listener, Mode::Ws),
-            ListenerInner::Wss(listener, acceptor) => (listener, Mode::Wss(acceptor.clone())),
+        let listener = match &self.inner {
+            ListenerInner::Tcp(listener)
+            | ListenerInner::Tls(listener, _)
+            | ListenerInner::Ws(listener)
+            | ListenerInner::Wss(listener, _) => listener,
         };
         let (tcp, peer) = listener.accept().await?;
+        // Snapshot after accept so a reload while waiting cannot pin stale TLS material.
+        let mode = match &self.inner {
+            ListenerInner::Tcp(_) => Mode::Tcp,
+            ListenerInner::Tls(_, slot) => Mode::Tls(slot.current()),
+            ListenerInner::Ws(_) => Mode::Ws,
+            ListenerInner::Wss(_, slot) => Mode::Wss(slot.current()),
+        };
         Ok(PendingConnection { tcp, peer, mode })
     }
 }

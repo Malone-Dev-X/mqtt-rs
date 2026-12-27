@@ -14,10 +14,11 @@ use super::actions::apply_actions;
 use super::backoff::backoff;
 use super::command::{Command, QueuedCommand};
 use super::connection::{Connection, run_connection};
-use super::handshake::connect_once;
+use super::handshake::connect_once_with_persistence;
 use crate::config::ClientConfig;
 use crate::error::ClientError;
 use crate::event::{ClientEvent, PublishResult};
+use crate::persistence::PersistenceHandle;
 
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,14 @@ pub(super) struct Offline {
 }
 
 impl Offline {
+    fn from_persistence(persistence: &PersistenceHandle) -> Self {
+        let messages: VecDeque<_> = crate::persistence::lock(persistence)
+            .offline_messages()
+            .into();
+        let bytes = messages.iter().map(Message::buffered_size).sum();
+        Self { messages, bytes }
+    }
+
     /// Classify an offline publication against QoS and configured queue bounds.
     fn decide(&self, message: &Message, cfg: &ClientConfig) -> Result<PublishResult, ClientError> {
         // QoS 0 has no acknowledgment state to replay, so only QoS 1/2 may wait offline.
@@ -48,14 +57,25 @@ impl Offline {
         Ok(PublishResult::QueuedOffline)
     }
 
-    fn command(&mut self, command: Option<Command>, cfg: &ClientConfig) -> bool {
+    fn command(
+        &mut self,
+        command: Option<Command>,
+        cfg: &ClientConfig,
+        persistence: &PersistenceHandle,
+    ) -> bool {
         match command {
             Some(Command::Publish { message, reply }) => {
                 let result = match self.decide(&message, cfg) {
                     Ok(result) => {
-                        self.bytes += message.buffered_size();
-                        self.messages.push_back(message);
-                        Ok(result)
+                        if let Err(error) =
+                            crate::persistence::lock(persistence).push_offline(&message)
+                        {
+                            Err(error.into())
+                        } else {
+                            self.bytes += message.buffered_size();
+                            self.messages.push_back(message);
+                            Ok(result)
+                        }
                     }
                     Err(error) => Err(error),
                 };
@@ -131,10 +151,11 @@ async fn connect_while_serving_commands(
     previous: &mut Option<Session>,
     commands: &mut mpsc::Receiver<QueuedCommand>,
     offline: &mut Offline,
+    persistence: &PersistenceHandle,
     initial: bool,
     shutdown: &mut tokio::sync::watch::Receiver<bool>,
 ) -> Option<Result<(Connection, Vec<Action>), ClientError>> {
-    let connecting = connect_once(cfg, previous);
+    let connecting = connect_once_with_persistence(cfg, previous, persistence);
     tokio::pin!(connecting);
     loop {
         tokio::select! {
@@ -142,7 +163,7 @@ async fn connect_while_serving_commands(
             _ = shutdown.changed() => return None,
             result = &mut connecting => return Some(result),
             command = commands.recv(), if !initial => {
-                if offline.command(command.map(QueuedCommand::into_command), cfg) {
+                if offline.command(command.map(QueuedCommand::into_command), cfg, persistence) {
                     return None;
                 }
             }
@@ -155,6 +176,7 @@ async fn wait_before_retry(
     cfg: &ClientConfig,
     commands: &mut mpsc::Receiver<QueuedCommand>,
     offline: &mut Offline,
+    persistence: &PersistenceHandle,
     notify: &Notify,
     shutdown: &mut tokio::sync::watch::Receiver<bool>,
 ) -> WaitOutcome {
@@ -167,7 +189,7 @@ async fn wait_before_retry(
             _ = &mut delay => return WaitOutcome::Retry,
             _ = notify.notified() => return WaitOutcome::Retry,
             command = commands.recv() => {
-                if offline.command(command.map(QueuedCommand::into_command), cfg) {
+                if offline.command(command.map(QueuedCommand::into_command), cfg, persistence) {
                     return WaitOutcome::Stop;
                 }
             }
@@ -175,16 +197,30 @@ async fn wait_before_retry(
     }
 }
 
+#[cfg(test)]
 pub(super) async fn run_driver(
+    cfg: Arc<ClientConfig>,
+    commands: mpsc::Receiver<QueuedCommand>,
+    events: crate::event_queue::EventSender,
+    notify: Arc<Notify>,
+    shutdown: tokio::sync::watch::Receiver<bool>,
+    auth: tokio::sync::watch::Sender<Option<super::connection::AuthRequests>>,
+) {
+    let persistence = crate::persistence::disabled_handle();
+    run_driver_with_persistence(cfg, commands, events, notify, shutdown, auth, persistence).await;
+}
+
+pub(super) async fn run_driver_with_persistence(
     cfg: Arc<ClientConfig>,
     mut commands: mpsc::Receiver<QueuedCommand>,
     events: crate::event_queue::EventSender,
     notify: Arc<Notify>,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
     auth: tokio::sync::watch::Sender<Option<super::connection::AuthRequests>>,
+    persistence: PersistenceHandle,
 ) {
     let mut previous = None;
-    let mut offline = Offline::default();
+    let mut offline = Offline::from_persistence(&persistence);
     let mut attempt = 0u32;
     let mut initial = true;
     'driver: loop {
@@ -196,6 +232,7 @@ pub(super) async fn run_driver(
             &mut previous,
             &mut commands,
             &mut offline,
+            &persistence,
             initial,
             &mut shutdown,
         )
@@ -264,6 +301,7 @@ pub(super) async fn run_driver(
             &cfg,
             &mut commands,
             &mut offline,
+            &persistence,
             &notify,
             &mut shutdown,
         )

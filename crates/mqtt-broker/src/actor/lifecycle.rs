@@ -74,6 +74,7 @@ pub(super) fn restore_subscriptions(
     shared: &BrokerShared,
     identity: &Identity,
     present: bool,
+    acl: &std::sync::Arc<dyn crate::auth::Acl>,
 ) -> StoreResult<()> {
     if !present {
         return Ok(());
@@ -87,7 +88,7 @@ pub(super) fn restore_subscriptions(
     shared.router.unsubscribe_all(client_id);
     for request in stored.subscriptions {
         let f = request.filter.as_str();
-        if shared.acl.allow_subscribe(identity, f) == AclDecision::Deny {
+        if acl.allow_subscribe(identity, f) == AclDecision::Deny {
             continue;
         }
         // Shared subscriptions persist their original wire string (`$share/{group}/{filter}`), matching the trie `client_filters` representation.
@@ -161,6 +162,7 @@ pub(super) async fn cleanup(
 }
 
 pub(crate) fn recover_sessions(shared: &BrokerShared) -> StoreResult<()> {
+    let acl = shared.current_acl();
     for stored in shared.sessions.list_sessions()? {
         if stored.expiry_at.is_some_and(|at| at <= Instant::now()) {
             continue;
@@ -176,6 +178,7 @@ pub(crate) fn recover_sessions(shared: &BrokerShared) -> StoreResult<()> {
                 client_id: stored.client_id,
             },
             true,
+            &acl,
         )?;
     }
     Ok(())

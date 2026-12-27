@@ -25,11 +25,14 @@ impl ActorState<'_> {
     where
         W: tokio::io::AsyncWrite + Unpin,
     {
-        if let Some(reason) = apply(
+        if let Some(reason) = apply_with_acl(
             actions,
-            &self.shared,
-            &self.client_id,
-            &self.identity,
+            crate::actor::actions::ApplyInput {
+                shared: &self.shared,
+                client_id: &self.client_id,
+                identity: &self.identity,
+                acl: &self.acl,
+            },
             write,
             &mut self.match_buf,
             &mut self.session,

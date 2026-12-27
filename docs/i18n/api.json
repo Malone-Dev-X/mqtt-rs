@@ -148,11 +148,11 @@
       "translation_sha256": "eb9e1baa733eaea7e107da7036f6335250bc777e9c660158fedb7016af2e2431"
     },
     "pyrs_mqtt.Client.__init__": {
-      "en": "Construct Client with the signature below; client/helper language is keyword-only and defaults to en.",
-      "zh-CN": "按下方签名构造 Client；客户端／辅助函数的 language 为仅关键字参数，默认 en。",
-      "signature_sha256": "70ae2858cc75dcaaec2869bf0c8e43a51f3a8fd324ba46330f5f4b884f596c39",
-      "source_sha256": "8d2ca8c1ebea18603c3933d4c9f78ba931cf24e50f9a11bfbb7057efd50ccf3b",
-      "translation_sha256": "5512047781e34efd66ca8dee9cf097c4517838819c2c9909e74ba6a3f0fad047"
+      "en": "Construct Client with the signature below; client/helper language is keyword-only and defaults to en. `clean_start` and `persistence_path` are keyword-only.",
+      "zh-CN": "按下方签名构造 Client；客户端／辅助函数的 language 为仅关键字参数，默认 en。 `clean_start` 与 `persistence_path` 为仅关键字参数。",
+      "signature_sha256": "a0d7282aae030154e0d5458db9c4c9820d0b4e4232927224dd8bd2e392c5a1df",
+      "source_sha256": "e7080a84f62c0341c300c22df5589aa974187f0bb4f578191251d9bc062cfa73",
+      "translation_sha256": "50c52e02bd784600a0971f6a4757973d164bc00b2ef8c06c3219d3db34c5d725"
     },
     "pyrs_mqtt.Client.language": {
       "en": "Read-only resolved language, en or zh-CN, snapshotted at construction for all background diagnostics.",
@@ -400,11 +400,11 @@
       "translation_sha256": "7cee7e523c0c1c368ed5d6ea51636f9f605722078d3c57c3905116a660cd1e84"
     },
     "pyrs_mqtt.AsyncClient.__init__": {
-      "en": "Construct AsyncClient with the signature below; client/helper language is keyword-only and defaults to en.",
-      "zh-CN": "按下方签名构造 AsyncClient；客户端／辅助函数的 language 为仅关键字参数，默认 en。",
-      "signature_sha256": "5aefe773ebc1ba0d7659e3856aed81067fd0686aed6b43be4f9a2ba164d4b15a",
-      "source_sha256": "1ebc8ef4467c215e955ec543b5a652da236147af3463f06e185c5b8e0d116b8e",
-      "translation_sha256": "1242f5e214e6200265902e930851c088ce3fd25fb1714ae2b8f9ef54b668943c"
+      "en": "Construct AsyncClient with the signature below; client/helper language is keyword-only and defaults to en. `clean_start` and `persistence_path` are keyword-only.",
+      "zh-CN": "按下方签名构造 AsyncClient；客户端／辅助函数的 language 为仅关键字参数，默认 en。 `clean_start` 与 `persistence_path` 为仅关键字参数。",
+      "signature_sha256": "839d2a6815e779076ab28977ed902117efb21ef659021e46b5fcfbd3f003fed6",
+      "source_sha256": "4014606e36b9bedb2732d6395469dca08cae4774eeb997ec6d1478c1a1ac6d48",
+      "translation_sha256": "c18c8ed4fc6520bbed6ea235a75535662c46e7223201db303375ba36d621db1f"
     },
     "pyrs_mqtt.AsyncClient.language": {
       "en": "Read-only resolved language, en or zh-CN, snapshotted at construction for all background diagnostics.",
@@ -1261,6 +1261,26 @@
       "translation_sha256": "495eb4e6deddf7fedb5edd0350c0b97dcaba935dacf951aca65ae8a3fcc829ca"
     },
     {
+      "id": "mqtt_transport::TlsAcceptorSlot",
+      "name": "TlsAcceptorSlot",
+      "source": "crates/mqtt-transport/src/listener.rs",
+      "en": "Shared, atomically replaceable server TLS acceptor for a bound listener.",
+      "zh-CN": "已绑定监听器的可共享、可原子替换的服务端 TLS acceptor。",
+      "signature_sha256": "5746cd37d438f2c2c52aedb81c497c04429d8a48545a3472d212a238fcc62725",
+      "source_sha256": "d33033f810e75050ec07d13d96d2349abafdbd2e0445362e71b4ef45e2de274c",
+      "translation_sha256": "fe0538cb0aea03b2664ba3816134136b09fc99a8f627c7b65951bf6222bdd509"
+    },
+    {
+      "id": "mqtt_transport::PreparedTlsAcceptor",
+      "name": "PreparedTlsAcceptor",
+      "source": "crates/mqtt-transport/src/listener.rs",
+      "en": "Validated server TLS material ready to activate on a TlsAcceptorSlot.",
+      "zh-CN": "已校验、可激活到 TlsAcceptorSlot 的服务端 TLS 材料。",
+      "signature_sha256": "5bff6bd7833eb2d43e4649b2dd248871b7a7265ebaf9bf55d597f3482b967454",
+      "source_sha256": "8a836c3c6362dd242b5aac8acd0d21e6b02dc792269f0c70953f9f90ce2be717",
+      "translation_sha256": "3e861faf4044b49b3a71771dedf6e117517da5a9c5359d419afe569bd82d339a"
+    },
+    {
       "id": "mqtt_transport::TransportConfig",
       "name": "TransportConfig",
       "source": "crates/mqtt-transport/src/lib.rs",
@@ -1420,9 +1440,9 @@
       "id": "mqtt_broker::BrokerProtocolError",
       "name": "BrokerProtocolError",
       "source": "crates/mqtt-broker/src/error.rs",
-      "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources.",
-      "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。",
-      "signature_sha256": "5ddf54986baf18eb5fb8b4c4d5d0821d8527a2ee5e5e270fc77c0720fb00f3ff",
+      "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources. Reload validation errors identify invalid in-place policy changes.",
+      "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。重载校验错误标识无效的原地策略变更。",
+      "signature_sha256": "7da824bb5f5c19a72bd94abfbf0bf9bb8c4485de1705ac648fecdcc49a235757",
       "error": true,
       "variants": {
         "PeerClosedBeforeConnect": {
@@ -1556,10 +1576,14 @@
         "AuthFileMalformedEntry": {
           "en": "An entry is missing a valid hex salt or hash; the file is rejected.",
           "zh-CN": "条目缺少有效的十六进制 salt 或 hash；档案被拒绝。"
+        },
+        "InvalidReloadConfig": {
+          "en": "Reload configuration is structurally invalid.",
+          "zh-CN": "重载配置结构无效。"
         }
       },
-      "source_sha256": "52953b79e89ec852e74c1df988e780c880a7532552af6a080ff439acf253dbc6",
-      "translation_sha256": "7856dc6524bb8697be5741238374b0ea360370612c7496172d154f3d43ef9689"
+      "source_sha256": "b5ae023b7c1a273d109f728e9873b38d15a2c99b3380ded122c3fcf39ab67c5c",
+      "translation_sha256": "7a61dac3011efbfabc69d9d9f12017137f374062246cfbda0b4a243c9fc580a8"
     },
     {
       "id": "mqtt_broker::BrokerTransportError",
@@ -1658,7 +1682,7 @@
       "source": "crates/mqtt-broker/src/broker_shared.rs",
       "en": "Shared broker registry, router, stores, auth/ACL services, configuration, and counters for connection actors.",
       "zh-CN": "连接 Actor 共用的 broker 注册表、路由、存储、认证／ACL、配置与计数器。",
-      "signature_sha256": "ff7d74026ae1dae55397dc2c1f177fa9e575cd10bc5b840890d6383af30f3f31",
+      "signature_sha256": "31a72627b3ee3a445e31f5b3062eae07f99a0393004bccc83bfe0cb443715aef",
       "source_sha256": "ff84760a308a2d7780fefcfe98fb4ef516cdb9e99f78d08b5bc6e4c2c0124eaa",
       "translation_sha256": "a1e5bb37edfd83855307132f6e2f199099df8dbe4e531253a136bef7f1db7441"
     },
@@ -1676,19 +1700,19 @@
       "id": "mqtt_broker::BrokerConfig",
       "name": "BrokerConfig",
       "source": "crates/mqtt-broker/src/config.rs",
-      "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), optional HTTP operations listener (ops_listen), authentication and ACL sources, persistence, timers, and production-safety checks.",
-      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、可选 HTTP 运维监听（ops_listen）、认证与 ACL 来源、持久化、定时器及生产安全检查配置。",
-      "signature_sha256": "8643238fc4df60d35af0c332faa4b43e22171dbec5cfcf33d3592db207166e7a",
-      "source_sha256": "1d9f3e21e289424dcc795131596ce32168bf2b69ff35e5cfd370953c60c23fa0",
-      "translation_sha256": "fd94e35fcd20970f151b7972f94d5cd85f84fc23bcbdfa003606dcbafd20c30a"
+      "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), optional HTTP operations listener (ops_listen), authentication and ACL sources, per-listener security overrides, persistence, timers, and production-safety checks.",
+      "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、可选 HTTP 运维监听（ops_listen）、认证与 ACL 来源、逐监听器安全覆盖、持久化、定时器及生产安全检查配置。",
+      "signature_sha256": "9462df43c7b91671589bdda3dca617b6f4937be9a9098381585b9b3e6d9f2b07",
+      "source_sha256": "347e0d5258c65a317bb328ff59f64c92766d873eb7f699fbd8bc459139aca70c",
+      "translation_sha256": "d33260cd90274608fc14b0b2d2513aed5e3ff4e65971c5f5fd12be598632a990"
     },
     {
       "id": "mqtt_broker::BrokerConfigError",
       "name": "BrokerConfigError",
       "source": "crates/mqtt-broker/src/config.rs",
-      "en": "Typed broker configuration validation failure (including positive max_packet_size); field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
-      "zh-CN": "类型化 broker 配置校验失败（含 max_packet_size 必须为正数）；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
-      "signature_sha256": "2a5afd9dfc54a17b31db5bbdaf7a04221a19bcd0ce2d26e9075416a24f9e0c4a",
+      "en": "Typed broker configuration validation failure (including positive max_packet_size and valid per-listener overrides); field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
+      "zh-CN": "类型化 broker 配置校验失败（含 max_packet_size 必须为正数及有效逐监听器覆盖）；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
+      "signature_sha256": "6f263df1e0598cfdc572a312cda34c4c86faa7a54acc6bc54d1f62f0df88cc21",
       "error": true,
       "variants": {
         "MaxClients": {
@@ -1730,10 +1754,18 @@
         "TlsMaterialPair": {
           "en": "tls_cert and tls_key must be configured together.",
           "zh-CN": "tls_cert 与 tls_key 必须同时配置。"
+        },
+        "UnknownListenerOverride": {
+          "en": "Per-listener override names an unconfigured listener.",
+          "zh-CN": "逐监听器覆盖引用了未配置的监听器。"
+        },
+        "ListenerAuthSource": {
+          "en": "Listener requires authentication without an auth source.",
+          "zh-CN": "监听器要求认证但没有认证来源。"
         }
       },
-      "source_sha256": "8774031db104d879b41e8cc217dc0a5877aa2175c4d2a8e4f613f725c7c2984e",
-      "translation_sha256": "5ef4519f08b229dccb120de5eebb4b8e43af06f5334183e73dad326422101838"
+      "source_sha256": "c5d338ca9a2a33fe98f4bf1d915dc43c411236e7b994d56494bc53e2b391c3f0",
+      "translation_sha256": "1552f1bc63977b4b27ce056c9baa4026e9644e77b78172fbde4151b47be74072"
     },
     {
       "id": "mqtt_broker::OverflowPolicy",
@@ -1899,11 +1931,11 @@
       "id": "mqtt_client::ClientConfig",
       "name": "ClientConfig",
       "source": "crates/mqtt-client/src/config.rs",
-      "en": "URI, credentials, optional MQTT 5 enhanced-authentication factory, Will, capabilities, reconnect/offline bounds and transport. max_packet_size is the independent local receive limit in every version; zero fails before transport. enhanced_auth defaults to None; complete struct literals must add it.",
-      "zh-CN": "URI、凭据、可选 MQTT 5 增强认证工厂、遗嘱、能力、重连／离线边界与传输。max_packet_size 是全部版本独立的本端接收上限，零值在传输前拒绝。enhanced_auth 默认 None，完整结构体字面量须补充它。",
-      "signature_sha256": "0f4ea636563ede93fc949d1281ef45ff94fd9d809c477a1c08606a299752e200",
-      "source_sha256": "04fd6ec4967471b5a19ac9d81876b7b5720e7873e7bee9eb10cbe4b3b74bb69c",
-      "translation_sha256": "70341ad5a6509769fe0e0feb6bf86af38ae6e5e417021c8e6f416a8ed3a2ecc7"
+      "en": "URI, credentials, optional MQTT 5 enhanced-authentication factory, Will, capabilities, reconnect/offline bounds and transport. max_packet_size is the independent local receive limit in every version; zero fails before transport. enhanced_auth defaults to None; complete struct literals must add it. Optional `persistence_path` restores local session state and offline publications on restart.",
+      "zh-CN": "URI、凭据、可选 MQTT 5 增强认证工厂、遗嘱、能力、重连／离线边界与传输。max_packet_size 是全部版本独立的本端接收上限，零值在传输前拒绝。enhanced_auth 默认 None，完整结构体字面量须补充它。 可选的 `persistence_path` 在重启后恢复本地会话状态与离线队列。",
+      "signature_sha256": "43f788db806dcc6edde7b2088fb54dc1f9507b6ac68a0a7cf2779f12d4ab8774",
+      "source_sha256": "fcd844da2223641c51675250d70ce9c9661704d91da96fd944fbea82dc9c8864",
+      "translation_sha256": "6e4c453c2ae89ea97ddcefd2e279ccbb5f8a5e4c9b26c9e46ae0db2066863966"
     },
     {
       "id": "mqtt_client::EventReceiver",
@@ -2838,6 +2870,36 @@
       "signature_sha256": "c2619deabab747268f5cd78948bc7800f378162aef2680c55cd40459ecdee326",
       "source_sha256": "8227f2b85dbcd879b4c9e88941b99fe93a094f5e9f8342e263dcbec7b365bfd6",
       "translation_sha256": "0b2ceec3a9c0dd06aedef691062372293ce1eff2f4230abc38c28fa852ab98b4"
+    },
+    {
+      "id": "mqtt_broker::ListenerSecurityConfig",
+      "name": "ListenerSecurityConfig",
+      "source": "crates/mqtt-broker/src/config.rs",
+      "en": "Per-listener authentication and TLS overrides; omitted fields inherit global broker settings.",
+      "zh-CN": "逐监听器认证与 TLS 覆盖；未填写的字段继承全局 broker 设置。",
+      "signature_sha256": "6b1cdf1b1d21dc0b2127ac0c67ef7a49414175519266c662e6d69c88c8d72c1e",
+      "source_sha256": "4a102caa02772f7bbdcabe9f252cca3b0f497fd19f5002134e7490f8f173946a",
+      "translation_sha256": "cd4446d954b724f58e343123e91bd3e7ef5b220c73f285913fb4741fad641721"
+    },
+    {
+      "id": "mqtt_broker::accept_loop_for_listener",
+      "name": "accept_loop_for_listener",
+      "source": "crates/mqtt-broker/src/actor/listeners.rs",
+      "en": "Accept TCP connections using the security policy configured for the listener URI.",
+      "zh-CN": "使用针对该监听器 URI 配置的安全策略接受 TCP 连接。",
+      "signature_sha256": "a0f6e21578ed8bea832112d08e777b74a7263645db00367323f54b3970921ad9",
+      "source_sha256": "cb9f08212469024a74e58b27fa4c7b9f94d67662f5ecee7bb207421318a99bb9",
+      "translation_sha256": "4153b983723cff78e6b1de86d728e9b353b721e77f2e10e3854e31cccb6ccf0f"
+    },
+    {
+      "id": "mqtt_broker::accept_loop_tls_for_listener",
+      "name": "accept_loop_tls_for_listener",
+      "source": "crates/mqtt-broker/src/actor/listeners.rs",
+      "en": "Accept TLS or WebSocket connections using the security policy configured for the listener URI.",
+      "zh-CN": "使用针对该监听器 URI 配置的安全策略接受 TLS 或 WebSocket 连接。",
+      "signature_sha256": "9238ef1f3b73d66ffa09c7f78fb1e68cc2829b419d898ff54da433b786c7f85d",
+      "source_sha256": "6d7dfc247927775156d1c084bbcdae8ad2b4417c96e45c39842f730655e5e141",
+      "translation_sha256": "11fa0bbaefc55acf8a3c1073b2f7718cb150c6fa719e3214911d18b1ada8a100"
     }
   ]
 }

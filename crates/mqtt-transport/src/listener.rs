@@ -1,12 +1,58 @@
 //! Server binding and listener address/accept operations.
 
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
 use crate::tls::build_server_acceptor;
 use crate::{ListenerConfig, MqttUri, Scheme, Stream, TransportError};
+
+/// Shared, atomically replaceable TLS acceptor owned by a TLS listener.
+///
+/// Accepted connections snapshot the current acceptor; replacing it affects later handshakes
+/// without rebinding or disturbing established connections.
+#[derive(Clone)]
+pub struct TlsAcceptorSlot {
+    inner: Arc<RwLock<Arc<TlsAcceptor>>>,
+}
+
+/// Validated TLS material ready to activate on a [`TlsAcceptorSlot`].
+pub struct PreparedTlsAcceptor(Arc<TlsAcceptor>);
+
+impl TlsAcceptorSlot {
+    /// Parse and validate server TLS material for a new listener.
+    ///
+    /// # Errors
+    /// Return [`TransportError`] when certificate, key, or client CA material is invalid.
+    pub fn new(config: &ListenerConfig) -> Result<Self, TransportError> {
+        Ok(Self {
+            inner: Arc::new(RwLock::new(Arc::new(build_server_acceptor(config)?))),
+        })
+    }
+
+    /// Parse and validate replacement material without changing the active acceptor.
+    ///
+    /// # Errors
+    /// Return [`TransportError`] when certificate, key, or client CA material is invalid.
+    pub fn prepare(config: &ListenerConfig) -> Result<PreparedTlsAcceptor, TransportError> {
+        Ok(PreparedTlsAcceptor(Arc::new(build_server_acceptor(
+            config,
+        )?)))
+    }
+
+    /// Activate previously validated material for subsequent handshakes.
+    pub fn install(&self, prepared: PreparedTlsAcceptor) {
+        *self.inner.write().unwrap_or_else(|lock| lock.into_inner()) = prepared.0;
+    }
+
+    pub(crate) fn current(&self) -> Arc<TlsAcceptor> {
+        self.inner
+            .read()
+            .unwrap_or_else(|lock| lock.into_inner())
+            .clone()
+    }
+}
 
 /// Listener handle.
 pub struct Listener {
@@ -15,9 +61,9 @@ pub struct Listener {
 
 pub(crate) enum ListenerInner {
     Tcp(TcpListener),
-    Tls(TcpListener, Arc<TlsAcceptor>),
+    Tls(TcpListener, TlsAcceptorSlot),
     Ws(TcpListener),
-    Wss(TcpListener, Arc<TlsAcceptor>),
+    Wss(TcpListener, TlsAcceptorSlot),
 }
 
 impl Listener {
@@ -40,6 +86,15 @@ impl Listener {
         &self,
     ) -> Result<Option<(Box<dyn Stream>, std::net::SocketAddr)>, TransportError> {
         Ok(self.accept_pending().await?.handshake().await.ok())
+    }
+
+    /// Shared TLS acceptor slot for `mqtts://` and `wss://` listeners; `None` for plaintext.
+    #[must_use]
+    pub fn tls_acceptor_slot(&self) -> Option<TlsAcceptorSlot> {
+        match &self.inner {
+            ListenerInner::Tcp(_) | ListenerInner::Ws(_) => None,
+            ListenerInner::Tls(_, slot) | ListenerInner::Wss(_, slot) => Some(slot.clone()),
+        }
     }
 
     /// Local listener address.
@@ -70,10 +125,10 @@ pub async fn listen(uri: &MqttUri, cfg: &ListenerConfig) -> Result<Listener, Tra
             })
         }
         Scheme::Tls => {
-            let acceptor = build_server_acceptor(cfg)?;
+            let slot = TlsAcceptorSlot::new(cfg)?;
             let l = TcpListener::bind(&addr).await?;
             Ok(Listener {
-                inner: ListenerInner::Tls(l, Arc::new(acceptor)),
+                inner: ListenerInner::Tls(l, slot),
             })
         }
         Scheme::Ws => {
@@ -83,10 +138,10 @@ pub async fn listen(uri: &MqttUri, cfg: &ListenerConfig) -> Result<Listener, Tra
             })
         }
         Scheme::Wss => {
-            let acceptor = build_server_acceptor(cfg)?;
+            let slot = TlsAcceptorSlot::new(cfg)?;
             let l = TcpListener::bind(&addr).await?;
             Ok(Listener {
-                inner: ListenerInner::Wss(l, Arc::new(acceptor)),
+                inner: ListenerInner::Wss(l, slot),
             })
         }
     }
