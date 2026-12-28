@@ -61,6 +61,49 @@ graph LR
 | `mqtt-router` | 纯匹配（Trie + 保留索引 + 共享订阅），无 channel/网络 | 匹配结果由 broker 侧执行 |
 | `mqtt-codec` | 帧编解码（tokio-util Codec），零业务逻辑 | 粘包/半包/变长整数边界 |
 
+### 工程结构与设计模式
+
+8 个库 crate 以 crate-root 为 Facade，仅保留具有独立调用价值的服务模块公开
+（`mqtt_proto::{error,packet,properties,reason,topic,validate}`、
+`mqtt_broker::{ops,otlp,store,store_redb}`）。内部依赖方向遵循上方分层：`mqtt_proto`
+与 `mqtt_i18n` 是基础层；`mqtt_codec`、`mqtt_session`、`mqtt_router` 与 `mqtt_transport`
+只依赖 `mqtt_proto`；`mqtt_client` 组合协议、编解码、会话与传输 crate；`mqtt_broker`
+再组合路由 crate；CLI 与 Python crate 是只消费库 crate 的适配层，不允许反向依赖。
+
+大型实现模块按职责拆分，同时保持 crate 内接口与行为不变：
+
+- `mqtt-client` 持久化拆分 Facade 与聚合类型（`persistence/mod.rs`）、独占所有权与原子
+  文件替换（`persistence/file.rs`）、带版本的二进制编解码
+  （`persistence/format/{encode,decode,reader}.rs`）以及带回滚的事务状态变更
+  （`persistence/state/{mod,exchanges}.rs`）。
+- `mqtt-broker` 配置在 `config/` 下拆分值类型、`BrokerConfig`、OTLP 设置与校验、类型化
+  错误及跨字段校验；运维接口拆分 HTTP 解析／序列化与分发
+  （`ops/http/{request,response}.rs`），管理接口拆分路由／查询解析与资源处理器
+  （`ops/management/{query,handlers}.rs`）；OTLP 拆分捕获字段／层／转换
+  （`otlp/capture/`）与指标点位／请求／信号编码（`otlp/encode/`）。
+- `mqtt-py` 保持阻塞与协程适配器分离，同时将 QoS 校验、过滤器校验、命令构造与订阅成功
+  回调通知提取到 `command/helpers.rs` 共享。
+
+重构按单一职责与 DRY 划分内聚模块边界，按 KISS／YAGNI 不引入单实现 trait，并在自然
+边界沿用 Facade、Adapter、Repository、Guard／RAII、Strategy、Builder、Decorator 与
+Command 接缝。参考的 Rust 库架构规则在兼容处采纳：Facade 导出、`pub(crate)` 内部项、
+最小依赖与 feature 门控、枚举表达状态、库错误使用 `thiserror`（库内禁止
+`anyhow`/`eyre`）、rustdoc 与 doctest 示例、完整 manifest 元数据
+（`categories`/`keywords`）、MSRV CI、模块内单元测试、既有纯逻辑核心的属性测试以及
+clippy 零警告。项目既有边界优先：pre-1.0 阶段不做 Major 版本升级或不发布到 crates.io
+所需的语义化版本发布门禁；保留既有 `bytes::Bytes` 等零拷贝公开 API 类型；本轮不引入
+typestate 或 `prelude` 模块；`no_std` 范围保持 `mqtt_proto`/`mqtt_session`。
+
+架构守卫可独立运行，也已接入 CI 与提交钩子：
+
+```bash
+uv run --no-project python scripts/check_architecture.py
+```
+
+它校验公开模块白名单、无环内部依赖方向、8 个库 crate 的
+`#![forbid(unsafe_code)]`/`#![warn(missing_docs)]`/`readme.workspace` 规范，以及所有
+workspace crate 的完整 manifest 元数据；其单元测试覆盖违规样例。
+
 ### 连接 Actor
 
 `rs-mqtt-i18n` 为 std 专用展示组件，使用不可变上下文为 CLI／Python 格式化嵌入式语言资源。

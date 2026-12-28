@@ -67,6 +67,57 @@ graph LR
 contexts format embedded catalogs for CLI/Python. Domain errors and `no_std`
 state machines do not depend on ambient language state.
 
+### Engineering structure and design patterns
+
+The eight library crates expose a crate-root facade and keep only services with
+independent call value public (`mqtt_proto::{error,packet,properties,reason,topic,validate}`,
+`mqtt_broker::{ops,otlp,store,store_redb}`). Internal dependency direction follows the
+layering above: `mqtt_proto` and `mqtt_i18n` are foundations; `mqtt_codec`, `mqtt_session`,
+`mqtt_router`, and `mqtt_transport` depend only on `mqtt_proto`; `mqtt_client` composes the
+protocol, codec, session, and transport crates; `mqtt_broker` additionally composes the
+router; CLI and Python crates are adapters that consume libraries without reverse edges.
+
+Large implementation modules are split by responsibility while preserving their
+crate-internal interfaces and behavior:
+
+- `mqtt-client` persistence separates its facade and aggregate types (`persistence/mod.rs`),
+  exclusive ownership and atomic file replacement (`persistence/file.rs`), versioned binary
+  codec (`persistence/format/{encode,decode,reader}.rs`), and transactional state mutations
+  (`persistence/state/{mod,exchanges}.rs`).
+- `mqtt-broker` configuration separates value types, `BrokerConfig`, OTLP settings and
+  validation, typed errors, and cross-field validation under `config/`; operations separate
+  HTTP parsing/serialization from dispatch (`ops/http/{request,response}.rs`) and management
+  routing/query parsing from resource handlers
+  (`ops/management/{query,handlers}.rs`); OTLP separates capture fields/layer/conversion
+  (`otlp/capture/`) and metric points/requests/signals (`otlp/encode/`).
+- `mqtt-py` keeps separate blocking and coroutine adapters while sharing QoS validation,
+  filter validation, command construction, and subscription callback notification in
+  `command/helpers.rs`.
+
+The refactoring follows SRP and DRY through cohesive module boundaries, KISS/YAGNI by not
+adding single-implementation traits, and existing Facade, Adapter, Repository, Guard/RAII,
+Strategy, Builder, Decorator, and Command seams at their natural boundaries. The Rust library
+architecture rules used as a reference are adopted where compatible: facade exports,
+`pub(crate)` internals, minimal dependencies and feature gates, enum states, typed
+`thiserror` library errors (no `anyhow`/`eyre` in libraries), rustdoc and doctest examples,
+complete manifest metadata (`categories`/`keywords`), MSRV CI, module-local unit tests,
+property tests on established pure cores, and zero clippy warnings. Project-specific
+boundaries take precedence: pre-1.0 source compatibility without a major version bump or
+release-oriented semantic-version gate (no crates.io publication), existing zero-copy public
+API types such as `bytes::Bytes` remain unchanged, no typestate or `prelude` module is added
+in this round, and `no_std` scope remains `mqtt_proto`/`mqtt_session`.
+
+Run the repeatable architecture guard independently or through CI and the pre-commit hook:
+
+```bash
+uv run --no-project python scripts/check_architecture.py
+```
+
+It verifies the public module whitelist, acyclic internal dependency direction, the eight
+library crates' `#![forbid(unsafe_code)]`/`#![warn(missing_docs)]`/`readme.workspace`
+standards, and complete manifest metadata for every workspace crate; its unit tests cover
+violation fixtures.
+
 ### Connection actors
 
 Each connection actor polls inbound packets and a **bounded** delivery channel
