@@ -1715,7 +1715,7 @@
     {
       "id": "mqtt_broker::OtlpConfig",
       "name": "OtlpConfig",
-      "source": "crates/mqtt-broker/src/config.rs",
+      "source": "crates/mqtt-broker/src/config/otlp.rs",
       "en": "Native OTLP/HTTP protobuf exporter settings: endpoint, service name, metrics/logs/traces switches, export interval, timeout, extra headers (redacted from Debug), and optional custom CA path.",
       "zh-CN": "原生 OTLP/HTTP protobuf 导出配置：endpoint、服务名、metrics/logs/traces 开关、导出间隔、超时、附加 header（Debug 脱敏）与可选自定义 CA 路径。",
       "signature_sha256": "ec282ebd01eacbf440e2a0585773aa6bb9a4a39908c581b8564e210b69bce40b",
@@ -1725,7 +1725,7 @@
     {
       "id": "mqtt_broker::BrokerConfig",
       "name": "BrokerConfig",
-      "source": "crates/mqtt-broker/src/config.rs",
+      "source": "crates/mqtt-broker/src/config/broker.rs",
       "en": "Broker resource limits, queue and Will outbox budgets, configurable inbound max_packet_size (default 1 MiB), optional operations listener with token/TLS settings, native OTLP configuration, authentication and ACL sources, per-listener security overrides, persistence, timers, and production-safety checks.",
       "zh-CN": "broker 资源限制、队列与遗嘱通知预算、可配置入站 max_packet_size（默认 1 MiB）、可选运维监听及令牌/TLS、原生 OTLP 配置、认证与 ACL 来源、逐监听器安全覆盖、持久化、定时器及生产安全检查配置。",
       "signature_sha256": "ada4d388ebe0017878c20ca7357eef1a9285b624758d9cf6745e558694a3c2ab",
@@ -1735,7 +1735,7 @@
     {
       "id": "mqtt_broker::BrokerConfigError",
       "name": "BrokerConfigError",
-      "source": "crates/mqtt-broker/src/config.rs",
+      "source": "crates/mqtt-broker/src/config/error.rs",
       "en": "Typed broker configuration validation failure (resource limits, per-listener overrides, operations token/TLS pairs, and OTLP endpoint/signal/timing/header/CA); field() returns the offending field name so CLI diagnostics can localize it without matching English text.",
       "zh-CN": "类型化 broker 配置校验失败（资源上限、逐监听器覆盖、运维令牌/TLS 配对与 OTLP endpoint／信号／时间／header／CA）；field() 返回出错字段名，供 CLI 诊断本地化，无需匹配英文文本。",
       "signature_sha256": "99b7670623c9ffa2b0d5f86e4a6f54016e7b5863effdac399e321461e58fb472",
@@ -1832,7 +1832,7 @@
     {
       "id": "mqtt_broker::OverflowPolicy",
       "name": "OverflowPolicy",
-      "source": "crates/mqtt-broker/src/config.rs",
+      "source": "crates/mqtt-broker/src/config/types.rs",
       "en": "Bounded-queue behavior: disconnect, drop new, or drop old; online DropOld limitations are documented.",
       "zh-CN": "有界队列行为：断连、丢新或丢旧；在线 DropOld 限制见架构与合规说明。",
       "signature_sha256": "b02d1fe70d61ba69e0ad26058eae9fd664881f5e278fef3a30b089dc098cc43a",
@@ -1842,7 +1842,7 @@
     {
       "id": "mqtt_broker::StoreBackend",
       "name": "StoreBackend",
-      "source": "crates/mqtt-broker/src/config.rs",
+      "source": "crates/mqtt-broker/src/config/types.rs",
       "en": "Choose default in-memory storage or feature-gated redb persistence.",
       "zh-CN": "选择默认内存存储或受 feature 控制的 redb 持久化。",
       "signature_sha256": "a047adc792cf5fd685dabac9c0dececc3d6fdcea3818534a6cd8b7a144ae37e7",
@@ -2944,7 +2944,7 @@
     {
       "id": "mqtt_broker::ListenerSecurityConfig",
       "name": "ListenerSecurityConfig",
-      "source": "crates/mqtt-broker/src/config.rs",
+      "source": "crates/mqtt-broker/src/config/types.rs",
       "en": "Per-listener authentication and TLS overrides; omitted fields inherit global broker settings.",
       "zh-CN": "逐监听器认证与 TLS 覆盖；未填写的字段继承全局 broker 设置。",
       "signature_sha256": "6b1cdf1b1d21dc0b2127ac0c67ef7a49414175519266c662e6d69c88c8d72c1e",
@@ -3014,7 +3014,7 @@
     {
       "id": "mqtt_broker::OtlpLayer",
       "name": "OtlpLayer",
-      "source": "crates/mqtt-broker/src/otlp/capture.rs",
+      "source": "crates/mqtt-broker/src/otlp/capture/layer.rs",
       "en": "Tracing capture layer that feeds the process-global OTLP runtime when active.",
       "zh-CN": "启用时向进程全局 OTLP 运行时提供数据的 tracing 捕获层。",
       "signature_sha256": "2933075e043af8a2785ffaecfd67af3b00f6a5ba4b83fd681731702728ee1eff",
