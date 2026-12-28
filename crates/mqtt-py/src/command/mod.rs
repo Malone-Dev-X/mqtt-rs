@@ -140,3 +140,9 @@ pub(crate) enum PycCommand {
         reply: Option<Reply<PublishResult>>,
     },
 }
+
+mod helpers;
+pub(crate) use helpers::{
+    notify_subscribed, publish_command, reauthenticate_command, subscribe_command,
+    unsubscribe_command, validate_publish_qos, validate_subscribe_filters,
+};

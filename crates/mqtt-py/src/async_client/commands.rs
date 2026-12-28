@@ -2,8 +2,11 @@
 
 use super::{AsyncClient, AsyncState, capture};
 use crate::callback::{command_err, publish_err, to_runtime_err};
-use crate::callback_worker::Callback;
-use crate::command::{PySubscribeOptions, PycCommand, Reply, publish_status};
+use crate::command::{
+    PySubscribeOptions, PycCommand, Reply, notify_subscribed, publish_command, publish_status,
+    reauthenticate_command, subscribe_command, unsubscribe_command, validate_publish_qos,
+    validate_subscribe_filters,
+};
 use mqtt_i18n::Localizer;
 use mqtt_py_core::lock_or_recover;
 use pyo3::prelude::*;
@@ -28,24 +31,17 @@ async fn send_publish(
     props: Vec<(String, String)>,
 ) -> PyResult<u8> {
     // Reject invalid QoS before sending a command, using the same ValueError as the sync facade.
-    mqtt_proto::QoS::parse_strict(qos).map_err(|source| {
-        pyo3::exceptions::PyValueError::new_err(crate::localization::qos_message(
-            &localizer,
-            "py-invalid-qos",
-            qos,
-            &source,
-        ))
-    })?;
+    validate_publish_qos(&localizer, qos)?;
     let tx = command_tx(&state, &localizer)?;
     let (rt, rr) = tokio::sync::oneshot::channel();
-    tx.try_send(PycCommand::Publish {
+    tx.try_send(publish_command(
         topic,
         payload,
         qos,
         retain,
         props,
-        reply: Some(Reply::Async(rt)),
-    })
+        Reply::Async(rt),
+    ))
     .map_err(|error| command_err(&localizer, error))?;
     let result = rr.await.map_err(|_| publish_err(&localizer))?;
     let status = result.map_err(|error| to_runtime_err(&localizer, error))?;
@@ -71,7 +67,7 @@ impl AsyncClient {
     /// Await MQTT 5 reauthentication with a ten-second exchange deadline. Cancellation only stops waiting.
     /// A missing or closed command channel raises `ConnectionError`; engine failures raise `RuntimeError`.
     async fn reauthenticate(slf: Py<Self>) -> PyResult<()> {
-        send_command(slf, |reply| PycCommand::Reauthenticate { reply }).await
+        send_command(slf, reauthenticate_command).await
     }
 
     /// Await command acceptance: 0 online or 1 queued offline; completion uses `on_publish`.
@@ -121,22 +117,14 @@ impl AsyncClient {
         let options = options.validate(&localizer)?;
         let tx = command_tx(&state, &localizer)?;
         let (rt, rr) = tokio::sync::oneshot::channel();
-        tx.try_send(PycCommand::Subscribe {
-            filter: filter.clone(),
-            options,
-            reply: Some(Reply::Async(rt)),
-        })
-        .map_err(|error| command_err(&localizer, error))?;
+        tx.try_send(subscribe_command(filter.clone(), options, Reply::Async(rt)))
+            .map_err(|error| command_err(&localizer, error))?;
         let result = rr
             .await
             .map_err(|_| publish_err(&localizer))
             .and_then(|result| result.map_err(|error| to_runtime_err(&localizer, error)));
         if result.is_ok() {
-            let _ = worker.send(Callback::Subscribe(
-                on_subscribe,
-                filter,
-                options.qos.bits(),
-            ));
+            notify_subscribed(&worker, on_subscribe, filter, options.qos.bits());
         }
         result
     }
@@ -156,31 +144,16 @@ impl AsyncClient {
             )
         })?;
         drop(slf);
-        let filters = filters
-            .into_iter()
-            .map(|(filter, options)| {
-                options
-                    .validate(&localizer)
-                    .map(|options| (filter, options))
-            })
-            .collect::<PyResult<Vec<_>>>()?;
+        let filters = validate_subscribe_filters(filters, &localizer)?;
         let tx = command_tx(&state, &localizer)?;
         let mut results = Vec::with_capacity(filters.len());
         for (filter, options) in filters {
             let (rt, rr) = tokio::sync::oneshot::channel();
-            tx.try_send(PycCommand::Subscribe {
-                filter: filter.clone(),
-                options,
-                reply: Some(Reply::Async(rt)),
-            })
-            .map_err(|error| command_err(&localizer, error))?;
+            tx.try_send(subscribe_command(filter.clone(), options, Reply::Async(rt)))
+                .map_err(|error| command_err(&localizer, error))?;
             let ok = rr.await.map_err(|_| publish_err(&localizer))?.is_ok();
             if ok {
-                let _ = worker.send(Callback::Subscribe(
-                    on_subscribe.clone(),
-                    filter,
-                    options.qos.bits(),
-                ));
+                notify_subscribed(&worker, on_subscribe.clone(), filter, options.qos.bits());
             }
             results.push(ok);
         }
@@ -189,10 +162,6 @@ impl AsyncClient {
 
     /// Await successful UNSUBACK; rejection, disconnect, or a ten-second wait timeout raises.
     async fn unsubscribe(slf: Py<Self>, filter: String) -> PyResult<()> {
-        send_command(slf, |reply| PycCommand::Unsubscribe {
-            filter,
-            reply: Some(reply),
-        })
-        .await
+        send_command(slf, |reply| unsubscribe_command(filter, reply)).await
     }
 }
