@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "MQTT transport abstraction: TCP/TLS/WS connect & listen + URI parsing"
+categories = ["network-programming"]
+keywords = ["mqtt", "tls", "websocket", "tokio"]
 
 [lib]
 name = "mqtt_transport"

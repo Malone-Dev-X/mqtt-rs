@@ -25,6 +25,9 @@ jobs:
         with:
           python-version: '3.15'
 
+      - name: architecture gate
+        run: uv run --no-project python scripts/check_architecture.py
+
       - name: translation and documentation gates
         run: |
           uv run --no-project python scripts/check_i18n.py

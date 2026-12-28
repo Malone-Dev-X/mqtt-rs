@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "Embedded, thread-safe English and Simplified Chinese localization for mqtt-rs"
+categories = ["internationalization", "localization", "text-processing"]
+keywords = ["i18n", "localization", "fluent", "cli"]
 
 [lib]
 name = "mqtt_i18n"

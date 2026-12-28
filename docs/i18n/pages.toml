@@ -184,8 +184,8 @@ zh-CN = "docs/zh-CN/explanation/architecture.md"
 title_en = "Architecture"
 title_zh = "架构"
 section = "explanation"
-source_sha256 = "49dd52111cc47a14019082b7ca5c735b6333b746536fd2fbbdad7eaf736b827b"
-translation_sha256 = "23ffa934a3fc9df10d3a35f860cd8e027d73c95135bc6adcf2b7f9ded576bc38"
+source_sha256 = "41af2dcce2f4a1c3164b35684cfe42461866fc380da4e1ff8a9b72bdd1c8f3c3"
+translation_sha256 = "ba9cf604c8887b17296842a91adc5853d069c3c87de08ee9d540b99e3db518fa"
 
 [[pages]]
 id = "conformance"
