@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "MQTT client engine: reconnect, offline cache, event stream"
+categories = ["network-programming", "asynchronous"]
+keywords = ["mqtt", "client", "iot", "async"]
 
 [lib]
 name = "mqtt_client"

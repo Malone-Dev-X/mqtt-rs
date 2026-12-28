@@ -23,6 +23,14 @@ hooks = [
 [[repos]]
 repo = "local"
 
+# 架构守卫：公开模块白名单、依赖方向、库规范与 manifest 元数据
+hooks = [
+  { id = "architecture-guard", name = "architecture guard", language = "system", entry = "uv run --no-project python scripts/check_architecture.py", always_run = true, pass_filenames = false, priority = 15 },
+]
+
+[[repos]]
+repo = "local"
+
 # Markdown lint（rumdl，mkdocs flavor，.rumdl.toml 配置在此生效）
 hooks = [
   { id = "rumdl-check", name = "rumdl check", language = "system", entry = "rumdl check", types = ["markdown"], priority = 20 },

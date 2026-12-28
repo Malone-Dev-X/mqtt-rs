@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "MQTT single-connection protocol state machine (pure, injected time)"
+categories = ["network-programming", "embedded", "no-std"]
+keywords = ["mqtt", "state-machine", "protocol", "no-std"]
 
 [lib]
 name = "mqtt_session"

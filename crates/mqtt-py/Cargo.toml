@@ -9,6 +9,8 @@ documentation.workspace = true
 readme = "README.md"
 authors.workspace = true
 description = "Python bindings for mqtt-rs (pyo3, sync + asyncio)"
+categories = ["api-bindings", "network-programming", "asynchronous"]
+keywords = ["mqtt", "python", "pyo3", "asyncio"]
 
 # cdylib packages the wheel; rlib supports tests and doctests.
 [lib]

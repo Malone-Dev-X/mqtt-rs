@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "MQTT broker: connection actor, session registry, storage, auth/ACL"
+categories = ["network-programming", "asynchronous"]
+keywords = ["mqtt", "broker", "iot", "async"]
 
 [lib]
 name = "mqtt_broker"

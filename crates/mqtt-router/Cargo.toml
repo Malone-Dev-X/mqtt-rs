@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "MQTT subscription trie and shared-subscription selection (pure matching)"
+categories = ["network-programming", "data-structures"]
+keywords = ["mqtt", "routing", "pubsub", "shared-subscription"]
 
 [lib]
 name = "mqtt_router"

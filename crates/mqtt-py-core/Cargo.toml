@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "mqtt-py 的纯逻辑核心（无 pyo3 依赖，可脱离解释器测试）"
+categories = ["api-bindings"]
+keywords = ["mqtt", "python", "binding"]
 
 [lib]
 name = "mqtt_py_core"

@@ -9,6 +9,8 @@ documentation.workspace = true
 readme.workspace = true
 authors.workspace = true
 description = "MQTT command-line tool: broker / pub / sub / bench / config"
+categories = ["command-line-utilities", "network-programming"]
+keywords = ["mqtt", "cli", "broker", "benchmark"]
 
 [[bin]]
 name = "mqtt"
