@@ -45,6 +45,7 @@ cli-arg-config = Broker TOML configuration file.
 cli-arg-production = Reject configurations that are not production-safe.
 cli-arg-max-clients = Maximum concurrent clients.
 cli-arg-max-packet-size = Maximum complete inbound MQTT packet size in bytes (default 1048576).
+cli-arg-topic-alias-max = Local MQTT 5 Topic Alias Maximum; 0 disables inbound aliases.
 cli-arg-workers = Runtime worker threads; defaults to worker_threads in the configuration; 0 uses the system default.
 cli-arg-publish-rate-limit-per-conn = Per-connection ingress PUBLISH rate limit (messages/second; 0 or omitted = off).
 cli-arg-publish-rate-limit-global = Global ingress PUBLISH rate limit (messages/second; 0 or omitted = off).

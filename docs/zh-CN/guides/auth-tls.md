@@ -201,8 +201,9 @@ cargo run -p rs-mqtt-broker --example external_auth --all-features
 CLI/TOML 文件适配层加载 `auth_file`、`acl_file` 与 TLS 证书/私钥/CA 依赖。配置
 `--config`（以及仅用 CLI 文件参数）时，broker 除 TOML 外每秒轮询这些文件内容。有效变更
 经完整校验后原子应用到新连接；无效/缺失内容会完整保留上一份认证/ACL/TLS 策略与 TLS
-acceptor；修复内容后自动重试。已有连接保留连接建立时捕获的策略。`ops_*` 与 `[otlp]`
-为启动期配置。
+acceptor；修复内容后自动重试。已有连接保留连接建立时捕获的策略。修改监听绑定或其他
+启动期配置（上限、存储、工作线程、限速、`ops_*`、`[otlp]`）会拒绝重载并保留上一份
+策略；这些字段需要重启。
 
 ### 2. TLS 单向（`mqtts://`）
 

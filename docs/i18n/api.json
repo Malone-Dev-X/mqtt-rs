@@ -2186,11 +2186,11 @@
       "id": "mqtt::BrokerArgs",
       "name": "BrokerArgs",
       "source": "crates/mqtt-cli/src/broker/args.rs",
-      "en": "Broker CLI argument model for listeners, TLS/auth material, configuration, operations token/TLS options, rate limits, and concurrent-client limits.",
-      "zh-CN": "broker CLI 参数模型，包括监听地址、TLS／认证材料、配置、运维令牌／TLS 选项、限速及并发客户端上限。",
-      "signature_sha256": "08b5d4b43d425c46a0fb5dad4e447b22945f77ff0dd53e721d7c2a626f14d7a1",
-      "source_sha256": "bd5494e509bbb10c4b508eaa1e0d8f579dfd7d0809878f215820db24e81d6e77",
-      "translation_sha256": "d4e1c9f5ea2d8366eee61c584d04b1ba540399e1bae0811a1011cca38f456636"
+      "en": "Broker CLI argument model for listeners, TLS/auth material, configuration, MQTT 5 limits, operations token/TLS options, rate limits, and concurrent-client limits.",
+      "zh-CN": "broker CLI 参数模型，包括监听地址、TLS／认证材料、配置、MQTT 5 上限、运维令牌／TLS 选项、限速及并发客户端上限。",
+      "signature_sha256": "a7b951c661fa4c3c9da7157ffecdcbe05b86c693249876f2358f661a24ac43f6",
+      "source_sha256": "bb3cf29f939fd873b020feae2d8a5a0f0b4177f198ec16645355402cce4ad7a7",
+      "translation_sha256": "5f6ae6439e83387c0491bd7d42ec788fd8362235a9925b649aeefdd6795c1547"
     },
     {
       "id": "mqtt_broker::SweepCounts",

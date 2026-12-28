@@ -38,6 +38,9 @@ pub struct BrokerArgs {
     /// Maximum complete inbound MQTT packet size in bytes.
     #[arg(long, value_name = "BYTES")]
     pub max_packet_size: Option<u32>,
+    /// Local MQTT 5 Topic Alias Maximum; 0 disables inbound aliases.
+    #[arg(long, value_name = "MAX")]
+    pub topic_alias_max: Option<u16>,
     /// Runtime worker threads; 0 uses Tokio's system default.
     #[arg(long)]
     pub workers: Option<usize>,

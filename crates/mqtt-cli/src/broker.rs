@@ -293,6 +293,8 @@ fn reload_once(
         None => initial_config.clone(),
     };
     apply_cli_overrides(&mut config, args);
+    // The CLI owns its production guard and sets this startup-only opt-out once at startup.
+    config.allow_insecure_listener = initial_config.allow_insecure_listener;
     if validate_config(&config).is_err()
         || validate_security_mode(&config, args.production).is_err()
     {

@@ -342,7 +342,8 @@ OTLP 指标无需 `--metrics`/`--ops-listen` 即安装记录器；`[otlp]` 与�
   `accept_loop`／`accept_loop_tls` 对非 production-safe 配置返回 `BrokerError::UnsafeListener`，
   除非置 `BrokerConfig.allow_insecure_listener`（仅限本地开发）。
 - 安全热重载：`BrokerShared::apply_reload` 原子校验并准备全局/监听器认证、ACL 与 TLS 材料；
-  CLI 监听 TOML 与依赖文件内容，任何失败均完整保留上一策略/acceptor；已有连接保留捕获策略。
+  CLI 监听 TOML 与依赖文件内容，任何失败均完整保留上一策略/acceptor；监听绑定及其他启动期
+  配置（上限、协议能力、存储、工作线程、限速、运维、OTLP）变更会被拒绝；已有连接保留捕获策略。
 - 原生 OTLP/HTTP：`otlp::capture_layer()` 接入进程全局运行时，`PreparedOtlp`/`OtlpRuntime`
   负责有界导出与关闭。
 - 管理 HTTP：`ops::serve_with_options` 通过 `OpsOptions`/`OpsTlsConfig` 暴露 JSON 管理路由；

@@ -73,7 +73,7 @@ ClientEvent|Background client events for message delivery, successful connection
 PublishResult|Immediate send or offline-queue status; do not treat it as broker PUBACK/PUBCOMP confirmation.|立即发送或离线入队状态，不能当作 broker PUBACK／PUBCOMP 确认。
 ClientError|Typed connection/subscription/offline/codec/protocol/shutdown failure; inspect variants rather than localized strings.|类型化连接／订阅／离线／编解码／协议／关闭错误，应检查变体而非本地化字符串。
 PubArgs|Publish CLI argument model in the mqtt binary; payload sources, QoS, retain, format, properties, and waits.|mqtt 二进制的发布 CLI 参数模型，包括载荷来源、QoS、retain、格式、属性与等待。
-BrokerArgs|Broker CLI argument model for listeners, TLS/auth material, configuration, and concurrent-client limits.|broker CLI 参数模型，包括监听地址、TLS／认证材料、配置及并发客户端上限。
+BrokerArgs|Broker CLI argument model for listeners, TLS/auth material, configuration, MQTT 5 limits, operations token/TLS options, rate limits, and concurrent-client limits.|broker CLI 参数模型，包括监听地址、TLS／认证材料、配置、MQTT 5 上限、运维令牌／TLS 选项、限速及并发客户端上限。
 DEFAULT_MAX_PACKET_SIZE|Default maximum packet size: 1 MiB; defined in mqtt_proto and reused by the codec.|默认最大报文大小 1 MiB，由 mqtt_proto 定义并由编解码器复用。
 """
 

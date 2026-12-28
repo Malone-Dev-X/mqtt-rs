@@ -442,7 +442,9 @@ without requiring `--metrics`/`--ops-listen`; `[otlp]` and ops settings are star
   `BrokerConfig::allow_insecure_listener` is set for local development.
 - Security reload: `BrokerShared::apply_reload` validates and prepares global/listener auth,
   ACL, and TLS material atomically; the CLI watches TOML and dependency-file contents and keeps
-  the previous policy/acceptor on any failure. Existing connections keep captured policy.
+  the previous policy/acceptor on any failure. Changes to listener bindings or any startup-only
+  setting (limits, protocol capabilities, storage, workers, rate limits, operations, OTLP) are
+  rejected. Existing connections keep captured policy.
 - Native OTLP/HTTP/Rust tracing: `otlp::capture_layer()` feeds the process-global runtime;
   `PreparedOtlp`/`OtlpRuntime` own bounded export and shutdown.
 - Management HTTP: `ops::serve_with_options` with `OpsOptions`/`OpsTlsConfig` exposes JSON

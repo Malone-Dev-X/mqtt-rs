@@ -45,6 +45,7 @@ cli-arg-config = 消息代理的 TOML 配置文件。
 cli-arg-production = 拒绝不适合生产环境的配置。
 cli-arg-max-clients = 最大并发客户端数。
 cli-arg-max-packet-size = 入站完整 MQTT 报文的最大字节数（默认 1048576）。
+cli-arg-topic-alias-max = 本端 MQTT 5 Topic Alias Maximum；0 关闭入站别名。
 cli-arg-workers = 运行时工作线程数；默认取配置中的 worker_threads；0 使用系统默认值。
 cli-arg-publish-rate-limit-per-conn = 每连接入站 PUBLISH 限速（条/秒；0 或省略表示关闭）。
 cli-arg-publish-rate-limit-global = 全局入站 PUBLISH 限速（条/秒；0 或省略表示关闭）。

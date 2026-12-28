@@ -17,8 +17,8 @@ status: new
 
 Pass `--config broker.toml` to `mqtt broker`. Missing fields use `BrokerConfig::default()`.
 CLI options that are present override matching TOML values: `--listen`, `--max-clients`,
-`--max-packet-size`, `--auth-file`, `--acl-file`, `--tls-cert`, `--tls-key`,
-`--tls-client-ca`, `--publish-rate-limit-*`, `--ops-listen`,
+`--max-packet-size`, `--topic-alias-max`, `--auth-file`, `--acl-file`, `--tls-cert`,
+`--tls-key`, `--tls-client-ca`, `--publish-rate-limit-*`, `--ops-listen`,
 `--ops-auth-token-file`, `--ops-tls-cert`, and `--ops-tls-key` replace the corresponding
 fields. A non-empty `auth_file` or `--auth-file` enables `require_auth`. `[otlp]` is
 configured in TOML. Configuration is validated before listeners bind.
@@ -89,7 +89,7 @@ require_auth = true
 | `connect_timeout` | `{ secs = 10, nanos = 0 }` | Accept-to-admission budget including authentication. |
 | `max_packet_size` | `1048576` | Maximum complete inbound MQTT packet size in bytes (default 1 MiB); must be positive. Bounds initial CONNECT/authentication and subsequent packets and is advertised in MQTT 5 CONNACK. |
 | `receive_maximum` | `64` | Local MQTT 5 Receive Maximum; must be positive. |
-| `topic_alias_max` | `0` | Local MQTT 5 Topic Alias Maximum; 0 disables inbound aliases. |
+| `topic_alias_max` | `0` | Local MQTT 5 Topic Alias Maximum; 0 disables inbound aliases; overridden by `--topic-alias-max`. |
 | `max_subscriptions` | `1024` | Per-session subscription limit; must be positive. |
 | `tls_cert`, `tls_key` | omitted | Server certificate and private key for `mqtts`/`wss`; provide both together. |
 | `tls_client_ca` | omitted | Client CA PEM for mutual TLS; requires the certificate/key pair. |
@@ -120,9 +120,13 @@ HTTPS for a non-loopback operations address. See [operations](operations.md),
 [security posture](../explanation/security-posture.md) for credential formats, management
 routes, and the production guard.
 
-Reloadable security files include global and listener `auth_file`/`acl_file`/`tls_*`
-(as applicable) referenced by the effective configuration; changes are validated atomically
-and failed changes keep the active policy. `ops_*` and `[otlp]` require a restart.
+Only authentication, ACL, and TLS policy fields are hot-reloadable: global and listener
+`auth_file`/`acl_file`/`tls_*` (as applicable), `require_auth`, and `listener_security`.
+Changes are validated atomically and failed changes keep the active policy. Listener
+bindings and all other startup-only settings (resource and protocol limits including
+`max_packet_size`, `receive_maximum`, and `topic_alias_max`, storage, worker threads,
+rate limits, `ops_*`, and `[otlp]`) require a restart; changing them is rejected by reload
+and keeps the active policy.
 
 #### Authentication groups and ACL roles
 

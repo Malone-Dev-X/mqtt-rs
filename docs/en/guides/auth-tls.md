@@ -238,7 +238,9 @@ dependencies. With `--config` (and also with CLI file options alone), the broker
 their content every second as well as the TOML file. Valid changes apply atomically to
 new connections; invalid/missing content leaves the previous auth/ACL/TLS policy and
 TLS acceptors fully active; fixing content retries automatically. Existing connections
-keep the policy captured when they connected. `ops_*` and `[otlp]` are startup-only.
+keep the policy captured when they connected. Changing listener bindings or any other
+startup-only setting (limits, storage, workers, rate limits, `ops_*`, `[otlp]`) rejects
+the reload and keeps the previous policy; those settings require a restart.
 
 ### 2. Server-authenticated TLS (`mqtts://`)
 

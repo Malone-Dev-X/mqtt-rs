@@ -6,6 +6,7 @@ mod broker;
 mod error;
 mod otlp;
 mod otlp_validate;
+mod reload;
 mod safety;
 #[cfg(test)]
 mod tests;

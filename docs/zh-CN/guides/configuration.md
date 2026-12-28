@@ -17,10 +17,10 @@ status: new
 ### Broker 配置
 
 向 `mqtt broker` 传入 `--config broker.toml`。缺失字段采用 `BrokerConfig::default()`。
-命令行显式给出的 `--listen`、`--max-clients`、`--max-packet-size`、`--auth-file`、
-`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca`、`--publish-rate-limit-*`、
-`--ops-listen`、`--ops-auth-token-file`、`--ops-tls-cert` 与 `--ops-tls-key` 会覆盖
-对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用 `require_auth`。`[otlp]`
+命令行显式给出的 `--listen`、`--max-clients`、`--max-packet-size`、`--topic-alias-max`、
+`--auth-file`、`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca`、
+`--publish-rate-limit-*`、`--ops-listen`、`--ops-auth-token-file`、`--ops-tls-cert` 与
+`--ops-tls-key` 会覆盖对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用 `require_auth`。`[otlp]`
 仅通过 TOML 配置。配置在绑定任何监听器前校验。
 
 持续时间字段必须使用包含 `secs` 和 `nanos` 的 TOML 内联表，不能写成整数。
@@ -89,7 +89,7 @@ require_auth = true
 | `connect_timeout` | `{ secs = 10, nanos = 0 }` | 从接受到准入（含认证）的时间预算。 |
 | `max_packet_size` | `1048576` | 入站完整 MQTT 报文最大字节数（默认 1 MiB）；必须大于 0。限制初始 CONNECT／认证及后续报文，并在 MQTT 5 CONNACK 中声明。 |
 | `receive_maximum` | `64` | 本端 MQTT 5 Receive Maximum；必须大于 0。 |
-| `topic_alias_max` | `0` | 本端 MQTT 5 Topic Alias Maximum；0 关闭入站别名。 |
+| `topic_alias_max` | `0` | 本端 MQTT 5 Topic Alias Maximum；0 关闭入站别名；可由 `--topic-alias-max` 覆盖。 |
 | `max_subscriptions` | `1024` | 每会话订阅上限；必须大于 0。 |
 | `tls_cert`、`tls_key` | 省略 | `mqtts`／`wss` 服务端证书与私钥；须同时提供。 |
 | `tls_client_ca` | 省略 | 双向 TLS 客户端 CA PEM；须配合证书／私钥使用。 |
@@ -116,8 +116,11 @@ require_auth = true
 管理 API；`--production` 要求非回环运维地址同时具备令牌与 HTTPS。详见[运维指南](operations.md)、
 [认证与 TLS](auth-tls.md)、[CLI](cli.md)和[安全态势](../explanation/security-posture.md)。
 
-可热重载的安全文件包括生效配置引用的全局与监听器 `auth_file`/`acl_file`/`tls_*`；
-变更经完整原子校验，失败时保留当前策略。`ops_*` 与 `[otlp]` 修改后需重启。
+仅认证、ACL 与 TLS 策略字段可热重载：生效配置引用的全局与监听器
+`auth_file`/`acl_file`/`tls_*`、`require_auth` 与 `listener_security`。变更经完整原子
+校验，失败时保留当前策略。监听绑定及其他启动期字段（含 `max_packet_size`、
+`receive_maximum`、`topic_alias_max` 在内的资源／协议上限、存储、工作线程、限速、
+`ops_*` 与 `[otlp]`）修改后需重启；重载会拒绝这些变更并保留当前生效策略。
 
 #### 认证组与 ACL 角色
 

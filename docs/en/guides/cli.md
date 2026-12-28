@@ -86,6 +86,7 @@ Repeat `--listen` for several `mqtt://`, `mqtts://`, `ws://`, or `wss://` listen
 | `--config <TOML>` | `BrokerConfig` file; CLI auth/ACL paths override TOML values |
 | `--max-clients <N>` | Concurrent client limit |
 | `--max-packet-size <BYTES>` | Maximum complete inbound MQTT packet size in bytes (default 1048576); overrides TOML; 0 is rejected before binding |
+| `--topic-alias-max <MAX>` | Local MQTT 5 Topic Alias Maximum (`0`..`65535`); 0 disables inbound aliases; overrides TOML |
 | `--workers <N>` | Tokio worker threads; defaults to config `worker_threads`, 0 uses the system default |
 | `--metrics` | Install the metrics recorder for `mqtt_*` counters and gauges (periodic log snapshots only; does not start HTTP) |
 | `--metrics-interval <SECONDS>` | Metrics snapshot interval in seconds (requires `--metrics`) |

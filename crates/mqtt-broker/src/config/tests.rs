@@ -235,6 +235,133 @@ fn production_guard_requires_token_and_tls_for_non_loopback_ops() {
 }
 
 #[test]
+fn reload_policy_ignores_only_security_policy_fields() {
+    let base = BrokerConfig::default();
+    let mut candidate = base.clone();
+    candidate.tls_cert = Some("server.crt".into());
+    candidate.tls_key = Some("server.key".into());
+    candidate.tls_client_ca = Some("client-ca.crt".into());
+    candidate.require_auth = true;
+    candidate.auth_file = Some("users.json".into());
+    candidate.acl_file = Some("acl.json".into());
+    candidate.listener_security.insert(
+        "mqtt://127.0.0.1:1883".into(),
+        ListenerSecurityConfig {
+            require_auth: Some(true),
+            auth_file: Some("edge-users.json".into()),
+            tls_cert: Some("edge.crt".into()),
+            tls_key: Some("edge.key".into()),
+            tls_client_ca: Some("edge-ca.crt".into()),
+        },
+    );
+    assert!(base.fixed_reload_settings_match(&candidate));
+}
+
+fn assert_fixed_change_rejected(mutate: impl FnOnce(&mut BrokerConfig)) {
+    let base = BrokerConfig::default();
+    let mut candidate = base.clone();
+    mutate(&mut candidate);
+    assert!(!base.fixed_reload_settings_match(&candidate));
+}
+
+#[test]
+fn reload_policy_rejects_changes_to_all_startup_only_fields() {
+    assert_fixed_change_rejected(|config| {
+        config.listeners.push("mqtt://127.0.0.1:1884".into());
+    });
+    assert_fixed_change_rejected(|config| config.max_clients += 1);
+    assert_fixed_change_rejected(|config| config.max_pending_connections += 1);
+    assert_fixed_change_rejected(|config| config.outbound_queue += 1);
+    assert_fixed_change_rejected(|config| config.max_outbound_entries += 1);
+    assert_fixed_change_rejected(|config| config.outbound_queue_max_bytes += 1);
+    assert_fixed_change_rejected(|config| config.offline_queue_max_entries += 1);
+    assert_fixed_change_rejected(|config| config.offline_queue_max_bytes += 1);
+    assert_fixed_change_rejected(|config| config.will_outbox_max_entries += 1);
+    assert_fixed_change_rejected(|config| config.will_outbox_max_bytes += 1);
+    assert_fixed_change_rejected(|config| config.retained_max_entries += 1);
+    assert_fixed_change_rejected(|config| config.retained_max_bytes += 1);
+    assert_fixed_change_rejected(|config| config.overflow_policy = OverflowPolicy::DropNew);
+    assert_fixed_change_rejected(|config| config.connect_timeout = Duration::from_secs(11));
+    assert_fixed_change_rejected(|config| config.max_packet_size += 1);
+    assert_fixed_change_rejected(|config| config.receive_maximum += 1);
+    assert_fixed_change_rejected(|config| config.topic_alias_max += 1);
+    assert_fixed_change_rejected(|config| config.max_subscriptions += 1);
+    assert_fixed_change_rejected(|config| config.expiry_sweep_interval = Duration::from_secs(31));
+    assert_fixed_change_rejected(|config| config.worker_threads += 1);
+    assert_fixed_change_rejected(|config| {
+        config.store_backend = StoreBackend::Redb("data.redb".into());
+    });
+    assert_fixed_change_rejected(|config| config.publish_rate_limit_per_conn = Some(1));
+    assert_fixed_change_rejected(|config| config.publish_rate_limit_global = Some(1));
+    assert_fixed_change_rejected(|config| {
+        config.ops_listen = Some("127.0.0.1:9090".parse().unwrap())
+    });
+    assert_fixed_change_rejected(|config| config.ops_auth_token_file = Some("token".into()));
+    assert_fixed_change_rejected(|config| config.ops_tls_cert = Some("ops.crt".into()));
+    assert_fixed_change_rejected(|config| config.ops_tls_key = Some("ops.key".into()));
+    assert_fixed_change_rejected(|config| config.otlp = Some(OtlpConfig::default()));
+    assert_fixed_change_rejected(|config| config.allow_insecure_listener = true);
+}
+
+#[test]
+fn reload_policy_compares_every_otlp_field() {
+    let base_otlp = OtlpConfig {
+        endpoint: "http://127.0.0.1:4318".into(),
+        headers: std::collections::BTreeMap::from([("authorization".into(), "token".into())]),
+        tls_ca: Some("ca.pem".into()),
+        ..OtlpConfig::default()
+    };
+    let base = BrokerConfig {
+        otlp: Some(base_otlp.clone()),
+        ..BrokerConfig::default()
+    };
+    for changed in [
+        OtlpConfig {
+            endpoint: "http://127.0.0.1:4319".into(),
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            service_name: "other".into(),
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            metrics: false,
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            logs: false,
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            traces: false,
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            export_interval: Duration::from_secs(11),
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            timeout: Duration::from_secs(11),
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            headers: std::collections::BTreeMap::from([("other".into(), "token".into())]),
+            ..base_otlp.clone()
+        },
+        OtlpConfig {
+            tls_ca: None,
+            ..base_otlp.clone()
+        },
+    ] {
+        let candidate = BrokerConfig {
+            otlp: Some(changed),
+            ..base.clone()
+        };
+        assert!(!base.fixed_reload_settings_match(&candidate));
+    }
+}
+
+#[test]
 fn otlp_config_validates_endpoint_signals_timing_headers_and_ca() {
     let valid = OtlpConfig {
         endpoint: "http://127.0.0.1:4318".into(),
