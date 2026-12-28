@@ -56,9 +56,11 @@ previous policy and TLS acceptors fully active; fixing the content triggers anot
 attempt. CLI overrides and production-safety checks are re-applied on every reload.
 Existing connections retain the authentication, ACL, and TLS policy captured for their
 connection. Listener bind addresses remain fixed for the process lifetime; restart to
-change the listening set. `ops_*` and `[otlp]` settings are startup-only and require a
-restart. Run public deployments with `--production` so unsafe authentication, ACL,
-plaintext listener, or exposed operations combinations are rejected at startup.
+change the listening set. All other startup-only settings (resource and protocol limits,
+storage, workers, rate limits, `ops_*`, and `[otlp]`) also require a restart; changing
+them rejects the reload and leaves the active policy in place. Run public deployments with
+`--production` so unsafe authentication, ACL, plaintext listener, or exposed operations
+combinations are rejected at startup.
 
 ### Operations endpoint, authentication, TLS, and management API
 

@@ -76,6 +76,7 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 | `--config <TOML>` | 配置文件（`BrokerConfig`）；CLI 认证/ACL 路径覆盖 TOML |
 | `--max-clients <N>` | 最大并发客户端数 |
 | `--max-packet-size <BYTES>` | 入站完整 MQTT 报文的最大字节数（默认 1048576）；覆盖 TOML；0 在绑定前拒绝 |
+| `--topic-alias-max <MAX>` | 本端 MQTT 5 Topic Alias Maximum（`0`..`65535`）；0 关闭入站别名；覆盖 TOML |
 | `--workers <N>` | Tokio 工作线程数；默认取配置 `worker_threads`，0 使用系统默认值 |
 | `--metrics` | 安装 metrics 记录器，使 `mqtt_*` 计数与量表可观测（仅周期日志快照，不启动 HTTP） |
 | `--metrics-interval <SECONDS>` | metrics 快照日志间隔秒数（需配合 `--metrics`） |
