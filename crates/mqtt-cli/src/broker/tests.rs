@@ -16,6 +16,7 @@ fn empty_args() -> BrokerArgs {
         config: None,
         max_clients: None,
         max_packet_size: None,
+        topic_alias_max: None,
         workers: None,
         metrics: false,
         metrics_interval: 30,
@@ -165,6 +166,34 @@ fn toml_max_packet_size_is_loaded_and_cli_override_wins() {
     apply_cli_overrides(&mut cfg, &args);
     assert_eq!(cfg.max_packet_size, 4096);
     let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn topic_alias_max_cli_overrides_toml_and_rejects_overflow() {
+    let mut config = BrokerConfig {
+        topic_alias_max: 5,
+        ..BrokerConfig::default()
+    };
+    apply_cli_overrides(&mut config, &empty_args());
+    assert_eq!(config.topic_alias_max, 5);
+
+    let cli = crate::Cli::try_parse_from(["mqtt", "broker", "--topic-alias-max", "9"]).unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    apply_cli_overrides(&mut config, &args);
+    assert_eq!(config.topic_alias_max, 9);
+
+    let cli = crate::Cli::try_parse_from(["mqtt", "broker", "--topic-alias-max", "0"]).unwrap();
+    let crate::Command::Broker(args) = cli.command else {
+        panic!("expected broker command");
+    };
+    apply_cli_overrides(&mut config, &args);
+    assert_eq!(config.topic_alias_max, 0);
+
+    let err = crate::Cli::try_parse_from(["mqtt", "broker", "--topic-alias-max", "65536"])
+        .expect_err("out-of-range topic alias maximum must be rejected");
+    assert_eq!(err.exit_code(), 2);
 }
 
 #[test]
@@ -615,6 +644,13 @@ async fn reload_once_applies_valid_updates_and_rejects_unreadable_invalid_or_uns
     let mut mismatched = config.clone();
     mismatched.listeners = vec!["mqtt://127.0.0.1:1884".into()];
     assert!(!super::reload_once(&canonical, &shared, &mismatched));
+
+    std::fs::write(&config_path, format!("{valid_toml}max_clients = 1\n")).unwrap();
+    assert!(!super::reload_once(&args, &shared, &config));
+    std::fs::write(&config_path, format!("{valid_toml}topic_alias_max = 7\n")).unwrap();
+    assert!(!super::reload_once(&args, &shared, &config));
+    std::fs::write(&config_path, &valid_toml).unwrap();
+    assert!(super::reload_once(&args, &shared, &config));
 
     std::fs::remove_file(&config_path).unwrap();
     assert!(!super::reload_once(&args, &shared, &config));

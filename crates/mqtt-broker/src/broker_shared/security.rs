@@ -179,13 +179,15 @@ impl BrokerShared {
     ///
     /// Listener bindings and the configured listener set remain fixed. New connections use the
     /// validated authentication, ACL, and TLS material; existing connections keep their policy.
+    /// Changing any startup-only setting (limits, protocol capabilities, storage, worker,
+    /// operations, or OTLP configuration) is rejected.
     ///
     /// # Errors
-    /// Returns a broker error when the reload changes listeners, fails validation, or cannot load
-    /// an auth, ACL, or TLS file.
+    /// Returns a broker error when the reload changes listeners or any startup-only setting,
+    /// fails validation, or cannot load an auth, ACL, or TLS file.
     pub fn apply_reload(&self, config: &BrokerConfig) -> Result<(), BrokerError> {
         let invalid = || BrokerError::Protocol(BrokerProtocolError::InvalidReloadConfig);
-        if config.listeners != self.config.listeners {
+        if !self.config.fixed_reload_settings_match(config) {
             return Err(invalid());
         }
         let injected: std::collections::HashSet<String> =

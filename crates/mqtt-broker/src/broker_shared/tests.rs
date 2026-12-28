@@ -161,6 +161,66 @@ fn listener_security_overrides_global_authenticator_and_reload_is_atomic() -> Te
 }
 
 #[test]
+fn apply_reload_rejects_startup_setting_changes_without_applying_security() -> TestResult {
+    let original = ConfigFile::new(&format!(
+        "{{\"users\":[{}]}}",
+        crate::auth_hash::new_auth_entry("alice", "old", crate::auth_hash::AUTH_HASH_ITERATIONS),
+    ))?;
+    let replacement = ConfigFile::new(&format!(
+        "{{\"users\":[{}]}}",
+        crate::auth_hash::new_auth_entry("alice", "new", crate::auth_hash::AUTH_HASH_ITERATIONS),
+    ))?;
+    let config = BrokerConfig {
+        listeners: vec!["mqtt://127.0.0.1:18833".into()],
+        allow_insecure_listener: true,
+        auth_file: Some(original.0.to_string_lossy().into_owned()),
+        ..BrokerConfig::default()
+    };
+    let shared = default_shared(config.clone())?;
+    let mut old = Connect::new(ProtocolVersion::V311, "reload-fixed");
+    old.username = Some("alice".into());
+    old.password = Some(b"old".to_vec().into());
+    assert_eq!(
+        shared.listener_security(None).0.authenticate(&old),
+        AuthResult::Allow
+    );
+
+    let mut rejected = config.clone();
+    rejected.auth_file = Some(replacement.0.to_string_lossy().into_owned());
+    rejected.max_clients += 1;
+    assert!(matches!(
+        shared.apply_reload(&rejected),
+        Err(BrokerError::Protocol(
+            crate::error::BrokerProtocolError::InvalidReloadConfig
+        ))
+    ));
+    assert_eq!(
+        shared.listener_security(None).0.authenticate(&old),
+        AuthResult::Allow
+    );
+    let mut new = Connect::new(ProtocolVersion::V311, "reload-fixed");
+    new.username = Some("alice".into());
+    new.password = Some(b"new".to_vec().into());
+    assert_eq!(
+        shared.listener_security(None).0.authenticate(&new),
+        AuthResult::Reject
+    );
+
+    let mut security_only = config.clone();
+    security_only.auth_file = Some(replacement.0.to_string_lossy().into_owned());
+    shared.apply_reload(&security_only)?;
+    assert_eq!(
+        shared.listener_security(None).0.authenticate(&old),
+        AuthResult::Reject
+    );
+    assert_eq!(
+        shared.listener_security(None).0.authenticate(&new),
+        AuthResult::Allow
+    );
+    Ok(())
+}
+
+#[test]
 fn both_factories_reject_unreadable_or_malformed_profiles() -> TestResult {
     let invalid = ConfigFile::new("{invalid")?;
     let paths = [invalid.0.clone(), invalid.0.join("missing.json")];
