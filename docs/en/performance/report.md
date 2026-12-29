@@ -114,6 +114,11 @@ ordered replay and acknowledgments, then restarts again and checks for unexpecte
 through PINGRESP. Only `status` equal to `passed` in `result.json` confirms all four rounds.
 The probe reports latency and serial rate without imposing a hardware-specific threshold.
 
+`--subscribers N` and `--online-subscribers N` add N offline persistent receivers and
+N persistent receivers connected during publishing to each round. Each offline receiver
+must replay all 128 payloads in order after restart, each online receiver must acknowledge
+the full stream, and all persistent sessions must drain with no extra delivery.
+
 #### Bounded-concurrency acknowledgments
 
 `scripts/persistent_ack.py --in-flight N` keeps up to N publications in flight on the same

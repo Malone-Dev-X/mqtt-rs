@@ -93,6 +93,9 @@ crate-internal interfaces and behavior:
 - `mqtt-py` keeps separate blocking and coroutine adapters while sharing QoS validation,
   filter validation, command construction, and subscription callback notification in
   `command/helpers.rs`.
+- `mqtt-broker` publication batching separates the durable plan (`store/publication.rs`),
+  single redb transaction execution (`store_redb/publication.rs`), recipient planning
+  (`actor/routing/plan.rs`), and action-phase staging (`actor/actions/atomic.rs`).
 
 The refactoring follows SRP and DRY through cohesive module boundaries, KISS/YAGNI by not
 adding single-implementation traits, and existing Facade, Adapter, Repository, Guard/RAII,
@@ -162,8 +165,15 @@ Each connection actor polls inbound packets and a **bounded** delivery channel
 ### Pluggable storage
 
 `SessionStore`, `MessageStore`, and `RetainedStore` default to memory; optional
-`redb-store` enables redb persistence. Inbound QoS 1 persists before PUBACK;
-QoS 2 persists before PUBREC and delivers/clears on PUBREL; outbound persists before send.
+`redb-store` enables redb persistence. With the built-in redb store set active and
+unreplaced, an action phase commits its durable effects in one transaction before
+dependent protocol output: retained updates, persistent/offline recipient queue writes,
+and inbound/outbound exchange records. QoS 1 commits its inbound journal and clear in
+that transaction before PUBACK; QoS 2 persists before PUBREC and commits delivery,
+retained update, recipient queues and inbound clearing together before PUBCOMP.
+Per-recipient queue quota refusal drops only that recipient; a required retained quota
+refusal rolls the whole phase back, while a Will skips only the retained write. Memory
+stores and custom or replaced store handles keep sequential per-call semantics.
 
 Both shared-state factories use one Auth/ACL and RoundRobin router assembly path.
 `default_shared` always uses memory; only `shared_with_backend` selects
@@ -364,7 +374,9 @@ default. Broker metrics use the `mqtt_` prefix:
   `mqtt_offline_dropped_total` counts rejected stored-queue arrivals, including
   persistent online deliveries. Store calls that
   return errors increment `mqtt_store_errors_total{store,operation}` once per
-  interface call. Neither refusal nor storage failure implies a successful write or ACK.
+  interface call; built-in redb batch failures count once at the batch boundary with
+  `operation="publication_batch"`. Neither refusal nor storage failure implies a
+  successful write or ACK.
 - `mqtt_queue_depth` / `mqtt_queue_bytes` measure held online-channel entries/data;
   `mqtt_session_queue_depth` / `mqtt_session_buffered_bytes` measure active Session
   waiting entries/held outbound data. `mqtt_inflight` includes active inbound and

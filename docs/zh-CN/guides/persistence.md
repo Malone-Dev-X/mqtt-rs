@@ -53,8 +53,15 @@ store_backend = { redb = "data.mqtt.redb" }
 - **离线消息**：由 `MessageStore` 持有，每条消息在同一后端事务中从离线队列转入出站交换，之后才发送 PUBLISH。
   重放遵循对端接收窗口，尚未交接的消息继续留在存储中。持久订阅者在线时的 QoS 1／2 投递也先进入该队列，
   再确认发布方，避免断开／接管丢弃等待消息；在线时同样使用 `offline_queue_max_entries/bytes` 上限及溢出策略。
-- **入站 QoS1**：先落盘，PUBACK 写出后清理；**QoS2**：先落盘后 PUBREC，收到 PUBREL 时投递一次，
-  清理入站记录提交后才发送 PUBCOMP。入站与出站编号相互独立。
+- **持久化发布批次**：`shared_with_backend` 选择 redb 且三个存储句柄均未被替换时，
+  一个动作阶段的保留消息更新、持久／离线接收者队列写入及交换记录在同一 redb 事务中提交，
+  成功后才发送依赖的 PUBACK／PUBREC／PUBCOMP。单个接收者队列配额拒绝只丢弃该接收者；
+  普通发布的保留配额拒绝回滚整个阶段，Will 仅跳过保留写入。内存存储与自定义或已替换句柄
+  保持逐调用顺序语义。批次边界存储错误以 `operation="publication_batch"` 计一次
+  `mqtt_store_errors_total`。
+- **入站 QoS1**：入站日志写入与清除并入发布批次后在 PUBACK 前提交（顺序存储仍在 PUBACK 写出后清理）；
+  **QoS2**：先落盘后 PUBREC，收到 PUBREL 时投递一次，投递、保留更新、接收者队列与入站清理
+  在同一批次提交后才发送 PUBCOMP。入站与出站编号相互独立。
   QoS 1 PUBLISH 复用尚待 PUBREL 的入站 QoS 2 编号时，原记录保持不变。
   MQTT 5 返回 PUBACK `0x91`（报文标识符已占用），MQTT 3.1.1 关闭连接。
 - **出站**：保存原 PUBLISH、握手阶段和发送序号；收到成功 PUBREC 后，先保存等待 PUBCOMP 的阶段再发 PUBREL。
@@ -135,6 +142,11 @@ client = pyrs_mqtt.Client(
   恢复后包 ID 复用及扫描与删除之间替换 retained。
 - `cargo test --locked -p rs-mqtt-broker --features redb-store --lib store_redb::tests`
   在会话、离线、出站、入站和保留消息五类表的后端写入时注入 `StorageFull`，重开后核对上次提交值并验证恢复写入。
+- `store_redb::tests::publication` 与 `actor::tests::publish_batch` 验证 QoS 0／1／2 单提交发布阶段、
+  保留消息与多接收者扇出、Will 配额容忍、单个接收者队列配额拒绝、必需／可选保留配额拒绝回滚、
+  确认前注入提交失败及重开持久化。
+- `scripts/persistent_ack.py --subscribers N` 与 `--online-subscribers N` 为 Linux redb 确认探针增加
+  N 个离线及／或 N 个在线持久接收者；每个接收者须按序回放或确认完整消息流，重启后干净排空。
 - `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` 在连接仍打开时强制终止 broker，
   覆盖 SUBACK、离线发布确认、部分 QoS 1 确认、PUBREC、PUBREL 和 QoS 2 完成后的恢复，核对顺序、DUP、报文 ID 及握手阶段。
 - **保留预算回归**：`store::retained::tests` 覆盖内存后端的含旧计费、拒绝保留旧值、预算内替换与过期计费复用；
@@ -145,8 +157,8 @@ client = pyrs_mqtt.Client(
 - Will 发布与启动期 Will 恢复对保留配额拒绝保持容忍：跳过保留写入（计入
   `mqtt_retained_quota_rejected_total` 并记录日志），订阅者仍收到 Will；配额拒绝不会
   使 CONNECT 握手失败，也不中断兄弟 Will 记录的恢复。
-- 这些检查不证明多接收者扇出的整体原子性、所有指令点的崩溃行为、真实文件系统写满或 SLO 级持久化吞吐。
-  存储调用仍在 Actor 中同步执行，其延迟影响需要测量。
+- 这些检查不证明内存或自定义存储的跨接收者事务原子性、所有指令点的崩溃行为、真实文件系统写满或 SLO 级持久化吞吐。
+  内置 redb 批次经有界 off-thread 边界执行；参考硬件上的延迟仍需测量。
 
 ### 相关
 

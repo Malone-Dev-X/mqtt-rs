@@ -56,11 +56,21 @@ and CLI override behavior.
   QoS 1/2 deliveries to persistent subscribers use this same queue before publisher
   acknowledgment, so disconnect/takeover cannot discard waiting messages. Its
   `offline_queue_max_entries/bytes` limits and overflow policy apply while online too.
-- Inbound QoS 1 persists before PUBACK. Inbound QoS 2 persists before PUBREC,
-  delivers once on PUBREL, and commits inbound record clearing before PUBCOMP.
-  A QoS 1 PUBLISH reusing a pending inbound QoS 2 identifier leaves that exchange intact.
-  MQTT 5 replies with PUBACK `0x91` (Packet Identifier in use). MQTT 3.1.1 closes the connection.
-  Inbound QoS 1 clears after PUBACK is written. Inbound/outbound IDs are independent.
+- Built-in redb publication batching: when `shared_with_backend` selects redb and all
+  three store handles remain unreplaced, one action phase commits its retained update,
+  persistent/offline recipient queue writes, and exchange records in a single redb
+  transaction before any dependent PUBACK/PUBREC/PUBCOMP. A per-recipient queue quota
+  refusal drops only that recipient; a required retained-quota refusal rolls the whole
+  phase back, while a Will skips only the retained write. Memory stores and custom or
+  replaced store handles keep sequential per-call semantics. Store errors at the batch
+  boundary increment `mqtt_store_errors_total` once with `operation="publication_batch"`.
+- Inbound QoS 1 commits its journal write and clear in the publication's batch before
+  PUBACK (sequential stores clear after PUBACK is written). Inbound QoS 2 persists before
+  PUBREC, delivers once on PUBREL, and commits delivery, retained update, recipient queues
+  and inbound clearing together before PUBCOMP. A QoS 1 PUBLISH reusing a pending inbound
+  QoS 2 identifier leaves that exchange intact. MQTT 5 replies with PUBACK `0x91`
+  (Packet Identifier in use). MQTT 3.1.1 closes the connection. Inbound/outbound IDs
+  are independent.
 - Outbound records store the original PUBLISH, handshake phase, and send order.
   Successful PUBREC persists the awaiting-PUBCOMP phase before sending PUBREL.
   Recovery reuses the packet ID and resends PUBREL in that phase, otherwise PUBLISH
@@ -165,6 +175,13 @@ client = pyrs_mqtt.Client(
 - `cargo test --locked -p rs-mqtt-broker --features redb-store --lib store_redb::tests`
   injects `StorageFull` on backend writes to the session, offline, outbound, inbound and retained tables.
   After reopening, the previous committed value is readable and new writes succeed.
+- `store_redb::tests::publication` and `actor::tests::publish_batch` verify single-commit
+  publication phases for QoS 0/1/2, retained plus multi-recipient fanout, Will quota
+  tolerance, partial recipient quota refusal, required/optional retained refusal rollback,
+  injected commit failure before acknowledgment, and reopen durability.
+- `scripts/persistent_ack.py --subscribers N` and `--online-subscribers N` extend the Linux
+  redb acknowledgment probe with N offline and/or N online persistent receivers; every
+  receiver must replay or acknowledge the full ordered stream and drain cleanly after restart.
 - `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` kills the broker with
   connections open after SUBACK, offline publish acknowledgments, partial QoS 1 acknowledgment, PUBREC,
   PUBREL and completed QoS 2 processing. Restarts check ordering, DUP, packet IDs and handshake phase.
@@ -179,9 +196,10 @@ client = pyrs_mqtt.Client(
   write is skipped (counted in `mqtt_retained_quota_rejected_total`, logged) and the
   subscribers still receive the Will; a quota refusal never fails a CONNECT handshake
   nor aborts boot-time Will recovery of sibling records.
-- These checks do not prove atomic fanout across recipients, all crash instruction
-  points, physical filesystem exhaustion, or SLO-scale durable throughput. Storage calls are
-  synchronous in the actor; their latency still needs measurement.
+- These checks do not prove cross-recipient transaction atomicity for memory or custom
+  stores, all crash instruction points, physical filesystem exhaustion, or SLO-scale
+  durable throughput. Built-in redb batches run through the bounded off-thread boundary;
+  reference-hardware latency still needs measurement.
 
 ### Related
 

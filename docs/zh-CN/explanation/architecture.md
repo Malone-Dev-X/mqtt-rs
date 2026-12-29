@@ -83,6 +83,9 @@ graph LR
   （`otlp/capture/`）与指标点位／请求／信号编码（`otlp/encode/`）。
 - `mqtt-py` 保持阻塞与协程适配器分离，同时将 QoS 校验、过滤器校验、命令构造与订阅成功
   回调通知提取到 `command/helpers.rs` 共享。
+- `mqtt-broker` 发布批次拆分持久化计划（`store/publication.rs`）、单 redb 事务执行
+  （`store_redb/publication.rs`）、接收者规划（`actor/routing/plan.rs`）与动作阶段暂存
+  （`actor/actions/atomic.rs`）。
 
 重构按单一职责与 DRY 划分内聚模块边界，按 KISS／YAGNI 不引入单实现 trait，并在自然
 边界沿用 Facade、Adapter、Repository、Guard／RAII、Strategy、Builder、Decorator 与
@@ -139,9 +142,12 @@ workspace crate 的完整 manifest 元数据；其单元测试覆盖违规样例
 
 ### 存储 trait（可插拔）
 
-`SessionStore` / `MessageStore` / `RetainedStore`，默认使用内存实现；可选 `redb-store` feature
-启用基于 `redb` 的持久化。
-启用持久化时入站 QoS1 先落盘后 PUBACK、QoS2 先落盘后 PUBREL 投递并清理、出站先落盘后发送。
+`SessionStore` / `MessageStore` / `RetainedStore` 默认使用内存实现；可选 `redb-store` feature
+启用基于 `redb` 的持久化。使用内置 redb 存储集且句柄未被替换时，一个动作阶段的保留消息更新、
+持久／离线接收者队列写入及入站／出站交换记录在同一事务中提交，之后才发送依赖的协议输出。
+QoS1 的入站日志与清除在该事务内提交后才发送 PUBACK；QoS2 先落盘后 PUBREC，投递、保留更新、
+接收者队列与入站清理一起提交后才发送 PUBCOMP。单个接收者队列配额拒绝只丢弃该接收者；
+必需保留配额拒绝回滚整个阶段，Will 仅跳过保留写入。内存存储与自定义或已替换句柄保持逐调用顺序语义。
 
 两个共享状态工厂复用同一 Auth/ACL 与 RoundRobin 路由装配路径。`default_shared` 始终使用内存，
 仅 `shared_with_backend` 按 `store_backend` 选择存储。Builder 对每个存储执行一次观测包装，
@@ -278,7 +284,8 @@ tracing 创建每连接 `mqtt.connection` span（`client_id`、`remote`）与 `o
 - `mqtt_bytes_total{direction}` 使用 `received`／`sent`，在接收／写出边界计载荷字节，
   不含 MQTT 头部或传输帧。`$SYS` 的接收／发送消息及字节计数使用相同边界。
 - `mqtt_dropped_outbound_total` 计数据通道准入拒绝，`mqtt_offline_dropped_total` 计存储队列
-  新消息拒绝，包含持久在线投递。存储接口返回错误时，`mqtt_store_errors_total{store,operation}` 每次接口调用计一次。
+  新消息拒绝，包含持久在线投递。存储接口返回错误时，`mqtt_store_errors_total{store,operation}` 每次接口调用计一次；
+  内置 redb 发布批次失败在批次边界以 `operation="publication_batch"` 计一次。
   拒绝与存储失败均不计为成功写出或确认。
 - `mqtt_queue_depth`／`mqtt_queue_bytes` 计在线 channel 持有的条数／数据字节；
   `mqtt_session_queue_depth`／`mqtt_session_buffered_bytes` 计活跃 Session 等待条数／
