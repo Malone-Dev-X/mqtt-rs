@@ -179,5 +179,6 @@ fn redb_store_reopen_keeps_preexisting_over_budget_data_without_deletion()
     assert_eq!(tight.matching(&TopicFilter::new("#")?)?.len(), 2);
     Ok(())
 }
+mod accounting;
 mod matching;
 mod perf;

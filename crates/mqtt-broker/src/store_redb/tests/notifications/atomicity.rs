@@ -72,23 +72,40 @@ fn failed_runtime_commit_preserves_will_queues_notifications_and_budget() -> Tes
         drop(db);
         faults.recover();
         let db = store(&faults)?;
-        assert!(db.has_will(&record)?);
-        assert!(db.notification_batch(None, 128)?.is_empty());
-        assert!(db.read(METADATA, "notifications_usage".into())?.is_none());
-        assert!(db.read(METADATA, "generation".into())?.is_none());
-        assert!(db.stores().2.get(&record.message.topic)?.is_none());
-        for t in &targets {
-            assert!(
-                db.stores()
-                    .1
-                    .next_offline(&t.notification.client_id)?
-                    .is_none()
-            );
+        if db.has_will(&record)? {
+            assert!(db.notification_batch(None, 128)?.is_empty());
+            assert!(db.read(METADATA, "notifications_usage".into())?.is_none());
+            assert!(db.read(METADATA, "generation".into())?.is_none());
+            assert!(db.stores().2.get(&record.message.topic)?.is_none());
+            for t in &targets {
+                assert!(
+                    db.stores()
+                        .1
+                        .next_offline(&t.notification.client_id)?
+                        .is_none()
+                );
+            }
+            assert!(matches!(
+                db.commit_will(&record, &targets, None, queues, notify)?,
+                WillCommit::Committed(_)
+            ));
+        } else {
+            // redb's one-phase commit can publish the complete transaction before sync_data
+            // reports failure; the caller observes an error while the new state is durable.
+            assert_eq!(mode, 1);
+            assert_eq!(db.notification_batch(None, 128)?.len(), 2);
+            assert!(db.read(METADATA, "notifications_usage".into())?.is_some());
+            assert!(db.read(METADATA, "generation".into())?.is_some());
+            assert!(db.stores().2.get(&record.message.topic)?.is_some());
+            for t in &targets {
+                assert!(
+                    db.stores()
+                        .1
+                        .next_offline(&t.notification.client_id)?
+                        .is_some()
+                );
+            }
         }
-        assert!(matches!(
-            db.commit_will(&record, &targets, None, queues, notify)?,
-            WillCommit::Committed(_)
-        ));
         assert!(matches!(
             db.commit_will(&record, &targets, None, queues, notify)?,
             WillCommit::Missing

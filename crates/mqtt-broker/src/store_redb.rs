@@ -6,7 +6,7 @@ use std::sync::Arc;
 use bytes::Bytes;
 use mqtt_codec::{properties_from_bytes, properties_to_bytes};
 use mqtt_proto::{PacketId, Publish, QoS, TopicName};
-use redb::{ReadableDatabase, ReadableTable};
+use redb::{ReadableDatabase, ReadableTable, TableHandle};
 
 use crate::error::{BrokerError, BrokerStoreError};
 use crate::store::{
@@ -109,6 +109,7 @@ impl RedbStore {
         ] {
             transaction.open_table(definition).map_err(store_error)?;
         }
+        retained::initialize_usage(&transaction)?;
         transaction.commit().map_err(store_error)?;
         Ok(Self { db: Arc::new(db) })
     }
@@ -182,6 +183,9 @@ impl RedbStore {
                     table.remove(key).map_err(store_error)?;
                 }
             }
+        }
+        if definition.name() == RETAINED.name() {
+            retained::invalidate_usage(&transaction)?;
         }
         self.commit_write(transaction)
     }
