@@ -6,16 +6,15 @@ pub(super) fn entry_key(client_id: &str, sequence: u64) -> String {
     format!("{}{sequence:020}", prefix_client(client_id))
 }
 
-pub(super) fn read_raw(
+pub(super) fn read_queue(
     transaction: &redb::WriteTransaction,
     client_id: &str,
-) -> StoreResult<Option<Vec<u8>>> {
-    Ok(transaction
-        .open_table(OFFLINE)
-        .map_err(store_error)?
-        .get(client_id.to_owned())
-        .map_err(store_error)?
-        .map(|value| value.value()))
+) -> StoreResult<Option<StoredQueue>> {
+    let table = transaction.open_table(OFFLINE).map_err(store_error)?;
+    let Some(value) = table.get(client_id.to_owned()).map_err(store_error)? else {
+        return Ok(None);
+    };
+    parse_stored(value.value()).map(Some)
 }
 
 pub(super) fn parse_stored(raw: &[u8]) -> StoreResult<StoredQueue> {
@@ -31,7 +30,7 @@ pub(super) fn write_meta(
     transaction
         .open_table(OFFLINE)
         .map_err(store_error)?
-        .insert(client_id.to_owned(), value)
+        .insert(client_id.to_owned(), value.as_slice())
         .map_err(store_error)?;
     Ok(())
 }
@@ -52,11 +51,9 @@ pub(super) fn write_full(
             .open_table(OFFLINE_ENTRIES)
             .map_err(store_error)?;
         for entry in queue.iter() {
+            let value = format::encode_entry(entry);
             table
-                .insert(
-                    entry_key(client_id, entry.sequence),
-                    format::encode_entry(entry),
-                )
+                .insert(entry_key(client_id, entry.sequence), value.as_slice())
                 .map_err(store_error)?;
         }
     }
@@ -113,21 +110,21 @@ pub(in crate::store_redb) fn next(
     read: &redb::ReadTransaction,
     client_id: &str,
 ) -> StoreResult<Option<StoredOffline>> {
-    let raw = {
+    let stored = {
         let table = match read.open_table(OFFLINE) {
             Ok(table) => table,
             Err(redb::TableError::TableDoesNotExist(_)) => return Ok(None),
             Err(error) => return Err(store_error(error)),
         };
-        table
-            .get(client_id.to_owned())
-            .map_err(store_error)?
-            .map(|value| value.value())
+        match table.get(client_id.to_owned()).map_err(store_error)? {
+            Some(value) => Some(parse_stored(value.value())?),
+            None => None,
+        }
     };
-    let Some(raw) = raw else {
+    let Some(stored) = stored else {
         return Ok(None);
     };
-    match parse_stored(&raw)? {
+    match stored {
         StoredQueue::Legacy(queue) => Ok(queue.front().cloned()),
         StoredQueue::Meta(meta) => {
             if meta.entries == 0 {
@@ -148,7 +145,7 @@ pub(in crate::store_redb) fn next(
                 return Err(corrupt());
             }
             let raw = value.value();
-            let entry = format::decode_entry(&raw).ok_or_else(corrupt)?;
+            let entry = format::decode_entry(raw).ok_or_else(corrupt)?;
             if entry.sequence >= meta.next_sequence {
                 return Err(corrupt());
             }

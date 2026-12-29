@@ -1,6 +1,6 @@
 use super::super::*;
 use super::format::{self, QueueMeta, StoredQueue};
-use super::queue::{entry_key, parse_stored, read_raw, write_full, write_meta};
+use super::queue::{entry_key, read_queue, write_full, write_meta};
 use mqtt_proto::Message;
 use std::time::Instant;
 
@@ -28,14 +28,14 @@ pub(in crate::store_redb) fn plan_push(
     if limits.max_entries == 0 || size > limits.max_bytes {
         return Ok(None);
     }
-    let Some(raw) = read_raw(transaction, client_id)? else {
+    let Some(stored) = read_queue(transaction, client_id)? else {
         let mut queue = OfflineQueue::default();
         if !queue.push(message, expiry_at, limits) {
             return Ok(None);
         }
         return Ok(Some(PushPlan(PushKind::Full(queue))));
     };
-    match parse_stored(&raw)? {
+    match stored {
         StoredQueue::Legacy(mut queue) => {
             if !queue.push(message, expiry_at, limits) {
                 return Ok(None);
@@ -88,7 +88,7 @@ fn plan_meta(
                 return Err(corrupt());
             }
             let raw = value.value();
-            let entry = format::decode_entry(&raw).ok_or_else(corrupt)?;
+            let entry = format::decode_entry(raw).ok_or_else(corrupt)?;
             entries = entries.checked_sub(1).ok_or_else(corrupt)?;
             bytes = bytes
                 .checked_sub(crate::store::offline_data_bytes(&entry.message))
@@ -136,11 +136,9 @@ pub(in crate::store_redb) fn apply_push(
                 for key in evictions {
                     table.remove(key).map_err(store_error)?;
                 }
+                let value = format::encode_entry(&entry);
                 table
-                    .insert(
-                        entry_key(client_id, entry.sequence),
-                        format::encode_entry(&entry),
-                    )
+                    .insert(entry_key(client_id, entry.sequence), value.as_slice())
                     .map_err(store_error)?;
             }
             write_meta(transaction, client_id, meta)

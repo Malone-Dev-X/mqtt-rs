@@ -38,7 +38,7 @@ impl RedbStore {
         let current = wills
             .get(key.clone())
             .map_err(store_error)?
-            .map(|v| decode_will(key.clone(), &v.value()).ok_or_else(corrupt))
+            .map(|v| decode_will(key.clone(), v.value()).ok_or_else(corrupt))
             .transpose()?;
         if current.is_none_or(|will| will.id != record.id) {
             return Ok(false);

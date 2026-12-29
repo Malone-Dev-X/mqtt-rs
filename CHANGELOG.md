@@ -146,6 +146,15 @@ This is the first release candidate; no public release tag has been created.
   next write or purge; entry/byte budgets, DropOld eviction, sequence/expiry behavior,
   corruption reporting and atomic commits are preserved.
 
+### Redb borrowed-slice reads
+
+- The built-in redb backend uses a borrowed byte-slice value wrapper that preserves the
+  legacy `Vec<u8>` table type name and on-disk encoding while decoding values in place
+  instead of reconstructing an owned value on every read. Retained matching/get/quota
+  reads, offline replay/enqueue, session recovery, notifications and outbound listings
+  decode directly from borrowed slices; existing databases, store traits and public APIs
+  remain compatible.
+
 ### Protocol and broker hardening
 
 - Reject unknown fields in broker TOML, CLI connection-profile TOML, and authentication

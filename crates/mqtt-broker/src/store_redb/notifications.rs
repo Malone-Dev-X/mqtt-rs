@@ -55,16 +55,16 @@ impl RedbStore {
         version: u64,
     ) -> StoreResult<bool> {
         let transaction = self.begin_write()?;
-        let value = transaction
-            .open_table(NOTIFICATIONS)
-            .map_err(store_error)?
-            .get(key.to_owned())
-            .map_err(store_error)?
-            .map(|v| v.value());
+        let value = {
+            let table = transaction.open_table(NOTIFICATIONS).map_err(store_error)?;
+            match table.get(key.to_owned()).map_err(store_error)? {
+                Some(value) => Some(decode(value.value()).ok_or_else(corrupt)?),
+                None => None,
+            }
+        };
         let Some(value) = value else {
             return Ok(false);
         };
-        let value = decode(&value).ok_or_else(corrupt)?;
         if value.generation != generation || value.version != version {
             return Ok(false);
         }
@@ -104,7 +104,7 @@ impl RedbStore {
             .take(limit.min(128))
             .map(|row| {
                 let (key, value) = row.map_err(store_error)?;
-                Ok((key.value(), decode(&value.value()).ok_or_else(corrupt)?))
+                Ok((key.value(), decode(value.value()).ok_or_else(corrupt)?))
             })
             .collect()
     }
@@ -116,29 +116,28 @@ impl RedbStore {
         version: u64,
     ) -> StoreResult<bool> {
         let transaction = self.begin_write()?;
-        let value = transaction
-            .open_table(NOTIFICATIONS)
-            .map_err(store_error)?
-            .get(key.to_owned())
-            .map_err(store_error)?
-            .map(|v| v.value());
+        let value = {
+            let table = transaction.open_table(NOTIFICATIONS).map_err(store_error)?;
+            match table.get(key.to_owned()).map_err(store_error)? {
+                Some(value) => Some(decode(value.value()).ok_or_else(corrupt)?),
+                None => None,
+            }
+        };
         let Some(value) = value else {
             return Ok(false);
         };
-        let value = decode(&value).ok_or_else(corrupt)?;
         if value.generation != generation || value.version != version {
             return Ok(false);
         }
         if matches!(value.kind, NotificationKind::Durable) {
-            let queue = transaction
-                .open_table(OFFLINE)
-                .map_err(store_error)?
-                .get(value.client_id.clone())
-                .map_err(store_error)?
-                .map(|v| v.value());
-            if let Some(raw) = queue
-                && offline::non_empty(&raw)?
-            {
+            let queued = {
+                let table = transaction.open_table(OFFLINE).map_err(store_error)?;
+                match table.get(value.client_id.clone()).map_err(store_error)? {
+                    Some(queue) => offline::non_empty(queue.value())?,
+                    None => false,
+                }
+            };
+            if queued {
                 return Ok(false);
             }
         }
@@ -149,16 +148,16 @@ impl RedbStore {
 
     pub(crate) fn claim_live(&self, key: &str) -> StoreResult<Option<Notification>> {
         let transaction = self.begin_write()?;
-        let value = transaction
-            .open_table(NOTIFICATIONS)
-            .map_err(store_error)?
-            .get(key.to_owned())
-            .map_err(store_error)?
-            .map(|v| v.value());
+        let value = {
+            let table = transaction.open_table(NOTIFICATIONS).map_err(store_error)?;
+            match table.get(key.to_owned()).map_err(store_error)? {
+                Some(value) => Some(decode(value.value()).ok_or_else(corrupt)?),
+                None => None,
+            }
+        };
         let Some(value) = value else {
             return Ok(None);
         };
-        let value = decode(&value).ok_or_else(corrupt)?;
         if matches!(value.kind, NotificationKind::Durable) {
             return Err(corrupt());
         }

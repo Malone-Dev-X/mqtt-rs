@@ -182,6 +182,9 @@ The built-in redb message store keeps each offline queue entry in its own row wi
 per-client metadata (next sequence, count, charged bytes); enqueue, promote and purge
 touch only changed entries, and legacy single-blob queues migrate lazily on the next
 write or purge.
+The built-in redb tables use a borrowed-slice value wrapper that preserves the legacy
+`Vec<u8>` type name and on-disk encoding, so reads decode values in place without
+reconstructing an owned value copy.
 
 Both shared-state factories use one Auth/ACL and RoundRobin router assembly path.
 `default_shared` always uses memory; only `shared_with_backend` selects

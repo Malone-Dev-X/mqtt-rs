@@ -4,14 +4,14 @@ pub(in crate::store_redb) fn clear_wakeup(
     tx: &redb::WriteTransaction,
     client_id: &str,
 ) -> StoreResult<()> {
-    let session = tx
-        .open_table(SESSIONS)
-        .map_err(store_error)?
-        .get(client_id.to_owned())
-        .map_err(store_error)?
-        .map(|v| v.value());
-    if let Some(bytes) = session {
-        let session = decode_session(&bytes).ok_or_else(corrupt)?;
+    let session = {
+        let table = tx.open_table(SESSIONS).map_err(store_error)?;
+        match table.get(client_id.to_owned()).map_err(store_error)? {
+            Some(value) => Some(decode_session(value.value()).ok_or_else(corrupt)?),
+            None => None,
+        }
+    };
+    if let Some(session) = session {
         remove(tx, &durable_key(client_id, session.generation))?;
     }
     Ok(())
@@ -19,19 +19,19 @@ pub(in crate::store_redb) fn clear_wakeup(
 
 fn usage(tx: &redb::WriteTransaction) -> StoreResult<(u64, u64)> {
     let table = tx.open_table(METADATA).map_err(store_error)?;
-    let value = table
+    let Some(value) = table
         .get("notifications_usage".to_owned())
         .map_err(store_error)?
-        .map(|v| v.value());
-    let Some(value) = value else {
+    else {
         return Ok((0, 0));
     };
-    if value.len() != 16 {
+    let bytes = value.value();
+    if bytes.len() != 16 {
         return Err(corrupt());
     }
     Ok((
-        u64::from_le_bytes(value[..8].try_into().map_err(|_| corrupt())?),
-        u64::from_le_bytes(value[8..].try_into().map_err(|_| corrupt())?),
+        u64::from_le_bytes(bytes[..8].try_into().map_err(|_| corrupt())?),
+        u64::from_le_bytes(bytes[8..].try_into().map_err(|_| corrupt())?),
     ))
 }
 
@@ -40,25 +40,26 @@ fn set_usage(tx: &redb::WriteTransaction, count: u64, bytes: u64) -> StoreResult
     value.extend_from_slice(&bytes.to_le_bytes());
     tx.open_table(METADATA)
         .map_err(store_error)?
-        .insert("notifications_usage".to_owned(), value)
+        .insert("notifications_usage".to_owned(), value.as_slice())
         .map_err(store_error)?;
     Ok(())
 }
 
 pub(in crate::store_redb) fn remove(tx: &redb::WriteTransaction, key: &str) -> StoreResult<()> {
-    let removed = tx
-        .open_table(NOTIFICATIONS)
-        .map_err(store_error)?
-        .remove(key.to_owned())
-        .map_err(store_error)?
-        .map(|v| v.value());
-    if let Some(value) = removed {
+    let removed = {
+        let mut table = tx.open_table(NOTIFICATIONS).map_err(store_error)?;
+        table
+            .remove(key.to_owned())
+            .map_err(store_error)?
+            .map(|value| value.value().len())
+    };
+    if let Some(len) = removed {
         let (count, bytes) = usage(tx)?;
         set_usage(
             tx,
             count.checked_sub(1).ok_or_else(corrupt)?,
             bytes
-                .checked_sub((key.len() + value.len()) as u64)
+                .checked_sub((key.len() + len) as u64)
                 .ok_or_else(corrupt)?,
         )?;
     }
@@ -77,19 +78,19 @@ pub(in crate::store_redb) fn put(
         return Ok(false);
     }
     let mut table = tx.open_table(NOTIFICATIONS).map_err(store_error)?;
-    let old = table
-        .get(key.clone())
-        .map_err(store_error)?
-        .map(|v| v.value());
-    if let Some(raw) = &old {
-        decode(raw).ok_or_else(corrupt)?;
-    }
+    let old_len = match table.get(key.clone()).map_err(store_error)? {
+        Some(value) => {
+            decode(value.value()).ok_or_else(corrupt)?;
+            Some(value.value().len())
+        }
+        None => None,
+    };
     let (count, bytes) = usage(tx)?;
     let mut next_count = count
-        .checked_add(u64::from(old.is_none()))
+        .checked_add(u64::from(old_len.is_none()))
         .ok_or_else(corrupt)?;
     let mut next_bytes = bytes
-        .checked_sub(old.as_ref().map_or(0, |v| (key.len() + v.len()) as u64))
+        .checked_sub(old_len.map_or(0, |len| (key.len() + len) as u64))
         .ok_or_else(corrupt)?
         .checked_add(size)
         .ok_or_else(corrupt)?;
@@ -105,7 +106,7 @@ pub(in crate::store_redb) fn put(
             if k == key {
                 continue;
             }
-            decode(&v.value()).ok_or_else(corrupt)?;
+            decode(v.value()).ok_or_else(corrupt)?;
             next_count = next_count.checked_sub(1).ok_or_else(corrupt)?;
             next_bytes = next_bytes
                 .checked_sub((k.len() + v.value().len()) as u64)
@@ -122,7 +123,7 @@ pub(in crate::store_redb) fn put(
     for k in evictions {
         table.remove(k).map_err(store_error)?;
     }
-    table.insert(key, value).map_err(store_error)?;
+    table.insert(key, value.as_slice()).map_err(store_error)?;
     drop(table);
     set_usage(tx, next_count, next_bytes)?;
     Ok(true)

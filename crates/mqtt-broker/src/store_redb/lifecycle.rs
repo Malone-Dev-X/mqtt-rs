@@ -10,15 +10,16 @@ impl RedbStore {
 
     pub(super) fn next_generation(transaction: &redb::WriteTransaction) -> StoreResult<u64> {
         let mut table = transaction.open_table(METADATA).map_err(store_error)?;
-        let previous = table
-            .get("generation".to_owned())
-            .map_err(store_error)?
-            .map(|v| v.value())
-            .unwrap_or_else(|| 0_u64.to_le_bytes().to_vec());
-        let previous = u64::from_le_bytes(previous.try_into().map_err(|_| corrupt())?);
+        let previous = match table.get("generation".to_owned()).map_err(store_error)? {
+            Some(value) => {
+                let bytes = value.value();
+                u64::from_le_bytes(bytes.try_into().map_err(|_| corrupt())?)
+            }
+            None => 0,
+        };
         let next = previous.checked_add(1).ok_or_else(corrupt)?;
         table
-            .insert("generation".to_owned(), next.to_le_bytes().to_vec())
+            .insert("generation".to_owned(), next.to_le_bytes().as_slice())
             .map_err(store_error)?;
         Ok(next)
     }
@@ -34,15 +35,16 @@ impl RedbStore {
             let current = table
                 .get(session.client_id.clone())
                 .map_err(store_error)?
-                .map(|value| decode_session(&value.value()).ok_or_else(corrupt))
+                .map(|value| decode_session(value.value()).ok_or_else(corrupt))
                 .transpose()?;
             match current {
                 Some(current) if current.generation != session.generation => return Ok(false),
                 None if !create => return Ok(false),
                 _ => {}
             }
+            let value = encode_session(session);
             table
-                .insert(session.client_id.clone(), encode_session(session))
+                .insert(session.client_id.clone(), value.as_slice())
                 .map_err(store_error)?;
         }
         self.commit_write(transaction)?;
@@ -68,7 +70,7 @@ impl RedbStore {
             let current = table
                 .get(client_id.to_owned())
                 .map_err(store_error)?
-                .map(|value| decode_session(&value.value()).ok_or_else(corrupt))
+                .map(|value| decode_session(value.value()).ok_or_else(corrupt))
                 .transpose()?;
             if current.is_none_or(|s| s.generation != generation) {
                 return Ok(false);

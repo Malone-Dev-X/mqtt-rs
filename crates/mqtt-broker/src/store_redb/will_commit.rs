@@ -25,10 +25,9 @@ pub(crate) enum WillCommit {
 
 impl RedbStore {
     pub(crate) fn has_will(&self, record: &crate::StoredWill) -> StoreResult<bool> {
-        let current = self
-            .read(WILLS, record.identity.client_id.clone())?
-            .map(|bytes| decode_will(record.identity.client_id.clone(), &bytes).ok_or_else(corrupt))
-            .transpose()?;
+        let current = self.read_with(WILLS, record.identity.client_id.clone(), |bytes| {
+            decode_will(record.identity.client_id.clone(), bytes).ok_or_else(corrupt)
+        })?;
         match current {
             None => Ok(false),
             Some(will) if will.id == record.id => Ok(true),
@@ -66,17 +65,22 @@ impl RedbStore {
         queue_limits: OfflineLimits,
         notification_limits: NotificationLimits,
     ) -> StoreResult<WillCommit> {
-        let current = transaction
-            .open_table(WILLS)
-            .map_err(store_error)?
-            .get(record.identity.client_id.clone())
-            .map_err(store_error)?
-            .map(|v| v.value());
+        let current = {
+            let table = transaction.open_table(WILLS).map_err(store_error)?;
+            match table
+                .get(record.identity.client_id.clone())
+                .map_err(store_error)?
+            {
+                Some(value) => Some(
+                    decode_will(record.identity.client_id.clone(), value.value())
+                        .ok_or_else(corrupt)?,
+                ),
+                None => None,
+            }
+        };
         let Some(current) = current else {
             return Ok(WillCommit::Missing);
         };
-        let current =
-            decode_will(record.identity.client_id.clone(), &current).ok_or_else(corrupt)?;
         if current.id != record.id {
             return Ok(WillCommit::Superseded);
         }
@@ -114,16 +118,16 @@ fn stage_target(
             },
         );
     }
-    let session = tx
-        .open_table(SESSIONS)
-        .map_err(store_error)?
-        .get(n.client_id.clone())
-        .map_err(store_error)?
-        .map(|v| v.value());
+    let session = {
+        let table = tx.open_table(SESSIONS).map_err(store_error)?;
+        match table.get(n.client_id.clone()).map_err(store_error)? {
+            Some(value) => Some(decode_session(value.value()).ok_or_else(corrupt)?),
+            None => None,
+        }
+    };
     let Some(session) = session else {
         return Ok(Admission::Stale);
     };
-    let session = decode_session(&session).ok_or_else(corrupt)?;
     if session.generation != n.generation
         || session.principal.as_deref() != Some(&n.principal)
         || session.expiry_at.is_some_and(|at| at <= Instant::now())

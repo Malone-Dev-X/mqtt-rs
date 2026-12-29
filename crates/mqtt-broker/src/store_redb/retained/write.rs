@@ -88,7 +88,7 @@ fn load_in(
     table
         .get(key.to_owned())
         .map_err(store_error)?
-        .map(|value| decode_retained(&value.value()).ok_or_else(corrupt))
+        .map(|value| decode_retained(value.value()).ok_or_else(corrupt))
         .transpose()
 }
 
@@ -118,8 +118,9 @@ fn write_key_in(
         let mut table = transaction.open_table(RETAINED).map_err(store_error)?;
         match message {
             Some(message) => {
+                let value = encode_retained(message);
                 table
-                    .insert(key.to_owned(), encode_retained(message))
+                    .insert(key.to_owned(), value.as_slice())
                     .map_err(store_error)?;
             }
             None => {

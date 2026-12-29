@@ -1,6 +1,6 @@
 use super::super::*;
 use super::format::{self, QueueMeta, StoredQueue};
-use super::queue::{parse_stored, read_raw, remove_queue, write_full, write_meta};
+use super::queue::{read_queue, remove_queue, write_full, write_meta};
 use mqtt_session::StoredOutbound;
 use std::time::Instant;
 
@@ -11,11 +11,10 @@ pub(in crate::store_redb) fn promote(
     sequence: u64,
     outbound_state: Option<&StoredOutbound>,
 ) -> StoreResult<bool> {
-    let raw = read_raw(transaction, client_id)?;
-    let Some(raw) = raw else {
+    let Some(stored) = read_queue(transaction, client_id)? else {
         return Ok(false);
     };
-    match parse_stored(&raw)? {
+    match stored {
         StoredQueue::Legacy(mut queue) => {
             if queue.front().is_none_or(|entry| entry.sequence != sequence) {
                 return Ok(false);
@@ -55,10 +54,11 @@ pub(in crate::store_redb) fn promote(
     }
     if let Some(state) = outbound_state {
         let pid = state.publish.packet_id.ok_or_else(corrupt)?;
+        let value = outbound::encode(state);
         transaction
             .open_table(OUTBOUND)
             .map_err(store_error)?
-            .insert(key_client_pid(client_id, pid.0), outbound::encode(state))
+            .insert(key_client_pid(client_id, pid.0), value.as_slice())
             .map_err(store_error)?;
     }
     Ok(true)
@@ -74,7 +74,7 @@ fn remove_front(
         return Err(corrupt());
     }
     let prefix = prefix_client(client_id);
-    let (key, raw_entry) = {
+    let (key, entry) = {
         let table = transaction
             .open_table(OFFLINE_ENTRIES)
             .map_err(store_error)?;
@@ -87,9 +87,9 @@ fn remove_front(
         if !key.starts_with(&prefix) {
             return Err(corrupt());
         }
-        (key, value.value())
+        let entry = format::decode_entry(value.value()).ok_or_else(corrupt)?;
+        (key, entry)
     };
-    let entry = format::decode_entry(&raw_entry).ok_or_else(corrupt)?;
     if entry.sequence != sequence {
         return Ok(None);
     }
@@ -111,11 +111,10 @@ pub(in crate::store_redb) fn purge_expired(
     client_id: &str,
     now: Instant,
 ) -> StoreResult<usize> {
-    let raw = read_raw(transaction, client_id)?;
-    let Some(raw) = raw else {
+    let Some(stored) = read_queue(transaction, client_id)? else {
         return Ok(0);
     };
-    match parse_stored(&raw)? {
+    match stored {
         StoredQueue::Legacy(mut queue) => {
             let before = queue.len();
             queue.retain(|entry| entry.expiry_at.is_none_or(|at| at > now));
@@ -151,7 +150,7 @@ pub(in crate::store_redb) fn purge_expired(
                     break;
                 }
                 let raw = value.value();
-                let entry = format::decode_entry(&raw).ok_or_else(corrupt)?;
+                let entry = format::decode_entry(raw).ok_or_else(corrupt)?;
                 let entry_bytes = crate::store::offline_data_bytes(&entry.message);
                 entries_seen = entries_seen.checked_add(1).ok_or_else(corrupt)?;
                 bytes_seen = bytes_seen.checked_add(entry_bytes).ok_or_else(corrupt)?;

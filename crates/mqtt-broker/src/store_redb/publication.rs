@@ -84,10 +84,11 @@ fn apply_persist(
     match record {
         PersistRecord::Outbound(state) => {
             let pid = state.publish.packet_id.ok_or_else(corrupt)?;
+            let value = outbound::encode(state);
             transaction
                 .open_table(OUTBOUND)
                 .map_err(store_error)?
-                .insert(key_client_pid(client_id, pid.0), outbound::encode(state))
+                .insert(key_client_pid(client_id, pid.0), value.as_slice())
                 .map_err(store_error)?;
         }
         PersistRecord::ClearOutbound(pid) => {
@@ -99,10 +100,11 @@ fn apply_persist(
         }
         PersistRecord::Inbound(_, publish) => {
             let pid = publish.packet_id.ok_or_else(corrupt)?;
+            let value = encode_publish(publish);
             transaction
                 .open_table(INBOUND)
                 .map_err(store_error)?
-                .insert(key_client_pid(client_id, pid.0), encode_publish(publish))
+                .insert(key_client_pid(client_id, pid.0), value.as_slice())
                 .map_err(store_error)?;
         }
         PersistRecord::ClearInbound(pid) => {
@@ -126,7 +128,7 @@ fn enqueue_offline(
         table
             .get(write.client_id.clone())
             .map_err(store_error)?
-            .map(|value| decode_session(&value.value()).ok_or_else(corrupt))
+            .map(|value| decode_session(value.value()).ok_or_else(corrupt))
             .transpose()?
     };
     if write.message.qos == QoS::AtMostOnce
