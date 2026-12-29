@@ -115,6 +115,20 @@ This is the first release candidate; no public release tag has been created.
 - Python publication callbacks run serially on an independent worker. Callback
   slot locks are released before Python code runs, allowing callback replacement.
 
+### Durable publication batching
+
+- The built-in redb broker commits one publication phase's retained update, persistent
+  and offline recipient queue writes, and exchange records in a single redb transaction
+  before PUBACK/PUBREC/PUBCOMP. QoS 1 inbound journaling and clearing share that
+  transaction; QoS 2 PUBLISH and PUBREL each commit once.
+- Per-recipient offline quota refusal still drops only that recipient; required retained
+  quota refusal rolls back the phase, while Will retention refusal skips only the
+  retained write. Memory stores and custom or replaced store handles keep sequential
+  trait-call semantics, and batch failures increment `mqtt_store_errors_total` once at
+  the batch boundary.
+- Add `--subscribers` and `--online-subscribers` to `scripts/persistent_ack.py` for
+  multi-receiver redb acknowledgment and replay probes.
+
 ### Protocol and broker hardening
 
 - Reject unknown fields in broker TOML, CLI connection-profile TOML, and authentication

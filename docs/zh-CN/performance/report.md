@@ -102,6 +102,10 @@ python3 scripts/persistent_ack.py --cli target/release/mqtt --output /tmp/ack-ru
 脚本核对 Session Present、回放顺序和协议确认，再次重启后检查收到 PINGRESP 前是否出现额外投递。
 仅当 `result.json` 的 `status` 为 `passed` 时，四轮检查才全部通过。延迟和串行速率供分析，未设置硬件相关阈值。
 
+`--subscribers N` 与 `--online-subscribers N` 为每轮增加 N 个离线持久接收者和 N 个发布期间保持连接的持久接收者。
+每个离线接收者须在重启后按序回放全部 128 条载荷，每个在线接收者须确认完整消息流，
+且所有持久会话须干净排空、无额外投递。
+
 #### 有界并发确认
 
 `scripts/persistent_ack.py --in-flight N` 在同一个 redb broker 上让最多 N 条发布同时处理，而非单条在途。

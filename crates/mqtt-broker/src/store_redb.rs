@@ -19,6 +19,7 @@ mod messages;
 pub(crate) mod notifications;
 mod offline;
 mod outbound;
+mod publication;
 mod records;
 mod recovery;
 mod retained;
@@ -57,6 +58,25 @@ fn prefix_client(client_id: &str) -> String {
 pub struct RedbStore {
     db: Arc<redb::Database>,
 }
+
+#[cfg(test)]
+#[derive(Default)]
+struct TestStoreState {
+    commits: std::sync::atomic::AtomicUsize,
+    fail_next_commit: std::sync::atomic::AtomicBool,
+}
+
+#[cfg(test)]
+fn test_store_state(db: &Arc<redb::Database>) -> Arc<TestStoreState> {
+    use std::sync::{Mutex, OnceLock};
+    static STATES: OnceLock<Mutex<std::collections::HashMap<usize, Arc<TestStoreState>>>> =
+        OnceLock::new();
+    let mut states = STATES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    states.entry(Arc::as_ptr(db) as usize).or_default().clone()
+}
 /// redb-backed session and durable Will store.
 pub struct RedbSessionStore {
     store: RedbStore,
@@ -93,8 +113,65 @@ impl RedbStore {
         Ok(Self { db: Arc::new(db) })
     }
 
+    /// Open a write transaction without the test commit accounting of [`Self::commit_write`].
+    fn begin_write(&self) -> StoreResult<redb::WriteTransaction> {
+        self.db.begin_write().map_err(store_error)
+    }
+
+    /// Commit a write transaction; test builds count successful commits per shared database.
+    fn commit_write(&self, transaction: redb::WriteTransaction) -> StoreResult<()> {
+        #[cfg(test)]
+        let state = test_store_state(&self.db);
+        #[cfg(test)]
+        if state
+            .fail_next_commit
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            drop(transaction);
+            return Err(store_error(std::io::Error::other(
+                "injected commit failure",
+            )));
+        }
+        transaction.commit().map_err(store_error)?;
+        #[cfg(test)]
+        state
+            .commits
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+
+    /// Successful write-transaction commits in test builds.
+    #[cfg(test)]
+    pub(crate) fn commit_count(&self) -> usize {
+        test_store_state(&self.db)
+            .commits
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Reset the test commit counter before measuring one operation.
+    #[cfg(test)]
+    pub(crate) fn reset_commit_count(&self) {
+        test_store_state(&self.db)
+            .commits
+            .store(0, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Make the next test commit fail without writing.
+    #[cfg(test)]
+    pub(crate) fn fail_next_commit(&self) {
+        test_store_state(&self.db)
+            .fail_next_commit
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Wrap an already-open test database.
+    #[cfg(test)]
+    pub(crate) fn from_db(db: Arc<redb::Database>) -> Self {
+        Self { db }
+    }
+
     fn write(&self, definition: TableDef, key: String, value: Option<Vec<u8>>) -> StoreResult<()> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         {
             let mut table = transaction.open_table(definition).map_err(store_error)?;
             match value {
@@ -106,7 +183,7 @@ impl RedbStore {
                 }
             }
         }
-        transaction.commit().map_err(store_error)
+        self.commit_write(transaction)
     }
 
     fn read(&self, definition: TableDef, key: String) -> StoreResult<Option<Vec<u8>>> {

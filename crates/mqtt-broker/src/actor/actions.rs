@@ -1,5 +1,7 @@
 //! Execute session actions in their original order.
 
+#[cfg(feature = "redb-store")]
+mod atomic;
 mod batch;
 mod policy;
 mod send;
@@ -95,6 +97,10 @@ async fn apply_context<W>(
 where
     W: tokio::io::AsyncWrite + Unpin,
 {
+    #[cfg(feature = "redb-store")]
+    if context.shared.recovery_db().is_some() {
+        return atomic::apply(actions, context, write, match_buf, session).await;
+    }
     let PublishContext {
         shared,
         client_id,

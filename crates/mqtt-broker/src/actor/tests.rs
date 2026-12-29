@@ -28,6 +28,8 @@ mod online_recovery;
 mod packet_size;
 mod persistence;
 mod persistence_cleanup;
+#[cfg(feature = "redb-store")]
+mod publish_batch;
 mod rate_limit;
 mod retained_quota;
 mod security;

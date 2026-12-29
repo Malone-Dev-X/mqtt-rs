@@ -13,11 +13,15 @@ use crate::error::BrokerError;
 use crate::metrics;
 
 mod delivery;
+#[cfg(feature = "redb-store")]
+mod plan;
 #[cfg(test)]
 mod tests;
 #[cfg(feature = "redb-store")]
 pub(super) use delivery::delivery_refused;
 pub(super) use delivery::route_one;
+#[cfg(feature = "redb-store")]
+pub(crate) use plan::{FanoutPost, plan_fanout};
 
 #[cfg(test)]
 pub(super) async fn fanout(
@@ -93,6 +97,19 @@ async fn fanout_with(
     retained_write: RetainedWrite,
     acl: &Arc<dyn crate::auth::Acl>,
 ) -> Result<(), BrokerError> {
+    #[cfg(feature = "redb-store")]
+    if shared.recovery_db().is_some() {
+        return fanout_atomic(
+            shared,
+            client_id,
+            identity,
+            delivery,
+            match_buf,
+            retained_write,
+            acl,
+        )
+        .await;
+    }
     let publish = prepare_with_acl(shared, identity, delivery, acl)?;
     if delivery.retain {
         let outcome = shared
@@ -126,6 +143,46 @@ async fn fanout_with(
         }
     }
     route_to_recipients(shared, &publish, client_id, match_buf).await
+}
+
+/// Commit retained and recipient queue effects in one redb transaction before post effects.
+#[cfg(feature = "redb-store")]
+async fn fanout_atomic(
+    shared: &Arc<BrokerShared>,
+    client_id: &str,
+    identity: &Identity,
+    delivery: &mqtt_proto::Message,
+    match_buf: &mut RecipientBuffers,
+    retained_write: RetainedWrite,
+    acl: &Arc<dyn crate::auth::Acl>,
+) -> Result<(), BrokerError> {
+    let mode = match retained_write {
+        RetainedWrite::OwnsPublication => crate::store::publication::RetainedMode::Required,
+        RetainedWrite::ToleratesQuota => crate::store::publication::RetainedMode::Optional,
+    };
+    let (durable, post) = plan_fanout(shared, client_id, identity, delivery, match_buf, acl, mode)?;
+    let mut batch = crate::store::publication::DurableBatch::new(client_id);
+    batch.retains.extend(durable.retained);
+    batch.offline = durable.offline;
+    let outcome = if batch.is_empty() {
+        crate::store::publication::BatchOutcome::default()
+    } else {
+        shared.commit_publication_batch(batch).await?
+    };
+    if outcome.retained_skipped {
+        metrics::incr_counter("mqtt_retained_quota_rejected_total", &[]);
+        tracing::warn!(
+            client_id = %client_id,
+            topic = %delivery.topic,
+            "will retained write refused by quota; routing without retention"
+        );
+    }
+    let rejected = outcome.retained_rejected;
+    post.finish(shared, &outcome);
+    if rejected {
+        return Err(BrokerError::RetainedQuota);
+    }
+    Ok(())
 }
 
 async fn route_to_recipients(

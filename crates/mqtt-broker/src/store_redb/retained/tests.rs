@@ -19,7 +19,7 @@ fn retained_expiry_preserves_a_replacement_committed_after_scan()
 -> Result<(), Box<dyn std::error::Error>> {
     let db =
         redb::Database::builder().create_with_backend(redb::backends::InMemoryBackend::new())?;
-    let store = RedbStore { db: Arc::new(db) };
+    let store = RedbStore::from_db(Arc::new(db));
     let retained = RedbRetainedStore {
         store: store.clone(),
         limits: RetainedLimits::default(),
@@ -67,7 +67,7 @@ fn limited_store() -> Result<RedbRetainedStore, Box<dyn std::error::Error>> {
     let db =
         redb::Database::builder().create_with_backend(redb::backends::InMemoryBackend::new())?;
     Ok(RedbRetainedStore {
-        store: RedbStore { db: Arc::new(db) },
+        store: RedbStore::from_db(Arc::new(db)),
         limits: RetainedLimits {
             max_entries: 1,
             max_bytes: 0,
@@ -109,7 +109,7 @@ fn redb_store_keeps_unmodified_retained_value_on_quota_rejection()
     let db =
         redb::Database::builder().create_with_backend(redb::backends::InMemoryBackend::new())?;
     let retained = RedbRetainedStore {
-        store: RedbStore { db: Arc::new(db) },
+        store: RedbStore::from_db(Arc::new(db)),
         limits: RetainedLimits {
             max_entries: 0,
             max_bytes: 106,
@@ -154,7 +154,7 @@ fn redb_store_reopen_keeps_preexisting_over_budget_data_without_deletion()
     let db = Arc::new(db);
     {
         let unlimited = RedbRetainedStore {
-            store: RedbStore { db: db.clone() },
+            store: RedbStore::from_db(db.clone()),
             limits: RetainedLimits::default(),
         };
         let (a, message_a) = topic_message("a", b"x")?;
@@ -163,7 +163,7 @@ fn redb_store_reopen_keeps_preexisting_over_budget_data_without_deletion()
         unlimited.set(&b, Some(message_b))?;
     }
     let tight = RedbRetainedStore {
-        store: RedbStore { db },
+        store: RedbStore::from_db(db),
         limits: RetainedLimits {
             max_entries: 1,
             max_bytes: 0,

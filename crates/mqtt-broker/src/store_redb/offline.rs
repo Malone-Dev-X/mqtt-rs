@@ -11,7 +11,7 @@ impl RedbMessageStore {
         edit: impl FnOnce(&mut OfflineQueue) -> StoreResult<bool>,
         outbound_state: Option<&StoredOutbound>,
     ) -> StoreResult<bool> {
-        let transaction = self.store.db.begin_write().map_err(store_error)?;
+        let transaction = self.store.begin_write()?;
         let changed = Self::edit_queue(&transaction, client_id, edit)?;
         if let Some(state) = outbound_state.filter(|_| changed) {
             let pid = state.publish.packet_id.ok_or_else(corrupt)?;
@@ -21,7 +21,7 @@ impl RedbMessageStore {
                 .insert(key_client_pid(client_id, pid.0), outbound::encode(state))
                 .map_err(store_error)?;
         }
-        transaction.commit().map_err(store_error)?;
+        self.store.commit_write(transaction)?;
         Ok(changed)
     }
 

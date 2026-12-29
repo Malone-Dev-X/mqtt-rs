@@ -30,7 +30,7 @@ pub(super) fn eligible(shared: &BrokerShared, rp: &RoutedPublish) -> StoreResult
     Ok(true)
 }
 
-pub(super) fn limits(shared: &BrokerShared) -> OfflineLimits {
+pub(crate) fn limits(shared: &BrokerShared) -> OfflineLimits {
     OfflineLimits {
         max_entries: shared.config.offline_queue_max_entries,
         max_bytes: shared.config.offline_queue_max_bytes,

@@ -7,6 +7,8 @@ mod backend;
 mod filesystem;
 mod lifecycle;
 mod notifications;
+#[cfg(feature = "redb-store")]
+mod publication;
 mod recovery;
 use backend::{Backend, Faults};
 
@@ -17,7 +19,7 @@ fn store(faults: &Arc<Faults>) -> StoreResult<RedbStore> {
         .set_cache_size(0)
         .create_with_backend(Backend(faults.clone()))
         .map_err(store_error)?;
-    let store = RedbStore { db: Arc::new(db) };
+    let store = RedbStore::from_db(Arc::new(db));
     for table in [
         SESSIONS,
         OUTBOUND,

@@ -5,7 +5,7 @@ use std::{
 };
 use tokio::io::{AsyncRead, AsyncWrite, DuplexStream, ReadBuf};
 
-pub(super) struct TestStream(pub DuplexStream);
+pub(crate) struct TestStream(pub DuplexStream);
 impl mqtt_transport::Stream for TestStream {}
 impl AsyncRead for TestStream {
     fn poll_read(
