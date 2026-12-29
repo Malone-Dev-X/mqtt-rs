@@ -177,7 +177,9 @@ stores and custom or replaced store handles keep sequential per-call semantics.
 The built-in redb retained store tracks entry and charged-byte usage in transactional
 metadata instead of scanning every retained record per quota check; legacy data
 backfills on open or first write, direct retained table writes invalidate the cache,
-and `matching`/`list` still scan all records.
+and `matching`/`list` still scan all records. Retained reads validate encoded records
+through a borrowed payload view, so quota, expiry, usage and unmatched matching paths
+copy payload bytes only for returned messages.
 The built-in redb message store keeps each offline queue entry in its own row with
 per-client metadata (next sequence, count, charged bytes); enqueue, promote and purge
 touch only changed entries, and legacy single-blob queues migrate lazily on the next

@@ -12,14 +12,14 @@ pub(in crate::store_redb) fn fits_in(
         return Ok(true);
     };
     let (entries, bytes) = usage::load_or_initialize(transaction)?;
-    let old = load_in(transaction, topic.as_str())?;
-    validate_old(old.as_ref(), entries, bytes)?;
+    let old_bytes = load_bytes_in(transaction, topic.as_str())?;
+    validate_old(old_bytes, entries, bytes)?;
     Ok(replacement_fits(
         limits,
         entries,
         bytes,
-        old.as_ref(),
-        Some(new),
+        old_bytes,
+        Some(new.charged_bytes()),
     ))
 }
 
@@ -68,27 +68,28 @@ pub(in crate::store_redb) fn invalidate_usage(
 }
 
 pub(super) fn validate_old(
-    old: Option<&RetainedMessage>,
+    old_bytes: Option<usize>,
     entries: usize,
     bytes: usize,
 ) -> StoreResult<()> {
-    if let Some(old) = old
-        && (entries == 0 || bytes < old.charged_bytes())
+    if let Some(old_bytes) = old_bytes
+        && (entries == 0 || bytes < old_bytes)
     {
         return Err(corrupt());
     }
     Ok(())
 }
 
-fn load_in(
-    transaction: &redb::WriteTransaction,
-    key: &str,
-) -> StoreResult<Option<RetainedMessage>> {
+fn load_bytes_in(transaction: &redb::WriteTransaction, key: &str) -> StoreResult<Option<usize>> {
     let table = transaction.open_table(RETAINED).map_err(store_error)?;
     table
         .get(key.to_owned())
         .map_err(store_error)?
-        .map(|value| decode_retained(value.value()).ok_or_else(corrupt))
+        .map(|value| {
+            decode_retained_record(value.value())
+                .map(|record| record.charged_bytes())
+                .ok_or_else(corrupt)
+        })
         .transpose()
 }
 
@@ -97,20 +98,19 @@ fn write_key_in(
     key: &str,
     message: Option<&RetainedMessage>,
 ) -> StoreResult<()> {
-    let old = load_in(transaction, key)?;
-    if old.is_none() && message.is_none() {
+    let old_bytes = load_bytes_in(transaction, key)?;
+    if old_bytes.is_none() && message.is_none() {
         return Ok(());
     }
     let (entries, bytes) = usage::load_or_initialize(transaction)?;
-    let old_bytes = old.as_ref().map_or(0, RetainedMessage::charged_bytes);
     let new_bytes = message.map_or(0, RetainedMessage::charged_bytes);
     let next_entries = entries
-        .checked_sub(usize::from(old.is_some()))
+        .checked_sub(usize::from(old_bytes.is_some()))
         .ok_or_else(corrupt)?
         .checked_add(usize::from(message.is_some()))
         .ok_or_else(corrupt)?;
     let next_bytes = bytes
-        .checked_sub(old_bytes)
+        .checked_sub(old_bytes.unwrap_or(0))
         .ok_or_else(corrupt)?
         .checked_add(new_bytes)
         .ok_or_else(corrupt)?;

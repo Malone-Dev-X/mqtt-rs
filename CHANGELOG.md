@@ -136,6 +136,10 @@ This is the first release candidate; no public release tag has been created.
   metadata is backfilled from a scan on open or first write, raw retained table writes
   invalidate it, and `matching`/`list` still scan all records; replacement, quota
   refusal and legacy data behavior remain unchanged.
+- Retained redb reads validate encoded records through a borrowed payload view:
+  quota checks, expiry purges, usage backfill and unmatched `matching` candidates avoid
+  copying payload bytes, while `matching` still validates every record and only
+  materializes returned messages.
 
 ### Persistent offline queue storage
 
