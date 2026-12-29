@@ -84,6 +84,48 @@ fn offline_entries_track_budget_drop_old_replay_and_reopen() -> TestResult {
 }
 
 #[test]
+fn offline_purge_batches_client_queues_and_skips_unchanged_batch_commits() -> TestResult {
+    let db = store(&Faults::new())?;
+    let messages = RedbMessageStore { store: db.clone() };
+    let now = Instant::now();
+    let limits = OfflineLimits {
+        max_entries: 4,
+        max_bytes: 4096,
+        drop_old: false,
+    };
+    let expired_at = Some(now - Duration::from_secs(1));
+    for index in 0..128 {
+        let client_id = format!("purge-{index:03}");
+        assert!(messages.enqueue_offline(
+            &client_id,
+            &queue_message("t/e", 4)?,
+            expired_at,
+            limits
+        )?);
+    }
+    let live = queue_message("t/live", 5)?;
+    assert!(messages.enqueue_offline(
+        "purge-live",
+        &live,
+        Some(now + Duration::from_secs(60)),
+        limits
+    )?);
+    db.reset_commit_count();
+    assert_eq!(messages.purge_expired_offline(now)?, 128);
+    // Two full batches of 64 expired clients commit; the third batch only holds a live queue.
+    assert_eq!(db.commit_count(), 2);
+    for index in 0..128 {
+        let client_id = format!("purge-{index:03}");
+        assert!(messages.next_offline(&client_id)?.is_none());
+    }
+    let survivor = messages
+        .next_offline("purge-live")?
+        .ok_or("live entry missing")?;
+    assert_eq!(survivor.message.payload, live.payload);
+    Ok(())
+}
+
+#[test]
 fn offline_purge_removes_expired_entries_and_preserves_sequence() -> TestResult {
     let faults = Faults::new();
     let messages = RedbMessageStore {

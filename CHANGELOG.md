@@ -155,6 +155,10 @@ This is the first release candidate; no public release tag has been created.
   oversized counters increment only after that commit; memory and custom or replaced
   stores keep sequential per-entry replay. `Session::send_available()` reports the
   remaining outbound publish quota for the active connection.
+- Built-in redb expiry sweeps batch up to 64 expired retained entries or offline
+  client queues per write transaction and skip committing batches that removed
+  nothing. Candidates are rechecked inside the write transaction so replacements and
+  concurrent queue updates survive; a failed commit rolls back the whole batch.
 
 ### Redb borrowed-slice reads
 

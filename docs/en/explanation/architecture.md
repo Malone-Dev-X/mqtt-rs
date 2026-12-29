@@ -187,7 +187,10 @@ write or purge. Replay snapshots up to the active send window (at most 64) front
 entries through the bounded off-thread boundary and commits expired or oversized
 discards together with all promoted outbound exchanges in one transaction before
 emitting PUBLISH; memory and custom or replaced stores keep sequential per-entry
-replay.
+replay. Expiry sweeps batch up to 64 expired retained entries or offline client
+queues per write transaction, rechecking candidates inside the transaction so
+replacements and concurrent queue updates survive, and skip committing batches that
+removed nothing.
 The built-in redb tables use a borrowed-slice value wrapper that preserves the legacy
 `Vec<u8>` type name and on-disk encoding, so reads decode values in place without
 reconstructing an owned value copy.

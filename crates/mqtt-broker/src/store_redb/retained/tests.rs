@@ -34,10 +34,11 @@ fn retained_expiry_preserves_a_replacement_committed_after_scan()
         ),
     )?;
     let replacement_topic = topic.clone();
+    let replacement_store = store.clone();
     BEFORE_DELETE.with(|slot| {
         *slot.borrow_mut() = Some(Box::new(move || {
             let writer = RedbRetainedStore {
-                store,
+                store: replacement_store,
                 limits: RetainedLimits::default(),
             };
             assert!(
@@ -53,9 +54,12 @@ fn retained_expiry_preserves_a_replacement_committed_after_scan()
                     .is_ok(),
                 "replacement commit"
             );
+            writer.store.reset_commit_count();
         }))
     });
+    store.reset_commit_count();
     assert_eq!(retained.purge_expired_retained(now)?, 0);
+    assert_eq!(store.commit_count(), 0);
     let message = retained
         .get(&topic)?
         .ok_or("fresh retained value was deleted")?;

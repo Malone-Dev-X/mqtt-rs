@@ -83,29 +83,35 @@ impl RetainedStore for RedbRetainedStore {
             Ok(())
         })?;
         let mut count = 0;
-        for key in candidates {
+        for batch in candidates.chunks(EXPIRY_PURGE_BATCH) {
             #[cfg(test)]
             tests::before_delete();
             let transaction = self.store.begin_write()?;
-            let expired = {
-                let table = transaction.open_table(RETAINED).map_err(store_error)?;
-                // Replacements serialize with this read and delete in the same transaction.
-                table
-                    .get(key.clone())
-                    .map_err(store_error)?
-                    .map(|value| {
-                        decode_retained_record(value.value())
-                            .map(|record| record.expiry_at())
-                            .ok_or_else(corrupt)
-                    })
-                    .transpose()?
-                    .is_some_and(|expiry| expiry.is_some_and(|at| at <= now))
-            };
-            if expired {
-                remove_key_in(&transaction, &key)?;
+            let mut removed = 0;
+            for key in batch {
+                let expired = {
+                    let table = transaction.open_table(RETAINED).map_err(store_error)?;
+                    // Replacements serialize with this read and delete in the same transaction.
+                    table
+                        .get(key.clone())
+                        .map_err(store_error)?
+                        .map(|value| {
+                            decode_retained_record(value.value())
+                                .map(|record| record.expiry_at())
+                                .ok_or_else(corrupt)
+                        })
+                        .transpose()?
+                        .is_some_and(|expiry| expiry.is_some_and(|at| at <= now))
+                };
+                if expired {
+                    remove_key_in(&transaction, key)?;
+                    removed += 1;
+                }
             }
-            self.store.commit_write(transaction)?;
-            count += usize::from(expired);
+            if removed > 0 {
+                self.store.commit_write(transaction)?;
+                count += removed;
+            }
         }
         Ok(count)
     }

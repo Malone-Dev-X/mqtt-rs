@@ -82,7 +82,8 @@ store_backend = { redb = "data.mqtt.redb" }
   不提供端到端恰好一次保证。
 - **Message Expiry**：后台 `sweep_once` 定时清理过期离线/保留消息（`mqtt_{offline,retained}_expired_purged_total` 计数）。
   删除会话时持有同 client-ID 准入锁，跳过活跃／清理中实例并重新检查当前期限；retained 删除在写事务中
-  重新检查期限，保留初次扫描后提交的新值。
+  重新检查期限，保留初次扫描后提交的新值；内置 redb 扫描按提交批次最多处理 64 条过期 retained 消息或
+  离线 client 队列，未删除条目的批次不提交，提交失败回滚整批。
   会话、离线和 retained 期限以墙钟毫秒写盘、以单调时间在进程内计时；停机时间计入过期。
   主机墙钟变化会影响重启时重建的期限。
 - **失败传播**：存储方法返回 `StoreResult`，区分记录不存在、后端失败与记录损坏；读取或提交失败会阻止依赖该操作的确认或发送。
@@ -160,7 +161,8 @@ client = pyrs_mqtt.Client(
 - `store_redb::tests::offline` 覆盖逐条离线队列写入、含 `DropOld` 淘汰的条目／字节预算、
   重开后的序号连续性、过期清理、提交失败回滚、元数据／条目／旧 blob 损坏，旧单 blob 队列
   在写入与清理时的惰性迁移，以及混合丢弃与出站状态的批量提升和陈旧所有权拒绝；
-  `actor::tests::offline_batch` 验证单提交重放、提交回滚与提交成功后记账的过期指标。
+  `actor::tests::offline_batch` 验证单提交重放、提交回滚与提交成功后记账的过期指标；
+  离线及 retained 清理测试验证有界多批提交、未变更批次跳过提交与整批回滚。
 - **保留预算回归**：`store::retained::tests` 覆盖内存后端的含旧计费、拒绝保留旧值、预算内替换与过期计费复用；
   `store_redb::retained::tests` 对应覆盖写事务内拒绝、`can_set` 读事务一致性，以及重开保留
   超预算存量而不删除。`store_redb::retained::tests::accounting` 还覆盖替换／删除与属性计费、

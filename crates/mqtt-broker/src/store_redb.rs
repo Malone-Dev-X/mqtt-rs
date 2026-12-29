@@ -41,6 +41,9 @@ const WILLS: TableDef = redb::TableDefinition::new("pending_wills");
 const METADATA: TableDef = redb::TableDefinition::new("metadata");
 const NOTIFICATIONS: TableDef = redb::TableDefinition::new("will_notifications");
 
+/// Maximum expired entries or client queues handled in one expiry-sweep transaction.
+const EXPIRY_PURGE_BATCH: usize = 64;
+
 fn store_error(error: impl std::error::Error + Send + Sync + 'static) -> BrokerError {
     BrokerError::Store(BrokerStoreError::Backend(Box::new(error)))
 }
