@@ -49,10 +49,7 @@ impl MessageStore for RedbMessageStore {
     fn purge_expired_offline(&self, now: std::time::Instant) -> StoreResult<usize> {
         let clients = self
             .store
-            .scan(OFFLINE, None)?
-            .into_iter()
-            .map(|(client_id, _)| client_id)
-            .collect::<Vec<_>>();
+            .scan_with(OFFLINE, None, |client_id, _| Ok(client_id))?;
         let mut removed = 0;
         for client_id in clients {
             let transaction = self.store.begin_write()?;
@@ -99,9 +96,8 @@ impl MessageStore for RedbMessageStore {
     }
     fn list_inbound(&self, client_id: &str) -> StoreResult<Vec<Publish>> {
         self.store
-            .scan(INBOUND, Some(&prefix_client(client_id)))?
-            .into_iter()
-            .map(|(_, bytes)| decode_publish(&bytes).ok_or_else(corrupt))
-            .collect()
+            .scan_with(INBOUND, Some(&prefix_client(client_id)), |_, bytes| {
+                decode_publish(bytes).ok_or_else(corrupt)
+            })
     }
 }

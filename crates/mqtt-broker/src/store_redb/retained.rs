@@ -24,7 +24,7 @@ impl RetainedStore for RedbRetainedStore {
         let old = table
             .get(topic.as_str().to_owned())
             .map_err(store_error)?
-            .map(|value| decode_retained(&value.value()).ok_or_else(corrupt))
+            .map(|value| decode_retained(value.value()).ok_or_else(corrupt))
             .transpose()?;
         validate_old(old.as_ref(), entries, bytes)?;
         Ok(replacement_fits(
@@ -43,51 +43,55 @@ impl RetainedStore for RedbRetainedStore {
     }
     fn get(&self, topic: &TopicName) -> StoreResult<Option<RetainedMessage>> {
         self.store
-            .read(RETAINED, topic.as_str().to_owned())?
-            .map(|bytes| decode_retained(&bytes).ok_or_else(corrupt))
-            .transpose()
+            .read_with(RETAINED, topic.as_str().to_owned(), |value| {
+                decode_retained(value).ok_or_else(corrupt)
+            })
     }
     fn matching(&self, filter: &mqtt_proto::TopicFilter) -> StoreResult<Vec<RetainedMessage>> {
         let mut messages = Vec::new();
-        for (_, bytes) in self.store.scan(RETAINED, None)? {
-            let message = decode_retained(&bytes).ok_or_else(corrupt)?;
+        self.store.scan_with(RETAINED, None, |_key, value| {
+            let message = decode_retained(value).ok_or_else(corrupt)?;
             if filter.matches(&message.topic) {
                 messages.push(message);
             }
-        }
+            Ok(())
+        })?;
         Ok(messages)
     }
     fn list(&self) -> StoreResult<Vec<RetainedMessage>> {
-        let mut messages = Vec::new();
-        for (_, bytes) in self.store.scan(RETAINED, None)? {
-            messages.push(decode_retained(&bytes).ok_or_else(corrupt)?);
-        }
-        Ok(messages)
+        self.store.scan_with(RETAINED, None, |_key, value| {
+            decode_retained(value).ok_or_else(corrupt)
+        })
     }
     fn purge_expired_retained(&self, now: std::time::Instant) -> StoreResult<usize> {
-        let mut count = 0;
-        for (key, bytes) in self.store.scan(RETAINED, None)? {
-            let message = decode_retained(&bytes).ok_or_else(corrupt)?;
+        let mut candidates = Vec::new();
+        self.store.scan_with(RETAINED, None, |key, value| {
+            let message = decode_retained(value).ok_or_else(corrupt)?;
             if message.expiry_at.is_some_and(|at| at <= now) {
-                #[cfg(test)]
-                tests::before_delete();
-                let transaction = self.store.begin_write()?;
-                let expired = {
-                    let table = transaction.open_table(RETAINED).map_err(store_error)?;
-                    // Replacements serialize with this read and delete in the same transaction.
-                    table
-                        .get(key.clone())
-                        .map_err(store_error)?
-                        .map(|value| decode_retained(&value.value()).ok_or_else(corrupt))
-                        .transpose()?
-                        .is_some_and(|message| message.expiry_at.is_some_and(|at| at <= now))
-                };
-                if expired {
-                    remove_key_in(&transaction, &key)?;
-                }
-                self.store.commit_write(transaction)?;
-                count += usize::from(expired);
+                candidates.push(key);
             }
+            Ok(())
+        })?;
+        let mut count = 0;
+        for key in candidates {
+            #[cfg(test)]
+            tests::before_delete();
+            let transaction = self.store.begin_write()?;
+            let expired = {
+                let table = transaction.open_table(RETAINED).map_err(store_error)?;
+                // Replacements serialize with this read and delete in the same transaction.
+                table
+                    .get(key.clone())
+                    .map_err(store_error)?
+                    .map(|value| decode_retained(value.value()).ok_or_else(corrupt))
+                    .transpose()?
+                    .is_some_and(|message| message.expiry_at.is_some_and(|at| at <= now))
+            };
+            if expired {
+                remove_key_in(&transaction, &key)?;
+            }
+            self.store.commit_write(transaction)?;
+            count += usize::from(expired);
         }
         Ok(count)
     }

@@ -51,10 +51,9 @@ pub(super) fn put(store: &RedbStore, client_id: &str, state: &StoredOutbound) ->
 }
 
 pub(super) fn list(store: &RedbStore, client_id: &str) -> StoreResult<Vec<StoredOutbound>> {
-    let mut out = Vec::new();
-    for (_, blob) in store.scan(OUTBOUND, Some(&prefix_client(client_id)))? {
-        out.push(decode(&blob).ok_or_else(corrupt)?);
-    }
+    let mut out = store.scan_with(OUTBOUND, Some(&prefix_client(client_id)), |_, blob| {
+        decode(blob).ok_or_else(corrupt)
+    })?;
     out.sort_by_key(|s| (s.sequence, s.publish.packet_id));
     Ok(out)
 }

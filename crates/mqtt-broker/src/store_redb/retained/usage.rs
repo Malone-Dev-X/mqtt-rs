@@ -22,12 +22,11 @@ pub(super) fn read(tx: &redb::ReadTransaction) -> StoreResult<Option<(usize, usi
         Err(redb::TableError::TableDoesNotExist(_)) => return Ok(None),
         Err(error) => return Err(store_error(error)),
     };
-    let raw = table
-        .get(USAGE_KEY.to_owned())
-        .map_err(store_error)?
-        .map(|value| value.value());
-    raw.map(|bytes| decode(&bytes).ok_or_else(corrupt))
-        .transpose()
+    let raw = match table.get(USAGE_KEY.to_owned()).map_err(store_error)? {
+        Some(value) => value,
+        None => return Ok(None),
+    };
+    decode(raw.value()).ok_or_else(corrupt).map(Some)
 }
 
 /// Read cached usage, or scan the retained table once when the cache is absent.
@@ -50,12 +49,8 @@ pub(super) fn read_or_scan(tx: &redb::ReadTransaction) -> StoreResult<(usize, us
 pub(super) fn load_or_initialize(tx: &redb::WriteTransaction) -> StoreResult<(usize, usize)> {
     {
         let table = tx.open_table(METADATA).map_err(store_error)?;
-        let raw = table
-            .get(USAGE_KEY.to_owned())
-            .map_err(store_error)?
-            .map(|value| value.value());
-        if let Some(bytes) = raw {
-            return decode(&bytes).ok_or_else(corrupt);
+        if let Some(value) = table.get(USAGE_KEY.to_owned()).map_err(store_error)? {
+            return decode(value.value()).ok_or_else(corrupt);
         }
     }
     let usage = {
@@ -78,7 +73,7 @@ pub(super) fn write_usage(
     value.extend_from_slice(&bytes.to_le_bytes());
     tx.open_table(METADATA)
         .map_err(store_error)?
-        .insert(USAGE_KEY.to_owned(), value)
+        .insert(USAGE_KEY.to_owned(), value.as_slice())
         .map_err(store_error)?;
     Ok(())
 }
@@ -122,13 +117,13 @@ pub(super) fn invalidate(tx: &redb::WriteTransaction) -> StoreResult<()> {
 
 fn scan<R>(table: &R) -> StoreResult<(usize, usize)>
 where
-    R: redb::ReadableTable<String, Vec<u8>> + ?Sized,
+    R: redb::ReadableTable<String, RedbBytes> + ?Sized,
 {
     let mut entries = 0usize;
     let mut bytes = 0usize;
     for entry in table.iter().map_err(store_error)? {
         let (_, value) = entry.map_err(store_error)?;
-        let message = decode_retained(&value.value()).ok_or_else(corrupt)?;
+        let message = decode_retained(value.value()).ok_or_else(corrupt)?;
         entries = entries.checked_add(1).ok_or_else(corrupt)?;
         bytes = bytes
             .checked_add(message.charged_bytes())

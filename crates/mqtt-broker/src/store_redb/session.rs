@@ -15,22 +15,16 @@ impl SessionStore for RedbSessionStore {
     }
 
     fn list_wills(&self) -> StoreResult<Vec<StoredWill>> {
-        self.store
-            .scan(WILLS, None)?
-            .into_iter()
-            .map(|(id, data)| decode_will(id, &data).ok_or_else(corrupt))
-            .collect()
+        self.store.scan_with(WILLS, None, |id, data| {
+            decode_will(id, data).ok_or_else(corrupt)
+        })
     }
     fn list_sessions(&self) -> StoreResult<Vec<StoredSession>> {
-        self.store
-            .scan(SESSIONS, None)?
-            .into_iter()
-            .map(|(client_id, bytes)| {
-                let mut session = decode_session(&bytes).ok_or_else(corrupt)?;
-                session.client_id = client_id;
-                Ok(session)
-            })
-            .collect()
+        self.store.scan_with(SESSIONS, None, |client_id, bytes| {
+            let mut session = decode_session(bytes).ok_or_else(corrupt)?;
+            session.client_id = client_id;
+            Ok(session)
+        })
     }
 
     fn save_session(&self, session: &StoredSession) -> StoreResult<()> {
@@ -43,13 +37,11 @@ impl SessionStore for RedbSessionStore {
 
     fn load_session(&self, client_id: &str) -> StoreResult<Option<StoredSession>> {
         self.store
-            .read(SESSIONS, client_id.to_owned())?
-            .map(|bytes| {
-                let mut session = decode_session(&bytes).ok_or_else(corrupt)?;
+            .read_with(SESSIONS, client_id.to_owned(), |bytes| {
+                let mut session = decode_session(bytes).ok_or_else(corrupt)?;
                 session.client_id = client_id.to_owned();
                 Ok(session)
             })
-            .transpose()
     }
 
     fn delete_session(&self, client_id: &str) -> StoreResult<()> {
@@ -58,12 +50,13 @@ impl SessionStore for RedbSessionStore {
 
     fn expired_sessions(&self, now: std::time::Instant) -> StoreResult<Vec<String>> {
         let mut expired = Vec::new();
-        for (client_id, bytes) in self.store.scan(SESSIONS, None)? {
-            let session = decode_session(&bytes).ok_or_else(corrupt)?;
+        self.store.scan_with(SESSIONS, None, |client_id, bytes| {
+            let session = decode_session(bytes).ok_or_else(corrupt)?;
             if session.expiry_at.is_some_and(|at| at <= now) {
                 expired.push(client_id);
             }
-        }
+            Ok(())
+        })?;
         Ok(expired)
     }
 }

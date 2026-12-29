@@ -11,6 +11,7 @@ mod offline;
 #[cfg(feature = "redb-store")]
 mod publication;
 mod recovery;
+mod value;
 use backend::{Backend, Faults};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

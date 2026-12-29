@@ -24,10 +24,12 @@ mod records;
 mod recovery;
 mod retained;
 mod session;
+mod value;
 pub(crate) mod will_commit;
 use records::*;
+use value::RedbBytes;
 
-type TableDef = redb::TableDefinition<'static, String, Vec<u8>>;
+type TableDef = redb::TableDefinition<'static, String, RedbBytes>;
 const SESSIONS: TableDef = redb::TableDefinition::new("sessions");
 const OUTBOUND: TableDef = redb::TableDefinition::new("outbound");
 const INBOUND: TableDef = redb::TableDefinition::new("inbound");
@@ -180,7 +182,7 @@ impl RedbStore {
             let mut table = transaction.open_table(definition).map_err(store_error)?;
             match value {
                 Some(value) => {
-                    table.insert(key, value).map_err(store_error)?;
+                    table.insert(key, value.as_slice()).map_err(store_error)?;
                 }
                 None => {
                     table.remove(key).map_err(store_error)?;
@@ -196,20 +198,29 @@ impl RedbStore {
         self.commit_write(transaction)
     }
 
-    fn read(&self, definition: TableDef, key: String) -> StoreResult<Option<Vec<u8>>> {
+    fn read_with<T>(
+        &self,
+        definition: TableDef,
+        key: String,
+        map: impl FnOnce(&[u8]) -> StoreResult<T>,
+    ) -> StoreResult<Option<T>> {
         let transaction = self.db.begin_read().map_err(store_error)?;
         let table = transaction.open_table(definition).map_err(store_error)?;
-        Ok(table
-            .get(key)
-            .map_err(store_error)?
-            .map(|value| value.value()))
+        let value = table.get(key).map_err(store_error)?;
+        value.map(|value| map(value.value())).transpose()
     }
 
-    fn scan(
+    #[cfg(test)]
+    fn read(&self, definition: TableDef, key: String) -> StoreResult<Option<Vec<u8>>> {
+        self.read_with(definition, key, |value| Ok(value.to_vec()))
+    }
+
+    fn scan_with<T>(
         &self,
         definition: TableDef,
         prefix: Option<&str>,
-    ) -> StoreResult<Vec<(String, Vec<u8>)>> {
+        mut map: impl FnMut(String, &[u8]) -> StoreResult<T>,
+    ) -> StoreResult<Vec<T>> {
         let transaction = self.db.begin_read().map_err(store_error)?;
         let table = transaction.open_table(definition).map_err(store_error)?;
         let entries = match prefix {
@@ -223,9 +234,18 @@ impl RedbStore {
             if prefix.is_some_and(|prefix| !key.starts_with(prefix)) {
                 break;
             }
-            records.push((key, value.value()));
+            records.push(map(key, value.value())?);
         }
         Ok(records)
+    }
+
+    #[cfg(test)]
+    fn scan(
+        &self,
+        definition: TableDef,
+        prefix: Option<&str>,
+    ) -> StoreResult<Vec<(String, Vec<u8>)>> {
+        self.scan_with(definition, prefix, |key, value| Ok((key, value.to_vec())))
     }
 }
 
