@@ -59,7 +59,11 @@ and CLI override behavior.
   The built-in redb backend stores each queued entry in its own record with a per-client
   metadata header (next sequence, entry count, charged bytes); enqueue, promote and
   expiry purge touch only changed entries, and legacy single-blob queues remain readable
-  and migrate lazily on the next write or purge.
+  and migrate lazily on the next write or purge. On replay the built-in redb backend
+  snapshots up to the active send window (at most 64) front entries, commits expired or
+  oversized discards together with all promoted outbound exchanges in one transaction,
+  and then emits PUBLISH; expired or oversized counters advance only after that commit.
+  Memory, custom and replaced stores keep sequential per-entry replay.
 - Built-in redb publication batching: when `shared_with_backend` selects redb and all
   three store handles remain unreplaced, one action phase commits its retained update,
   persistent/offline recipient queue writes, and exchange records in a single redb
@@ -195,8 +199,10 @@ client = pyrs_mqtt.Client(
   PUBREL and completed QoS 2 processing. Restarts check ordering, DUP, packet IDs and handshake phase.
 - `store_redb::tests::offline` covers incremental per-entry queue writes, byte/entry
   budgets with DropOld eviction, sequence continuity across reopen, expiry purge,
-  commit failure rollback, corrupt metadata/entries/legacy blobs, and lazy migration
-  of legacy single-blob queues on write and purge.
+  commit failure rollback, corrupt metadata/entries/legacy blobs, lazy migration
+  of legacy single-blob queues on write and purge, and batched promotion of mixed
+  discards and outbound states with stale-ownership rejection; `actor::tests::offline_batch`
+  verifies one-commit replay, commit rollback and commit-gated expiry metrics.
 - Retained quota tests: `store::retained::tests` covers in-memory inclusive charging,
   rejection preserving the old value, replacement within budget, and expiry charge reuse;
   `store_redb::retained::tests` mirrors rejection under a write transaction, `can_set`

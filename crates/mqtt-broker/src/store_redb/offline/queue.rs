@@ -105,15 +105,19 @@ pub(in crate::store_redb) fn remove_queue(
     Ok(())
 }
 
-/// Return the front offline entry from a read snapshot.
-pub(in crate::store_redb) fn next(
+/// Return up to `limit` front offline entries from a read snapshot.
+pub(in crate::store_redb) fn next_batch(
     read: &redb::ReadTransaction,
     client_id: &str,
-) -> StoreResult<Option<StoredOffline>> {
+    limit: usize,
+) -> StoreResult<Vec<StoredOffline>> {
+    if limit == 0 {
+        return Ok(Vec::new());
+    }
     let stored = {
         let table = match read.open_table(OFFLINE) {
             Ok(table) => table,
-            Err(redb::TableError::TableDoesNotExist(_)) => return Ok(None),
+            Err(redb::TableError::TableDoesNotExist(_)) => return Ok(Vec::new()),
             Err(error) => return Err(store_error(error)),
         };
         match table.get(client_id.to_owned()).map_err(store_error)? {
@@ -122,10 +126,10 @@ pub(in crate::store_redb) fn next(
         }
     };
     let Some(stored) = stored else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
     match stored {
-        StoredQueue::Legacy(queue) => Ok(queue.front().cloned()),
+        StoredQueue::Legacy(queue) => Ok(queue.iter().take(limit).cloned().collect()),
         StoredQueue::Meta(meta) => {
             if meta.entries == 0 {
                 return Err(corrupt());
@@ -137,21 +141,36 @@ pub(in crate::store_redb) fn next(
                 Err(error) => return Err(store_error(error)),
             };
             let mut rows = table.range(prefix.clone()..).map_err(store_error)?;
-            let Some(row) = rows.next() else {
-                return Err(corrupt());
-            };
-            let (key, value) = row.map_err(store_error)?;
-            if !key.value().starts_with(&prefix) {
+            let mut entries = Vec::with_capacity(limit.min(meta.entries));
+            for _ in 0..limit {
+                let Some(row) = rows.next() else {
+                    break;
+                };
+                let (key, value) = row.map_err(store_error)?;
+                if !key.value().starts_with(&prefix) {
+                    break;
+                }
+                let raw = value.value();
+                let entry = format::decode_entry(raw).ok_or_else(corrupt)?;
+                if entry.sequence >= meta.next_sequence {
+                    return Err(corrupt());
+                }
+                entries.push(entry);
+            }
+            if entries.is_empty() {
                 return Err(corrupt());
             }
-            let raw = value.value();
-            let entry = format::decode_entry(raw).ok_or_else(corrupt)?;
-            if entry.sequence >= meta.next_sequence {
-                return Err(corrupt());
-            }
-            Ok(Some(entry))
+            Ok(entries)
         }
     }
+}
+
+/// Return the front offline entry from a read snapshot.
+pub(in crate::store_redb) fn next(
+    read: &redb::ReadTransaction,
+    client_id: &str,
+) -> StoreResult<Option<StoredOffline>> {
+    Ok(next_batch(read, client_id, 1)?.into_iter().next())
 }
 
 /// Whether a stored queue value contains at least one entry.

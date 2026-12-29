@@ -149,6 +149,12 @@ This is the first release candidate; no public release tag has been created.
   expiry purge. Legacy single-blob queues remain readable and migrate lazily on the
   next write or purge; entry/byte budgets, DropOld eviction, sequence/expiry behavior,
   corruption reporting and atomic commits are preserved.
+- Built-in redb offline replay snapshots up to the active send window (at most 64)
+  front entries and commits expired or oversized discards together with all promoted
+  outbound exchanges in one transaction before emitting PUBLISH. Expired and
+  oversized counters increment only after that commit; memory and custom or replaced
+  stores keep sequential per-entry replay. `Session::send_available()` reports the
+  remaining outbound publish quota for the active connection.
 
 ### Redb borrowed-slice reads
 
