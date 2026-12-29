@@ -51,13 +51,16 @@ impl MessageStore for RedbMessageStore {
             .store
             .scan_with(OFFLINE, None, |client_id, _| Ok(client_id))?;
         let mut removed = 0;
-        for client_id in clients {
+        for batch in clients.chunks(EXPIRY_PURGE_BATCH) {
             let transaction = self.store.begin_write()?;
-            let count = offline::purge_expired(&transaction, &client_id, now)?;
-            if count > 0 {
-                self.store.commit_write(transaction)?;
+            let mut batch_removed = 0;
+            for client_id in batch {
+                batch_removed += offline::purge_expired(&transaction, client_id, now)?;
             }
-            removed += count;
+            if batch_removed > 0 {
+                self.store.commit_write(transaction)?;
+                removed += batch_removed;
+            }
         }
         Ok(removed)
     }

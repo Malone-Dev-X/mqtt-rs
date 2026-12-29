@@ -99,7 +99,9 @@ and CLI override behavior.
   `mqtt_{offline,retained}_expired_purged_total`.
   Session deletion takes the client-ID admission lock, skips active/finalizing
   instances and rechecks current expiry. Retained deletion rechecks expiry in its
-  write transaction, preserving replacements committed after the initial scan.
+  write transaction, preserving replacements committed after the initial scan; built-in
+  redb sweeps batch up to 64 expired retained entries or offline client queues per
+  commit and skip commits for unchanged batches, while failed commits roll back the batch.
   Session, offline and retained deadlines use wall-clock milliseconds on disk and
   monotonic time at runtime; downtime counts toward expiry. Host clock changes
   affect deadlines reconstructed after restart.
@@ -202,7 +204,9 @@ client = pyrs_mqtt.Client(
   commit failure rollback, corrupt metadata/entries/legacy blobs, lazy migration
   of legacy single-blob queues on write and purge, and batched promotion of mixed
   discards and outbound states with stale-ownership rejection; `actor::tests::offline_batch`
-  verifies one-commit replay, commit rollback and commit-gated expiry metrics.
+  verifies one-commit replay, commit rollback and commit-gated expiry metrics. Offline
+  and retained purge tests verify bounded multi-batch commits, unchanged-batch commit
+  skipping and whole-batch rollback.
 - Retained quota tests: `store::retained::tests` covers in-memory inclusive charging,
   rejection preserving the old value, replacement within budget, and expiry charge reuse;
   `store_redb::retained::tests` mirrors rejection under a write transaction, `can_set`

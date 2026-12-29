@@ -37,3 +37,36 @@ fn offline_commit_failure_preserves_entries_and_metadata() -> TestResult {
     assert_eq!(messages.list_outbound_state(client)?.len(), 1);
     Ok(())
 }
+
+#[test]
+fn offline_purge_rolls_back_whole_batch_on_commit_failure() -> TestResult {
+    let db = store(&Faults::new())?;
+    let messages = RedbMessageStore { store: db.clone() };
+    let now = Instant::now();
+    let limits = OfflineLimits {
+        max_entries: 4,
+        max_bytes: 4096,
+        drop_old: false,
+    };
+    for client in ["purge-a", "purge-b"] {
+        assert!(messages.enqueue_offline(
+            client,
+            &queue_message("t/e", 4)?,
+            Some(now - Duration::from_secs(1)),
+            limits
+        )?);
+    }
+    db.reset_commit_count();
+    db.fail_next_commit();
+    assert!(messages.purge_expired_offline(now).is_err());
+    assert_eq!(db.commit_count(), 0);
+    for client in ["purge-a", "purge-b"] {
+        assert!(messages.next_offline(client)?.is_some());
+    }
+    assert_eq!(messages.purge_expired_offline(now)?, 2);
+    assert_eq!(db.commit_count(), 1);
+    for client in ["purge-a", "purge-b"] {
+        assert!(messages.next_offline(client)?.is_none());
+    }
+    Ok(())
+}

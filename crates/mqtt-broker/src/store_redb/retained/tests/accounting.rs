@@ -158,6 +158,62 @@ fn corrupt_usage_and_raw_writes_fall_back_to_scanning() -> Result<(), Box<dyn st
 }
 
 #[test]
+fn expired_retained_purge_batches_commits_and_releases_usage()
+-> Result<(), Box<dyn std::error::Error>> {
+    let retained = memory_store(RetainedLimits::default())?;
+    let now = Instant::now();
+    let past = now - Duration::from_secs(1);
+    let mut expired_topics = Vec::new();
+    for index in 0..130 {
+        let (topic, message) = message(&format!("expired/{index:03}"), 5)?;
+        retained.set(&topic, Some(message.expiry_at(Some(past))))?;
+        expired_topics.push(topic);
+    }
+    let (live_topic, live) = message("live", 4)?;
+    retained.set(&live_topic, Some(live.clone()))?;
+    retained.store.reset_commit_count();
+    assert_eq!(retained.purge_expired_retained(now)?, 130);
+    assert_eq!(retained.store.commit_count(), 3);
+    assert_eq!(usage(&retained.store)?, (1, live.charged_bytes()));
+    assert_eq!(retained.get(&live_topic)?.ok_or("live missing")?, live);
+    for topic in expired_topics {
+        assert!(retained.get(&topic)?.is_none());
+    }
+    Ok(())
+}
+
+#[test]
+fn expired_retained_purge_rolls_back_whole_batch_on_commit_failure()
+-> Result<(), Box<dyn std::error::Error>> {
+    let retained = memory_store(RetainedLimits::default())?;
+    let now = Instant::now();
+    let past = now - Duration::from_secs(1);
+    let (topic_a, a) = message("expired/a", 8)?;
+    let a = a.expiry_at(Some(past));
+    let (topic_b, b) = message("expired/b", 4)?;
+    let b = b.expiry_at(Some(past));
+    let (live_topic, live) = message("live", 2)?;
+    retained.set(&topic_a, Some(a))?;
+    retained.set(&topic_b, Some(b))?;
+    retained.set(&live_topic, Some(live.clone()))?;
+    let expected_usage = usage(&retained.store)?;
+    retained.store.reset_commit_count();
+    retained.store.fail_next_commit();
+    assert!(retained.purge_expired_retained(now).is_err());
+    assert_eq!(retained.store.commit_count(), 0);
+    assert_eq!(usage(&retained.store)?, expected_usage);
+    assert!(retained.get(&topic_a)?.is_some());
+    assert!(retained.get(&topic_b)?.is_some());
+    assert_eq!(retained.purge_expired_retained(now)?, 2);
+    assert_eq!(retained.store.commit_count(), 1);
+    assert_eq!(usage(&retained.store)?, (1, live.charged_bytes()));
+    assert!(retained.get(&topic_a)?.is_none());
+    assert!(retained.get(&topic_b)?.is_none());
+    assert_eq!(retained.get(&live_topic)?.ok_or("live missing")?, live);
+    Ok(())
+}
+
+#[test]
 fn failed_retained_commit_preserves_usage_and_records() -> Result<(), Box<dyn std::error::Error>> {
     let retained = memory_store(RetainedLimits::default())?;
     let (topic_a, a) = message("a", 8)?;
