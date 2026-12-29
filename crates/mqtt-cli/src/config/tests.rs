@@ -20,6 +20,35 @@ fn profile_lookup_resolves_named_profiles_only() {
 }
 
 #[test]
+fn unknown_profile_fields_are_rejected() {
+    assert!(toml::from_str::<ConfigFile>("unexpected = true").is_err());
+    let profile = r#"
+[profiles.dev]
+name = "dev"
+uri = "mqtt://127.0.0.1:1883"
+unexpected = "typo"
+"#;
+    assert!(toml::from_str::<ConfigFile>(profile).is_err());
+    let valid = r#"
+default = "dev"
+
+[profiles.dev]
+name = "dev"
+uri = "mqtt://127.0.0.1:1883"
+username = "alice"
+"#;
+    let parsed = toml::from_str::<ConfigFile>(valid);
+    assert!(parsed.is_ok());
+    let Some(cfg) = parsed.ok() else {
+        return;
+    };
+    assert_eq!(
+        cfg.profile("dev").ok().map(|p| p.uri.as_str()),
+        Some("mqtt://127.0.0.1:1883")
+    );
+}
+
+#[test]
 fn config_toml_roundtrip() {
     let dir = std::env::temp_dir().join(format!("mqtt_cli_cfg_{}", std::process::id()));
     std::fs::create_dir_all(&dir).ok();

@@ -29,7 +29,7 @@ chmod 600 users.json
 ```
 
 加载时含明文 `password` 字段的旧条目会被拒绝（`AuthFileLegacyPlaintext`），
-需改用 `auth-hash` 重新生成。
+需改用 `auth-hash` 重新生成。未知的顶层或用户条目 JSON 字段同样会被拒绝，不会被静默忽略。
 
 **拒绝行为**（fail-secure）：
 

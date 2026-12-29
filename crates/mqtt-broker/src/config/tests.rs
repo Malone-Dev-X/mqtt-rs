@@ -235,6 +235,40 @@ fn production_guard_requires_token_and_tls_for_non_loopback_ops() {
 }
 
 #[test]
+fn unknown_broker_config_fields_are_rejected() {
+    for body in [
+        r#"{"max_client": 10}"#,
+        r#"{"topic_alias_maxx": 1}"#,
+        r#"{"listeners":["mqtt://127.0.0.1:1883"],"unexpected":true}"#,
+        r#"{"listeners":["mqtt://127.0.0.1:1883"],"listener_security":{"mqtt://127.0.0.1:1883":{"require_auth":true,"auth_fiel":"users.json"}}}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<BrokerConfig>(body).is_err(),
+            "unknown field was accepted: {body}"
+        );
+    }
+    let valid = r#"{
+        "listeners": ["mqtt://127.0.0.1:1883"],
+        "max_clients": 10,
+        "topic_alias_max": 4,
+        "listener_security": {
+            "mqtt://127.0.0.1:1883": {
+                "require_auth": true,
+                "auth_file": "users.json",
+                "tls_cert": "server.crt",
+                "tls_key": "server.key",
+                "tls_client_ca": "ca.crt"
+            }
+        },
+        "otlp": {"endpoint": "http://127.0.0.1:4318"}
+    }"#;
+    let config: BrokerConfig = serde_json::from_str(valid).unwrap();
+    assert_eq!(config.max_clients, 10);
+    assert_eq!(config.topic_alias_max, 4);
+    assert!(config.validate().is_ok());
+}
+
+#[test]
 fn reload_policy_ignores_only_security_policy_fields() {
     let base = BrokerConfig::default();
     let mut candidate = base.clone();

@@ -48,8 +48,8 @@ title_en = "Authentication & TLS"
 title_zh = "认证与 TLS"
 section = "guides"
 group = "core"
-source_sha256 = "66a7d770bff23855733801d67e55a61be81923c22ab563551ffb5caca6dd648c"
-translation_sha256 = "0fcb7201278c656db0f97e2f593c86405e5c3b8f5b975ef08ab0be73b310eced"
+source_sha256 = "1c0231bcdbd071129ca36ad899527247357d3cce5367216a238b29b9494583e4"
+translation_sha256 = "92f04ae60992847a5e0e070750fd9a0d16912f315d79809d0def80c1d433273f"
 
 [[pages]]
 id = "shared-subs"
@@ -92,8 +92,8 @@ title_en = "Configuration Files"
 title_zh = "配置文件"
 section = "guides"
 group = "core"
-source_sha256 = "f9450dda182858343ad31dae2dc95596bee6e6ebef584cec54710b9f01b20ba0"
-translation_sha256 = "bd8d0e6f336bd380817fd994dd379c0c6cdb73cde323f91531c518adfd7daa7e"
+source_sha256 = "c0a05f5a70ddc9f6ece3b546ed8696f17dbd942660982d2358fd130d9990cb03"
+translation_sha256 = "311b988e0835c6384ae2dd8a2ac8da2c6c3bdd4d04afa86a2d668aeff295e26d"
 
 [[pages]]
 id = "cli"

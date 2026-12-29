@@ -20,7 +20,7 @@ use super::types::{ListenerSecurityConfig, OverflowPolicy, StoreBackend};
 /// assert_eq!(config.listeners.len(), 1);
 /// ```
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct BrokerConfig {
     /// Listener addresses (mqtt:// mqtts:// ws:// wss://).
     pub listeners: Vec<String>,

@@ -117,6 +117,8 @@ This is the first release candidate; no public release tag has been created.
 
 ### Protocol and broker hardening
 
+- Reject unknown fields in broker TOML, CLI connection-profile TOML, and authentication
+  files instead of silently ignoring configuration typos.
 - Reject configuration reloads that change listener bindings or any startup-only setting
   instead of logging a no-op reload; only authentication, ACL, and TLS policy changes apply.
 - Add `mqtt broker --topic-alias-max <MAX>` to override `topic_alias_max` from the CLI

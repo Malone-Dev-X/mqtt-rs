@@ -21,7 +21,8 @@ CLI options that are present override matching TOML values: `--listen`, `--max-c
 `--tls-key`, `--tls-client-ca`, `--publish-rate-limit-*`, `--ops-listen`,
 `--ops-auth-token-file`, `--ops-tls-cert`, and `--ops-tls-key` replace the corresponding
 fields. A non-empty `auth_file` or `--auth-file` enables `require_auth`. `[otlp]` is
-configured in TOML. Configuration is validated before listeners bind.
+configured in TOML. Configuration is validated before listeners bind; unknown fields
+(including nested `[otlp]` and `listener_security` tables) are rejected.
 
 Duration fields use a TOML inline table with `secs` and `nanos`, not an integer.
 
@@ -189,6 +190,8 @@ ca = "./ca.pem"
 # cert = "./client.crt"
 # key = "./client.key"
 ```
+
+Unknown top-level or per-profile TOML fields are rejected when the profile file is loaded.
 
 | Field | Meaning |
 | --- | --- |

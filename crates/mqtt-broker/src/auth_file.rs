@@ -70,11 +70,13 @@ impl Authenticator for UserListAuth {
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ProfileFile {
     users: Vec<ProfileEntry>,
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ProfileEntry {
     user: String,
     salt: Option<String>,
