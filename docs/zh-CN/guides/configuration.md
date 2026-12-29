@@ -21,7 +21,8 @@ status: new
 `--auth-file`、`--acl-file`、`--tls-cert`、`--tls-key`、`--tls-client-ca`、
 `--publish-rate-limit-*`、`--ops-listen`、`--ops-auth-token-file`、`--ops-tls-cert` 与
 `--ops-tls-key` 会覆盖对应 TOML 字段。非空的 `auth_file` 或 `--auth-file` 会启用 `require_auth`。`[otlp]`
-仅通过 TOML 配置。配置在绑定任何监听器前校验。
+仅通过 TOML 配置。配置在绑定任何监听器前校验；未知字段（含嵌套 `[otlp]` 与
+`listener_security` 表）会被拒绝。
 
 持续时间字段必须使用包含 `secs` 和 `nanos` 的 TOML 内联表，不能写成整数。
 
@@ -179,6 +180,8 @@ ca = "./ca.pem"
 # cert = "./client.crt"
 # key = "./client.key"
 ```
+
+加载档案文件时，未知顶层字段或档案字段会被拒绝。
 
 | 字段 | 含义 |
 | --- | --- |

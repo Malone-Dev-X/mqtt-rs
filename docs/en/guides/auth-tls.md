@@ -30,7 +30,8 @@ chmod 600 users.json
 ```
 
 A legacy entry with a plaintext `password` field is rejected at load time
-(`AuthFileLegacyPlaintext`) so the file is regenerated with `auth-hash`.
+(`AuthFileLegacyPlaintext`) so the file is regenerated with `auth-hash`. Unknown
+top-level or per-user JSON fields are also rejected instead of being ignored.
 
 **Rejection is fail-secure:**
 
