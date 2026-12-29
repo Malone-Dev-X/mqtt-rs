@@ -84,6 +84,35 @@ fn qos2_full_handshake_idempotent() {
 }
 
 #[test]
+fn send_available_tracks_outbound_quota_release() {
+    let mut s = Session::new(SessionConfig::new(SessionRole::Client).send_quota(1));
+    let now = base();
+    assert_eq!(s.send_available(), 1);
+    assert!(s.can_send());
+    let _ = s.handle(
+        Event::Send(Message::new(
+            TopicName::new("t").unwrap(),
+            bytes::Bytes::from_static(b"y"),
+            QoS::AtLeastOnce,
+        )),
+        now,
+    );
+    assert_eq!(s.send_available(), 0);
+    assert!(!s.can_send());
+    let pid = s.outbound.keys().next().copied().unwrap();
+    let _ = s.handle(
+        Event::Inbound(Packet::Puback(Puback {
+            packet_id: pid,
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        })),
+        now,
+    );
+    assert_eq!(s.send_available(), 1);
+    assert!(s.can_send());
+}
+
+#[test]
 fn qos1_outbound_waits_for_puback_without_online_retry() {
     let mut s = Session::new(SessionConfig::new(SessionRole::Client));
     let now = base();

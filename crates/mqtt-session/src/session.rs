@@ -195,6 +195,12 @@ impl Session {
             && self.has_packet_id()
     }
 
+    /// Remaining outbound publish quota for the active connection.
+    #[must_use]
+    pub fn send_available(&self) -> usize {
+        usize::from(self.send_available)
+    }
+
     /// Unknown ACK count (ignore and count).
     #[must_use]
     pub fn unknown_ack_count(&self) -> u32 {
