@@ -129,6 +129,14 @@ This is the first release candidate; no public release tag has been created.
 - Add `--subscribers` and `--online-subscribers` to `scripts/persistent_ack.py` for
   multi-receiver redb acknowledgment and replay probes.
 
+### Retained quota accounting
+
+- The built-in redb retained store maintains transactional entry/byte usage metadata
+  instead of scanning every retained record for each quota check or write. Missing
+  metadata is backfilled from a scan on open or first write, raw retained table writes
+  invalidate it, and `matching`/`list` still scan all records; replacement, quota
+  refusal and legacy data behavior remain unchanged.
+
 ### Protocol and broker hardening
 
 - Reject unknown fields in broker TOML, CLI connection-profile TOML, and authentication

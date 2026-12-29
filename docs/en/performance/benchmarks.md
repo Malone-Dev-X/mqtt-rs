@@ -186,7 +186,10 @@ a single favorable run as a speedup.
 Quota acceptance/rejection, replacement and deletion have a separate manual
 in-memory-backend observation test with empty/nonempty properties and 1/1000
 entries. Setup and deletion-restoration are excluded; replacement includes the
-message clone. This is not persistent-disk latency and has no timing threshold:
+message clone. Current redb quota checks read transactional `retained_usage`
+metadata instead of scanning every retained record; legacy databases backfill it on
+open or first write, and internal raw retained writes invalidate it. `matching`/`list`
+still scan all records. This is not persistent-disk latency and has no timing threshold:
 
 ```bash
 cargo test --release --locked -p rs-mqtt-broker --features redb-store retained_quota_walltime_workloads -- --ignored --nocapture

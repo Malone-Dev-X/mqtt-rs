@@ -84,6 +84,9 @@ store_backend = { redb = "data.mqtt.redb" }
   首次订阅的 retained 投递进入完整动作执行器，保留属性、QoS 和 RETAIN=1。
 - **保留消息预算**：`retained_max_entries` 和 `retained_max_bytes` 限制保留主题总数与计费字节数（0 = 不限；
   默认 10 000 条 / 64 MiB）。计费 = UTF-8 主题 + 载荷 + 编码后属性。
+  内置 redb 存储在事务内维护保留消息的条目／计费字节计数，配额检查不再逐条扫描；
+  缺少计数时在打开或首次写入时扫描回填，直接写保留表会使缓存失效，`matching`/`list`
+  仍完整扫描记录。
   超限时 RETAIN=1 的 PUBLISH 被拒绝：QoS 1 返回 PUBACK `0x97`，QoS 2 返回 PUBREC `0x97`；
   已有保留值保持不变。
 
@@ -151,7 +154,9 @@ client = pyrs_mqtt.Client(
   覆盖 SUBACK、离线发布确认、部分 QoS 1 确认、PUBREC、PUBREL 和 QoS 2 完成后的恢复，核对顺序、DUP、报文 ID 及握手阶段。
 - **保留预算回归**：`store::retained::tests` 覆盖内存后端的含旧计费、拒绝保留旧值、预算内替换与过期计费复用；
   `store_redb::retained::tests` 对应覆盖写事务内拒绝、`can_set` 读事务一致性，以及重开保留
-  超预算存量而不删除。`actor::tests::retained_quota` 验证 clean-start 与持久会话下 QoS 1
+  超预算存量而不删除。`store_redb::retained::tests::accounting` 还覆盖替换／删除与属性计费、
+  旧库写盘／重开回填、损坏元数据与原始写入失效扫描、提交失败回滚及 Will 保留更新。
+  `actor::tests::retained_quota` 验证 clean-start 与持久会话下 QoS 1
   PUBACK `0x97`、QoS 2 PUBREC `0x97`、PUBREL 批次拒绝保持交换挂起且不发出成功 PUBCOMP，
   以及 `0x97` 拒绝后报文 ID 复用。
 - Will 发布与启动期 Will 恢复对保留配额拒绝保持容忍：跳过保留写入（计入

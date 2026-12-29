@@ -102,6 +102,10 @@ and CLI override behavior.
 - Retained message budget: `retained_max_entries` and `retained_max_bytes` bound the total
   retained topics and charged bytes (0 = unlimited; default 10 000 entries / 64 MiB).
   Charged bytes = UTF-8 topic + payload + encoded properties.
+  The built-in redb store maintains transactional entry/byte usage metadata for quota
+  checks; missing metadata is backfilled by scanning retained data on open or the first
+  write, direct retained table writes invalidate it, and `matching`/`list` still scan
+  all records.
   On quota rejection, a PUBLISH with RETAIN=1 is refused: QoS 1 replies PUBACK `0x97`,
   QoS 2 replies PUBREC `0x97`; existing retained values are left unmodified.
 
@@ -189,7 +193,10 @@ client = pyrs_mqtt.Client(
   rejection preserving the old value, replacement within budget, and expiry charge reuse;
   `store_redb::retained::tests` mirrors rejection under a write transaction, `can_set`
   read-transaction parity, and reopen keeping pre-existing over-budget data without
-  deletion. `actor::tests::retained_quota` verifies QoS 1 PUBACK `0x97`, QoS 2 PUBREC
+  deletion. `store_redb::retained::tests::accounting` also covers incremental usage
+  accounting across replacement/deletion, properties, legacy backfill on write/open,
+  corrupt metadata and raw-write invalidation, failed-commit rollback, and Will updates.
+  `actor::tests::retained_quota` verifies QoS 1 PUBACK `0x97`, QoS 2 PUBREC
   `0x97` with clean-start and persistent sessions, PUBREL-batch rejection keeping the
   exchange pending without a success PUBCOMP, and packet-ID reuse after a `0x97` rejection.
 - Will publications and recovered Wills tolerate a retained-quota refusal: the retained
