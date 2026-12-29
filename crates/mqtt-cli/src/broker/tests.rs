@@ -197,6 +197,26 @@ fn topic_alias_max_cli_overrides_toml_and_rejects_overflow() {
 }
 
 #[test]
+fn unknown_broker_toml_fields_are_rejected_before_bind() {
+    let path = std::env::temp_dir().join(format!(
+        "mqtt-cli-unknown-config-{}.toml",
+        std::process::id()
+    ));
+    for body in [
+        "listeners = [\"mqtt://127.0.0.1:1883\"]\nmax_client = 10\n",
+        "listeners = [\"mqtt://127.0.0.1:1883\"]\n\n[listener_security.\"mqtt://127.0.0.1:1883\"]\nrequire_auth = true\nauth_fiel = \"users.json\"\n",
+        "listeners = [\"mqtt://127.0.0.1:1883\"]\n\n[otlp]\nendpoint = \"http://127.0.0.1:4318\"\nunexpected = true\n",
+    ] {
+        std::fs::write(&path, body).unwrap();
+        assert!(
+            super::load_base_config(&Some(path.clone())).is_err(),
+            "unknown TOML field accepted: {body}"
+        );
+    }
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
 fn ops_listen_cli_overrides_toml_and_invalid_value_is_usage_error() {
     let path =
         std::env::temp_dir().join(format!("mqtt-cli-ops-listen-{}.toml", std::process::id()));

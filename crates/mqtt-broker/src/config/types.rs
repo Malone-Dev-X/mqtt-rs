@@ -22,7 +22,7 @@ pub enum OverflowPolicy {
 /// Values are paths/config switches scoped to one listener URI. Fields left as
 /// `None` inherit the corresponding global broker field.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ListenerSecurityConfig {
     /// Require authentication for connections accepted by this listener.
     pub require_auth: Option<bool>,

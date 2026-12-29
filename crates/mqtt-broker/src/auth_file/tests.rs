@@ -138,6 +138,30 @@ fn malformed_entries_are_rejected() {
 }
 
 #[test]
+fn auth_file_rejects_unknown_top_level_and_entry_fields() {
+    let alice = new_auth_entry("alice", "s1", AUTH_HASH_ITERATIONS);
+    let top_level = write_profile(
+        "unknown-top",
+        &format!(r#"{{"users":[{alice}],"extra":true}}"#),
+    );
+    let entry_body = format!(
+        r#"{{"users":[{}, "unexpected": true}}]}}"#,
+        alice.to_string().trim_end_matches('}')
+    );
+    let entry = write_profile("unknown-entry", &entry_body);
+    for path in [top_level, entry] {
+        assert!(
+            matches!(
+                load_auth_file(&path),
+                Err(BrokerError::Protocol(BrokerProtocolError::AuthFileJson(_)))
+            ),
+            "unknown field must fail closed"
+        );
+        std::fs::remove_file(&path).ok();
+    }
+}
+
+#[test]
 fn auth_file_parses_groups_and_rejects_invalid_or_duplicate_memberships() {
     let alice = new_auth_entry("alice", "s1", AUTH_HASH_ITERATIONS).to_string();
     let body = format!(

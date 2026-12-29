@@ -37,6 +37,7 @@ pub enum ConfigAction {
 
 /// Profile definition and TOML fields.
 #[derive(Debug, Args, Serialize, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
 pub struct ProfileSpec {
     /// Profile name.
     pub name: String,
@@ -59,6 +60,7 @@ pub struct ProfileSpec {
 
 /// Top-level configuration file.
 #[derive(Debug, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct ConfigFile {
     /// Default profile.
     pub default: Option<String>,
