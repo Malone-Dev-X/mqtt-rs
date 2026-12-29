@@ -1,7 +1,7 @@
 use super::*;
 use crate::StoredWill;
 use mqtt_proto::{Message, QoS};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[test]
 fn legacy_retained_data_backfills_usage_on_write_and_open() -> Result<(), Box<dyn std::error::Error>>
@@ -63,6 +63,40 @@ fn legacy_backfill(path: &std::path::Path) -> Result<(), Box<dyn std::error::Err
     };
     assert_corrupt(retained.can_set(&topic_c, &c));
     assert_corrupt(retained.set(&topic_a, Some(a)));
+    Ok(())
+}
+
+#[test]
+fn purge_expired_retained_releases_usage_across_reopen() -> Result<(), Box<dyn std::error::Error>> {
+    let path = std::env::temp_dir().join(format!(
+        "mqtt-retained-purge-{}-{}.redb",
+        std::process::id(),
+        rand::random::<u64>()
+    ));
+    let outcome = purge_expired(&path);
+    let _ = std::fs::remove_file(&path);
+    outcome
+}
+
+fn purge_expired(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    let topic = TopicName::new("retained/expired")?;
+    let expired = RetainedMessage::new(topic.clone(), Bytes::from_static(b"old"), 1)
+        .expiry_at(Some(Instant::now() - Duration::from_secs(1)));
+    let store = RedbStore::open(path)?;
+    let retained = RedbRetainedStore {
+        store: store.clone(),
+        limits: RetainedLimits::default(),
+    };
+    retained.set(&topic, Some(expired.clone()))?;
+    assert_eq!(usage(&store)?, (1, expired.charged_bytes()));
+    assert_eq!(retained.purge_expired_retained(Instant::now())?, 1);
+    assert_eq!(usage(&store)?, (0, 0));
+    assert!(retained.get(&topic)?.is_none());
+    drop(retained);
+    drop(store);
+
+    let store = RedbStore::open(path)?;
+    assert_eq!(usage(&store)?, (0, 0));
     Ok(())
 }
 
