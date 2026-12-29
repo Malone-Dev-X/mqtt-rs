@@ -22,6 +22,21 @@ pub use session::{InMemorySessionStore, SessionStore, StoredSession, StoredWill}
 /// Result type for broker storage operations.
 pub type StoreResult<T> = Result<T, crate::error::BrokerError>;
 
+/// Charged bytes of an offline message: topic, payload, and encoded properties.
+pub(crate) fn offline_data_bytes(message: &mqtt_proto::Message) -> usize {
+    let properties = if message.properties.is_empty() {
+        0
+    } else {
+        mqtt_codec::properties_to_bytes(&message.properties).len()
+    };
+    message
+        .topic
+        .as_str()
+        .len()
+        .saturating_add(message.payload.len())
+        .saturating_add(properties)
+}
+
 /// Reusable retained-message content charged against the budget, excluding backend framing and allocator slack.
 pub(crate) fn retained_data_bytes(
     topic: &mqtt_proto::TopicName,

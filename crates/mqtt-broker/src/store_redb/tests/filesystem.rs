@@ -38,7 +38,15 @@ fn filesystem_full_preserves_commits() -> TestResult {
     let dir = std::env::temp_dir();
     let path = dir.join("broker.redb");
     let reserve = dir.join("reserve");
-    for table in [SESSIONS, OUTBOUND, INBOUND, RETAINED, OFFLINE, WILLS] {
+    for table in [
+        SESSIONS,
+        OUTBOUND,
+        INBOUND,
+        RETAINED,
+        OFFLINE,
+        OFFLINE_ENTRIES,
+        WILLS,
+    ] {
         assert!(
             Command::new("mount")
                 .args(["-t", "tmpfs", "-o", "size=4m", "tmpfs"])

@@ -11,9 +11,13 @@ pub(super) fn enqueue(
 ) -> StoreResult<usize> {
     let mut accepted = 0;
     for delivery in deliveries {
-        let changed = RedbMessageStore::edit_queue(transaction, &delivery.client_id, |queue| {
-            Ok(queue.push(&delivery.msg, expiry_at, limits))
-        })?;
+        let changed = offline::enqueue(
+            transaction,
+            &delivery.client_id,
+            &delivery.msg,
+            expiry_at,
+            limits,
+        )?;
         accepted += usize::from(changed);
     }
     Ok(accepted)

@@ -7,6 +7,7 @@ mod backend;
 mod filesystem;
 mod lifecycle;
 mod notifications;
+mod offline;
 #[cfg(feature = "redb-store")]
 mod publication;
 mod recovery;
@@ -26,6 +27,7 @@ fn store(faults: &Arc<Faults>) -> StoreResult<RedbStore> {
         INBOUND,
         RETAINED,
         OFFLINE,
+        OFFLINE_ENTRIES,
         WILLS,
         METADATA,
         NOTIFICATIONS,

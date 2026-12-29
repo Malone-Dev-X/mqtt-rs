@@ -1,3 +1,4 @@
+use super::offline_data_bytes as message_bytes;
 use std::collections::VecDeque;
 use std::time::Instant;
 
@@ -136,17 +137,3 @@ impl OfflineQueue {
 
 #[cfg(test)]
 mod tests;
-
-fn message_bytes(message: &Message) -> usize {
-    let properties = if message.properties.is_empty() {
-        0
-    } else {
-        mqtt_codec::properties_to_bytes(&message.properties).len()
-    };
-    message
-        .topic
-        .as_str()
-        .len()
-        .saturating_add(message.payload.len())
-        .saturating_add(properties)
-}

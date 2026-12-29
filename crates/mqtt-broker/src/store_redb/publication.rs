@@ -134,7 +134,11 @@ fn enqueue_offline(
     {
         return Ok(false);
     }
-    RedbMessageStore::edit_queue(transaction, &write.client_id, |queue| {
-        Ok(queue.push(&write.message, write.expiry_at, write.limits))
-    })
+    offline::enqueue(
+        transaction,
+        &write.client_id,
+        &write.message,
+        write.expiry_at,
+        write.limits,
+    )
 }

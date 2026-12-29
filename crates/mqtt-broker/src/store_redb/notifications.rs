@@ -136,10 +136,8 @@ impl RedbStore {
                 .get(value.client_id.clone())
                 .map_err(store_error)?
                 .map(|v| v.value());
-            if queue
-                .map(|v| offline::decode(&v).ok_or_else(corrupt))
-                .transpose()?
-                .is_some_and(|q| !q.is_empty())
+            if let Some(raw) = queue
+                && offline::non_empty(&raw)?
             {
                 return Ok(false);
             }

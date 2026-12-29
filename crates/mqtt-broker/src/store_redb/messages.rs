@@ -20,19 +20,14 @@ impl MessageStore for RedbMessageStore {
         expiry_at: Option<std::time::Instant>,
         limits: OfflineLimits,
     ) -> StoreResult<bool> {
-        self.edit_offline(
-            client_id,
-            |queue| Ok(queue.push(message, expiry_at, limits)),
-            None,
-        )
+        let transaction = self.store.begin_write()?;
+        let accepted = offline::enqueue(&transaction, client_id, message, expiry_at, limits)?;
+        self.store.commit_write(transaction)?;
+        Ok(accepted)
     }
     fn next_offline(&self, client_id: &str) -> StoreResult<Option<StoredOffline>> {
-        Ok(self
-            .store
-            .read(OFFLINE, client_id.to_owned())?
-            .map(|bytes| offline::decode(&bytes).ok_or_else(corrupt))
-            .transpose()?
-            .and_then(|queue| queue.front().cloned()))
+        let transaction = self.store.db.begin_read().map_err(store_error)?;
+        offline::next(&transaction, client_id)
     }
     fn promote_offline(
         &self,
@@ -40,41 +35,32 @@ impl MessageStore for RedbMessageStore {
         sequence: u64,
         state: Option<&StoredOutbound>,
     ) -> StoreResult<bool> {
-        self.edit_offline(
-            client_id,
-            |queue| {
-                if queue.front().is_none_or(|entry| entry.sequence != sequence) {
-                    return Ok(false);
-                }
-                queue.pop_front();
-                Ok(true)
-            },
-            state,
-        )
+        let transaction = self.store.begin_write()?;
+        let changed = offline::promote(&transaction, client_id, sequence, state)?;
+        self.store.commit_write(transaction)?;
+        Ok(changed)
     }
     fn clear_offline(&self, client_id: &str) -> StoreResult<()> {
         let transaction = self.store.begin_write()?;
-        transaction
-            .open_table(OFFLINE)
-            .map_err(store_error)?
-            .remove(client_id.to_owned())
-            .map_err(store_error)?;
+        offline::remove_queue(&transaction, client_id)?;
         notifications::admission::clear_wakeup(&transaction, client_id)?;
         self.store.commit_write(transaction)
     }
     fn purge_expired_offline(&self, now: std::time::Instant) -> StoreResult<usize> {
+        let clients = self
+            .store
+            .scan(OFFLINE, None)?
+            .into_iter()
+            .map(|(client_id, _)| client_id)
+            .collect::<Vec<_>>();
         let mut removed = 0;
-        for (client_id, _) in self.store.scan(OFFLINE, None)? {
-            self.edit_offline(
-                &client_id,
-                |queue| {
-                    let before = queue.len();
-                    queue.retain(|entry| entry.expiry_at.is_none_or(|at| at > now));
-                    removed += before - queue.len();
-                    Ok(before != queue.len())
-                },
-                None,
-            )?;
+        for client_id in clients {
+            let transaction = self.store.begin_write()?;
+            let count = offline::purge_expired(&transaction, &client_id, now)?;
+            if count > 0 {
+                self.store.commit_write(transaction)?;
+            }
+            removed += count;
         }
         Ok(removed)
     }
