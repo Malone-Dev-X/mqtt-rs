@@ -33,6 +33,7 @@ const OUTBOUND: TableDef = redb::TableDefinition::new("outbound");
 const INBOUND: TableDef = redb::TableDefinition::new("inbound");
 const RETAINED: TableDef = redb::TableDefinition::new("retained");
 const OFFLINE: TableDef = redb::TableDefinition::new("offline");
+const OFFLINE_ENTRIES: TableDef = redb::TableDefinition::new("offline_entries");
 const WILLS: TableDef = redb::TableDefinition::new("pending_wills");
 const METADATA: TableDef = redb::TableDefinition::new("metadata");
 const NOTIFICATIONS: TableDef = redb::TableDefinition::new("will_notifications");
@@ -103,6 +104,7 @@ impl RedbStore {
             INBOUND,
             RETAINED,
             OFFLINE,
+            OFFLINE_ENTRIES,
             WILLS,
             METADATA,
             NOTIFICATIONS,
@@ -173,6 +175,7 @@ impl RedbStore {
 
     fn write(&self, definition: TableDef, key: String, value: Option<Vec<u8>>) -> StoreResult<()> {
         let transaction = self.begin_write()?;
+        let offline_client = (definition.name() == OFFLINE.name()).then(|| key.clone());
         {
             let mut table = transaction.open_table(definition).map_err(store_error)?;
             match value {
@@ -186,6 +189,9 @@ impl RedbStore {
         }
         if definition.name() == RETAINED.name() {
             retained::invalidate_usage(&transaction)?;
+        }
+        if let Some(client_id) = offline_client {
+            offline::remove_entries(&transaction, &client_id)?;
         }
         self.commit_write(transaction)
     }

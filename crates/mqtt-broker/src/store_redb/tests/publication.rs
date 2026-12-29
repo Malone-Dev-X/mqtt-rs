@@ -228,15 +228,8 @@ fn failed_commit_rolls_back_every_table_and_preserves_previous_commit() -> TestR
         Bytes::from_static(b"old-retained")
     );
     assert!(messages.list_inbound("publisher")?.is_empty());
-    let raw = reopened
-        .read(OFFLINE, "a".into())?
-        .ok_or("old offline lost")?;
-    let queue = offline::decode(&raw).ok_or("corrupt offline queue")?;
-    assert_eq!(queue.len(), 1);
-    assert_eq!(
-        queue.front().ok_or("old offline missing")?.message.payload,
-        Bytes::from_static(b"old")
-    );
+    let offline = messages.next_offline("a")?.ok_or("old offline missing")?;
+    assert_eq!(offline.message.payload, Bytes::from_static(b"old"));
     Ok(())
 }
 

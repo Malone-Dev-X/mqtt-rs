@@ -130,27 +130,15 @@ fn stage_target(
     {
         return Ok(Admission::Stale);
     }
-    let raw = tx
-        .open_table(OFFLINE)
-        .map_err(store_error)?
-        .get(n.client_id.clone())
-        .map_err(store_error)?
-        .map(|v| v.value());
-    let mut queue = raw
-        .map(|raw| offline::decode(&raw).ok_or_else(corrupt))
-        .transpose()?
-        .unwrap_or_default();
-    // Mutate a local copy first: a rejected notification cannot evict queued data.
-    if !queue.push(&target.message, expiry, limits) {
+    let plan = offline::plan_push(tx, &n.client_id, &target.message, expiry, limits)?;
+    let Some(plan) = plan else {
         return Ok(Admission::QueueFull);
-    }
+    };
+    // Mutate a local plan first: a rejected notification cannot evict queued data.
     n.version = RedbStore::next_generation(tx)?;
     if !notifications::admission::put(tx, &n, notification_limits)? {
         return Ok(Admission::OutboxFull);
     }
-    tx.open_table(OFFLINE)
-        .map_err(store_error)?
-        .insert(n.client_id, offline::encode(&queue))
-        .map_err(store_error)?;
+    offline::apply_push(tx, &n.client_id, plan)?;
     Ok(Admission::Accepted)
 }

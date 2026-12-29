@@ -137,6 +137,15 @@ This is the first release candidate; no public release tag has been created.
   invalidate it, and `matching`/`list` still scan all records; replacement, quota
   refusal and legacy data behavior remain unchanged.
 
+### Persistent offline queue storage
+
+- The built-in redb message store keeps each offline queue entry in its own
+  `offline_entries` record with per-client metadata (next sequence, count, charged
+  bytes) instead of decoding and re-encoding the whole queue on enqueue, promote or
+  expiry purge. Legacy single-blob queues remain readable and migrate lazily on the
+  next write or purge; entry/byte budgets, DropOld eviction, sequence/expiry behavior,
+  corruption reporting and atomic commits are preserved.
+
 ### Protocol and broker hardening
 
 - Reject unknown fields in broker TOML, CLI connection-profile TOML, and authentication

@@ -78,11 +78,7 @@ impl RedbStore {
             let mut table = transaction.open_table(SESSIONS).map_err(store_error)?;
             table.remove(client_id.to_owned()).map_err(store_error)?;
         }
-        transaction
-            .open_table(OFFLINE)
-            .map_err(store_error)?
-            .remove(client_id.to_owned())
-            .map_err(store_error)?;
+        offline::remove_queue(transaction, client_id)?;
         let prefix = prefix_client(client_id);
         for definition in [INBOUND, OUTBOUND] {
             let mut table = transaction.open_table(definition).map_err(store_error)?;
