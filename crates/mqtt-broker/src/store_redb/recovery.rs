@@ -69,18 +69,8 @@ impl RedbStore {
             return Ok(0);
         }
         if record.message.retain {
-            let mut table = transaction.open_table(RETAINED).map_err(store_error)?;
-            let key = record.message.topic.as_str().to_owned();
-            match RetainedMessage::from_delivery(&record.message, expiry_at) {
-                Some(value) => {
-                    table
-                        .insert(key, encode_retained(&value))
-                        .map_err(store_error)?;
-                }
-                None => {
-                    table.remove(key).map_err(store_error)?;
-                }
-            }
+            let value = RetainedMessage::from_delivery(&record.message, expiry_at);
+            super::retained::write_in(transaction, &record.message.topic, value.as_ref())?;
         }
         enqueue(transaction, deliveries, expiry_at, limits)
     }

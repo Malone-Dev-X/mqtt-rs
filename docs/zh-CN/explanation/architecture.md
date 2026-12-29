@@ -148,6 +148,8 @@ workspace crate 的完整 manifest 元数据；其单元测试覆盖违规样例
 QoS1 的入站日志与清除在该事务内提交后才发送 PUBACK；QoS2 先落盘后 PUBREC，投递、保留更新、
 接收者队列与入站清理一起提交后才发送 PUBCOMP。单个接收者队列配额拒绝只丢弃该接收者；
 必需保留配额拒绝回滚整个阶段，Will 仅跳过保留写入。内存存储与自定义或已替换句柄保持逐调用顺序语义。
+内置 redb retained 存储在事务元数据中维护条目与计费字节计数，配额检查不逐条扫描保留表；
+旧数据在打开或首次写入时回填，直接写保留表会使缓存失效，`matching`/`list` 仍扫描全部记录。
 
 两个共享状态工厂复用同一 Auth/ACL 与 RoundRobin 路由装配路径。`default_shared` 始终使用内存，
 仅 `shared_with_backend` 按 `store_backend` 选择存储。Builder 对每个存储执行一次观测包装，

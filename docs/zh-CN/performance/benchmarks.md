@@ -165,7 +165,9 @@ walltime，不是 P99。每种负载至少运行三次，报告中位数和范�
 
 配额允许/拒绝、替换和删除另有手动内存后端观测测试，覆盖空/非空属性和
 1/1000 条记录。准备及删除后的恢复操作不计时；替换包含消息克隆成本。
-这不是磁盘持久化延迟，也不设置计时门限：
+当前 redb 配额检查读取事务性 `retained_usage` 元数据，不再逐条扫描保留记录；
+旧库在打开或首次写入时回填，内部原始保留表写入会使其失效；`matching`/`list`
+仍完整扫描记录。这不是磁盘持久化延迟，也不设置计时门限：
 
 ```bash
 cargo test --release --locked -p rs-mqtt-broker --features redb-store retained_quota_walltime_workloads -- --ignored --nocapture

@@ -174,6 +174,10 @@ retained update, recipient queues and inbound clearing together before PUBCOMP.
 Per-recipient queue quota refusal drops only that recipient; a required retained quota
 refusal rolls the whole phase back, while a Will skips only the retained write. Memory
 stores and custom or replaced store handles keep sequential per-call semantics.
+The built-in redb retained store tracks entry and charged-byte usage in transactional
+metadata instead of scanning every retained record per quota check; legacy data
+backfills on open or first write, direct retained table writes invalidate the cache,
+and `matching`/`list` still scan all records.
 
 Both shared-state factories use one Auth/ACL and RoundRobin router assembly path.
 `default_shared` always uses memory; only `shared_with_backend` selects

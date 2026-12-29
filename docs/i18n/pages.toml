@@ -70,8 +70,8 @@ title_en = "Persistence (redb)"
 title_zh = "持久化（redb）"
 section = "guides"
 group = "core"
-source_sha256 = "e0c99c57bfbc9aacb93e2fdcd7d09dfc9705d805213c3b2f78d04a0abaa4d4e3"
-translation_sha256 = "dc434f604a1f133881996c9d2eaff22fb39584ef38f9e437f66af2fae1877935"
+source_sha256 = "5ae5007145a22413272b7e80476ee38ee481767b4067d284062d491ddc3a275c"
+translation_sha256 = "b7d3f610a7a8582a7ae07dcfd2e017801efa94fff3a301a982f401071c93e039"
 
 [[pages]]
 id = "sys-topic"
@@ -164,8 +164,8 @@ zh-CN = "docs/zh-CN/performance/benchmarks.md"
 title_en = "Benchmarks"
 title_zh = "基准测试"
 section = "performance"
-source_sha256 = "0722deec2d0a2a085b6023f43f99d904f91c70c3f242701d486e49c63a052974"
-translation_sha256 = "0653c78ead2c552c3c9e90e7eca10a54bb51fb2ae35c523d084d0410544fea5e"
+source_sha256 = "7d1434fcc907092ba03b8c1d39a9f52c14d3382c6f38f47926cf0da7f9e3a263"
+translation_sha256 = "584d2f858ad7a4eea3bff6be2a186160f06b2861877c6628dd73c756cbcd1fe5"
 
 [[pages]]
 id = "benchmark-report"
@@ -184,8 +184,8 @@ zh-CN = "docs/zh-CN/explanation/architecture.md"
 title_en = "Architecture"
 title_zh = "架构"
 section = "explanation"
-source_sha256 = "18acd5f381431f85a7bb0c532683d4d53a503117def07eff5180777cbfc7b67b"
-translation_sha256 = "48bbf45d157423fc907c3c9b229126006dfd2936fbf7a1bf67cd9583a0625e8c"
+source_sha256 = "f0c1d7a0460782951452dc8cf6652964828db9f6ff4b63c1de18e8e1ff16372e"
+translation_sha256 = "0966633d296faea679d91f39643df6e2bbad1b18e1605156b6412bf8af180709"
 
 [[pages]]
 id = "conformance"

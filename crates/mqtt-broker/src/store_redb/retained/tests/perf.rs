@@ -25,11 +25,8 @@ fn retained_quota_walltime_workloads() -> Result<(), Box<dyn std::error::Error>>
             for i in 0..count {
                 let mut message = candidate.clone();
                 message.topic = TopicName::new(format!("retained/{i}"))?;
-                retained.store.write(
-                    RETAINED,
-                    message.topic.as_str().into(),
-                    Some(encode_retained(&message)),
-                )?;
+                let topic = message.topic.clone();
+                retained.set(&topic, Some(message))?;
             }
             let topic = candidate.topic.clone();
             let mut rejected = candidate.clone();
