@@ -140,6 +140,7 @@ CodSpeed CLI 运行会写入 local-runs 项目，而不是仓库面板。
 - `cargo run --release -p rs-mqtt-broker --example soak`：纯引擎浸泡不变量
   （无泄漏、会话状态有界），保持 100k 消息 × 400 订阅者。
 - `crates/mqtt-broker/examples/retained_perf.rs`：redb 磁盘观测。
+- `crates/mqtt-broker/examples/offline_perf.rs`：redb 离线队列入队／重放观测。
 - `crates/mqtt-session/examples/outbound_perf.rs`：完整 108 组 walltime 矩阵。
 
 #### retained 存储观测
@@ -175,6 +176,23 @@ cargo test --release --locked -p rs-mqtt-broker --features redb-store retained_q
 
 这些手工负载补充而不替代 CodSpeed Rust retained 基准和正确性测试。
 不需要认证或提升权限。
+
+#### 离线队列观测
+
+使用现有 redb feature 构建无额外依赖的离线填充／重放负载：
+
+```bash
+cargo build --release --locked -p rs-mqtt-broker --features redb-store --example offline_perf
+target/release/examples/offline_perf 1000 1024 1
+```
+
+位置参数依次为每轮队列条目数、payload 字节数和轮数，默认 1000、1024、1。
+每轮从空队列填充并使用 `next_offline`/`promote_offline` 逐条排空；输出包含
+`open_ns`、平均 `offline.fill ns_per_op` 与 `offline.replay ns_per_op`，轮间清理
+不计入入队／重放计时。至少运行三次，保持 payload／主题一致，且不得使用应用数据库。
+内置 redb 后端保存每 client 队列元数据与逐条记录，不再重写整个队列 blob；
+旧单 blob 队列在下次写入或清理时惰性迁移。该负载是手工 walltime 诊断，
+不是磁盘持久化延迟或计时门限。
 
 #### Session 出站观测
 

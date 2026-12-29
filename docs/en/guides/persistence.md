@@ -56,6 +56,10 @@ and CLI override behavior.
   QoS 1/2 deliveries to persistent subscribers use this same queue before publisher
   acknowledgment, so disconnect/takeover cannot discard waiting messages. Its
   `offline_queue_max_entries/bytes` limits and overflow policy apply while online too.
+  The built-in redb backend stores each queued entry in its own record with a per-client
+  metadata header (next sequence, entry count, charged bytes); enqueue, promote and
+  expiry purge touch only changed entries, and legacy single-blob queues remain readable
+  and migrate lazily on the next write or purge.
 - Built-in redb publication batching: when `shared_with_backend` selects redb and all
   three store handles remain unreplaced, one action phase commits its retained update,
   persistent/offline recipient queue writes, and exchange records in a single redb
@@ -189,6 +193,10 @@ client = pyrs_mqtt.Client(
 - `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` kills the broker with
   connections open after SUBACK, offline publish acknowledgments, partial QoS 1 acknowledgment, PUBREC,
   PUBREL and completed QoS 2 processing. Restarts check ordering, DUP, packet IDs and handshake phase.
+- `store_redb::tests::offline` covers incremental per-entry queue writes, byte/entry
+  budgets with DropOld eviction, sequence continuity across reopen, expiry purge,
+  commit failure rollback, corrupt metadata/entries/legacy blobs, and lazy migration
+  of legacy single-blob queues on write and purge.
 - Retained quota tests: `store::retained::tests` covers in-memory inclusive charging,
   rejection preserving the old value, replacement within budget, and expiry charge reuse;
   `store_redb::retained::tests` mirrors rejection under a write transaction, `can_set`

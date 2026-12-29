@@ -157,6 +157,7 @@ These Rust-first tools remain manual diagnostics and are not CodSpeed benchmarks
 - `cargo run --release -p rs-mqtt-broker --example soak`: pure-engine soak invariants
   (no leaks, bounded session state); keeps 100k messages × 400 subscribers.
 - `crates/mqtt-broker/examples/retained_perf.rs`: redb disk observations.
+- `crates/mqtt-broker/examples/offline_perf.rs`: redb offline-queue fill/replay observations.
 - `crates/mqtt-session/examples/outbound_perf.rs`: complete 108-group walltime matrix.
 
 #### Retained-store observations
@@ -197,6 +198,25 @@ cargo test --release --locked -p rs-mqtt-broker --features redb-store retained_q
 
 These manual workloads supplement, not replace, the CodSpeed Rust retained benchmark
 and correctness tests. No authentication or elevated privileges are required.
+
+#### Offline-queue observations
+
+Build the dependency-free offline fill/replay workload with the redb feature:
+
+```bash
+cargo build --release --locked -p rs-mqtt-broker --features redb-store --example offline_perf
+target/release/examples/offline_perf 1000 1024 1
+```
+
+Positional arguments are queue entries per round, payload bytes and rounds (defaults:
+1000, 1024, 1). Each round fills a disposable redb queue from empty and drains it
+through `next_offline`/`promote_offline`. Output reports `open_ns`, average
+`offline.fill ns_per_op` and `offline.replay ns_per_op`; clearing between rounds is
+excluded from fill/replay timing. Run at least three times, keep payloads/topics
+consistent and do not use application databases. The built-in redb backend stores
+per-client queue metadata plus one row per entry instead of rewriting the whole queue
+blob; legacy single-blob queues migrate lazily on the next write or purge. This is a
+manual walltime diagnostic, not persistent-disk latency or a timing threshold.
 
 #### Session outbound observations
 
