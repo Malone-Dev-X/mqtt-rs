@@ -13,6 +13,11 @@ fn retained_records_preserve_properties_payload_qos_and_legacy_expiry()
             ))?;
         let bytes = encode_retained(&message);
         assert_eq!(decode_retained(&bytes), Some(message.clone()));
+        let record = decode_retained_record(&bytes).ok_or("record decode failed")?;
+        assert_eq!(record.charged_bytes(), message.charged_bytes());
+        assert_eq!(record.topic(), &message.topic);
+        assert_eq!(record.expiry_at(), message.expiry_at);
+        assert_eq!(record.into_message(), message);
         assert_eq!(decode_retained(&bytes[..bytes.len() - 8]), Some(message));
         for end in 0..14 {
             assert!(decode_retained(&bytes[..end]).is_none());
@@ -37,10 +42,12 @@ fn retained_records_reject_invalid_topics_and_properties() -> Result<(), Box<dyn
     let mut invalid_topic = bytes.clone();
     invalid_topic[4] = b'+';
     assert!(decode_retained(&invalid_topic).is_none());
+    assert!(decode_retained_record(&invalid_topic).is_none());
     let mut invalid_property = bytes;
     // One-byte topic and empty payload put the property identifier after the length prefix.
     invalid_property[15] = 255;
     assert!(decode_retained(&invalid_property).is_none());
+    assert!(decode_retained_record(&invalid_property).is_none());
     Ok(())
 }
 

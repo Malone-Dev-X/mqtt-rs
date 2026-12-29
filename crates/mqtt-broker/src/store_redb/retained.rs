@@ -17,22 +17,32 @@ impl RetainedStore for RedbRetainedStore {
         let table = match transaction.open_table(RETAINED) {
             Ok(table) => table,
             Err(redb::TableError::TableDoesNotExist(_)) => {
-                return Ok(replacement_fits(self.limits, 0, 0, None, Some(message)));
+                return Ok(replacement_fits(
+                    self.limits,
+                    0,
+                    0,
+                    None,
+                    Some(message.charged_bytes()),
+                ));
             }
             Err(error) => return Err(store_error(error)),
         };
-        let old = table
+        let old_bytes = table
             .get(topic.as_str().to_owned())
             .map_err(store_error)?
-            .map(|value| decode_retained(value.value()).ok_or_else(corrupt))
+            .map(|value| {
+                decode_retained_record(value.value())
+                    .map(|record| record.charged_bytes())
+                    .ok_or_else(corrupt)
+            })
             .transpose()?;
-        validate_old(old.as_ref(), entries, bytes)?;
+        validate_old(old_bytes, entries, bytes)?;
         Ok(replacement_fits(
             self.limits,
             entries,
             bytes,
-            old.as_ref(),
-            Some(message),
+            old_bytes,
+            Some(message.charged_bytes()),
         ))
     }
 
@@ -50,9 +60,9 @@ impl RetainedStore for RedbRetainedStore {
     fn matching(&self, filter: &mqtt_proto::TopicFilter) -> StoreResult<Vec<RetainedMessage>> {
         let mut messages = Vec::new();
         self.store.scan_with(RETAINED, None, |_key, value| {
-            let message = decode_retained(value).ok_or_else(corrupt)?;
-            if filter.matches(&message.topic) {
-                messages.push(message);
+            let record = decode_retained_record(value).ok_or_else(corrupt)?;
+            if filter.matches(record.topic()) {
+                messages.push(record.into_message());
             }
             Ok(())
         })?;
@@ -66,8 +76,8 @@ impl RetainedStore for RedbRetainedStore {
     fn purge_expired_retained(&self, now: std::time::Instant) -> StoreResult<usize> {
         let mut candidates = Vec::new();
         self.store.scan_with(RETAINED, None, |key, value| {
-            let message = decode_retained(value).ok_or_else(corrupt)?;
-            if message.expiry_at.is_some_and(|at| at <= now) {
+            let record = decode_retained_record(value).ok_or_else(corrupt)?;
+            if record.expiry_at().is_some_and(|at| at <= now) {
                 candidates.push(key);
             }
             Ok(())
@@ -83,9 +93,13 @@ impl RetainedStore for RedbRetainedStore {
                 table
                     .get(key.clone())
                     .map_err(store_error)?
-                    .map(|value| decode_retained(value.value()).ok_or_else(corrupt))
+                    .map(|value| {
+                        decode_retained_record(value.value())
+                            .map(|record| record.expiry_at())
+                            .ok_or_else(corrupt)
+                    })
                     .transpose()?
-                    .is_some_and(|message| message.expiry_at.is_some_and(|at| at <= now))
+                    .is_some_and(|expiry| expiry.is_some_and(|at| at <= now))
             };
             if expired {
                 remove_key_in(&transaction, &key)?;

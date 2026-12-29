@@ -123,10 +123,10 @@ where
     let mut bytes = 0usize;
     for entry in table.iter().map_err(store_error)? {
         let (_, value) = entry.map_err(store_error)?;
-        let message = decode_retained(value.value()).ok_or_else(corrupt)?;
+        let record = decode_retained_record(value.value()).ok_or_else(corrupt)?;
         entries = entries.checked_add(1).ok_or_else(corrupt)?;
         bytes = bytes
-            .checked_add(message.charged_bytes())
+            .checked_add(record.charged_bytes())
             .ok_or(BrokerError::RetainedQuota)?;
     }
     Ok((entries, bytes))

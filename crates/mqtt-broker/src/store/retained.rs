@@ -91,15 +91,15 @@ pub(crate) fn replacement_totals(
     limits: RetainedLimits,
     entries: usize,
     bytes: usize,
-    old: Option<&RetainedMessage>,
-    new: Option<&RetainedMessage>,
+    old_bytes: Option<usize>,
+    new_bytes: Option<usize>,
 ) -> Option<(usize, usize)> {
-    let old_bytes = old.map_or(0, RetainedMessage::charged_bytes);
-    let new_bytes = new.map_or(0, RetainedMessage::charged_bytes);
     let entries = entries
-        .saturating_sub(usize::from(old.is_some()))
-        .checked_add(usize::from(new.is_some()))?;
-    let bytes = bytes.saturating_sub(old_bytes).checked_add(new_bytes)?;
+        .saturating_sub(usize::from(old_bytes.is_some()))
+        .checked_add(usize::from(new_bytes.is_some()))?;
+    let bytes = bytes
+        .saturating_sub(old_bytes.unwrap_or(0))
+        .checked_add(new_bytes.unwrap_or(0))?;
     let fits = (limits.max_entries == 0 || entries <= limits.max_entries)
         && (limits.max_bytes == 0 || bytes <= limits.max_bytes);
     fits.then_some((entries, bytes))
@@ -109,10 +109,10 @@ pub(crate) fn replacement_fits(
     limits: RetainedLimits,
     entries: usize,
     bytes: usize,
-    old: Option<&RetainedMessage>,
-    new: Option<&RetainedMessage>,
+    old_bytes: Option<usize>,
+    new_bytes: Option<usize>,
 ) -> bool {
-    replacement_totals(limits, entries, bytes, old, new).is_some()
+    replacement_totals(limits, entries, bytes, old_bytes, new_bytes).is_some()
 }
 
 /// Fallible retained-message storage with budget enforcement.
@@ -169,8 +169,8 @@ impl InMemoryRetainedStore {
             self.limits,
             entries,
             bytes,
-            old.as_ref().map(|entry| entry.value()),
-            message.as_ref(),
+            old.as_ref().map(|entry| entry.value().charged_bytes()),
+            message.as_ref().map(RetainedMessage::charged_bytes),
         ) else {
             return Err(crate::error::BrokerError::RetainedQuota);
         };
@@ -198,8 +198,8 @@ impl RetainedStore for InMemoryRetainedStore {
             self.limits,
             entries,
             bytes,
-            old.as_ref().map(|entry| entry.value()),
-            Some(message),
+            old.as_ref().map(|entry| entry.value().charged_bytes()),
+            Some(message.charged_bytes()),
         ))
     }
 
