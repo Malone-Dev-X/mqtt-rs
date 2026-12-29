@@ -6,6 +6,8 @@
 mod messages;
 pub(crate) mod observed;
 mod offline;
+#[cfg(feature = "redb-store")]
+pub(crate) mod publication;
 mod retained;
 mod session;
 

@@ -54,7 +54,7 @@ impl RedbStore {
         generation: u64,
         version: u64,
     ) -> StoreResult<bool> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         let value = transaction
             .open_table(NOTIFICATIONS)
             .map_err(store_error)?
@@ -69,7 +69,7 @@ impl RedbStore {
             return Ok(false);
         }
         admission::remove(&transaction, key)?;
-        transaction.commit().map_err(store_error)?;
+        self.commit_write(transaction)?;
         Ok(true)
     }
     #[cfg(test)]
@@ -78,11 +78,11 @@ impl RedbStore {
         value: &Notification,
         limits: NotificationLimits,
     ) -> StoreResult<bool> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         if !admission::put(&transaction, value, limits)? {
             return Ok(false);
         }
-        transaction.commit().map_err(store_error)?;
+        self.commit_write(transaction)?;
         Ok(true)
     }
 
@@ -115,7 +115,7 @@ impl RedbStore {
         generation: u64,
         version: u64,
     ) -> StoreResult<bool> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         let value = transaction
             .open_table(NOTIFICATIONS)
             .map_err(store_error)?
@@ -145,12 +145,12 @@ impl RedbStore {
             }
         }
         admission::remove(&transaction, key)?;
-        transaction.commit().map_err(store_error)?;
+        self.commit_write(transaction)?;
         Ok(true)
     }
 
     pub(crate) fn claim_live(&self, key: &str) -> StoreResult<Option<Notification>> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         let value = transaction
             .open_table(NOTIFICATIONS)
             .map_err(store_error)?
@@ -165,7 +165,7 @@ impl RedbStore {
             return Err(corrupt());
         }
         admission::remove(&transaction, key)?;
-        transaction.commit().map_err(store_error)?;
+        self.commit_write(transaction)?;
         Ok(Some(value))
     }
 }

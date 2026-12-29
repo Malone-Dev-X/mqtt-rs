@@ -7,7 +7,7 @@ use tokio_util::codec::Framed;
 mod failure;
 #[cfg(feature = "redb-store")]
 mod restart;
-mod stream;
+pub(super) mod stream;
 
 type Peer = Framed<DuplexStream, mqtt_codec::MqttCodec>;
 

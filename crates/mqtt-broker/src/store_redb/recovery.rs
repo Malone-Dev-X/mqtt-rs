@@ -21,9 +21,9 @@ pub(super) fn enqueue(
 
 impl RedbStore {
     pub(crate) fn cancel_will(&self, record: &StoredWill) -> StoreResult<()> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         if Self::take_will(&transaction, record)? {
-            transaction.commit().map_err(store_error)?;
+            self.commit_write(transaction)?;
         }
         Ok(())
     }
@@ -52,9 +52,9 @@ impl RedbStore {
         expiry_at: Option<Instant>,
         limits: OfflineLimits,
     ) -> StoreResult<usize> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         let accepted = Self::stage_will(&transaction, record, deliveries, expiry_at, limits)?;
-        transaction.commit().map_err(store_error)?;
+        self.commit_write(transaction)?;
         Ok(accepted)
     }
 

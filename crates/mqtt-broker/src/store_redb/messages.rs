@@ -8,9 +8,9 @@ impl MessageStore for RedbMessageStore {
         expiry_at: Option<std::time::Instant>,
         limits: OfflineLimits,
     ) -> StoreResult<usize> {
-        let transaction = self.store.db.begin_write().map_err(store_error)?;
+        let transaction = self.store.begin_write()?;
         let accepted = super::recovery::enqueue(&transaction, deliveries, expiry_at, limits)?;
-        transaction.commit().map_err(store_error)?;
+        self.store.commit_write(transaction)?;
         Ok(accepted)
     }
     fn enqueue_offline(
@@ -53,14 +53,14 @@ impl MessageStore for RedbMessageStore {
         )
     }
     fn clear_offline(&self, client_id: &str) -> StoreResult<()> {
-        let transaction = self.store.db.begin_write().map_err(store_error)?;
+        let transaction = self.store.begin_write()?;
         transaction
             .open_table(OFFLINE)
             .map_err(store_error)?
             .remove(client_id.to_owned())
             .map_err(store_error)?;
         notifications::admission::clear_wakeup(&transaction, client_id)?;
-        transaction.commit().map_err(store_error)
+        self.store.commit_write(transaction)
     }
     fn purge_expired_offline(&self, now: std::time::Instant) -> StoreResult<usize> {
         let mut removed = 0;

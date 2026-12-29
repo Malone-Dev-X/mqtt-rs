@@ -43,7 +43,7 @@ impl RedbStore {
         queue_limits: OfflineLimits,
         notification_limits: NotificationLimits,
     ) -> StoreResult<WillCommit> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         let result = Self::stage_runtime_will(
             &transaction,
             record,
@@ -53,7 +53,7 @@ impl RedbStore {
             notification_limits,
         )?;
         if matches!(result, WillCommit::Committed(_)) {
-            transaction.commit().map_err(store_error)?;
+            self.commit_write(transaction)?;
         }
         Ok(result)
     }

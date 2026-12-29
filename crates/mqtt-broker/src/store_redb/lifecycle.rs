@@ -2,9 +2,9 @@ use super::*;
 
 impl RedbStore {
     pub(crate) fn allocate_generation(&self) -> StoreResult<u64> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         let next = Self::next_generation(&transaction)?;
-        transaction.commit().map_err(store_error)?;
+        self.commit_write(transaction)?;
         Ok(next)
     }
 
@@ -28,7 +28,7 @@ impl RedbStore {
         session: &StoredSession,
         create: bool,
     ) -> StoreResult<bool> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         {
             let mut table = transaction.open_table(SESSIONS).map_err(store_error)?;
             let current = table
@@ -45,15 +45,15 @@ impl RedbStore {
                 .insert(session.client_id.clone(), encode_session(session))
                 .map_err(store_error)?;
         }
-        transaction.commit().map_err(store_error)?;
+        self.commit_write(transaction)?;
         Ok(true)
     }
 
     pub(crate) fn destroy_session(&self, client_id: &str, generation: u64) -> StoreResult<bool> {
-        let transaction = self.db.begin_write().map_err(store_error)?;
+        let transaction = self.begin_write()?;
         let removed = Self::stage_destroy(&transaction, client_id, generation)?;
         if removed {
-            transaction.commit().map_err(store_error)?;
+            self.commit_write(transaction)?;
         }
         Ok(removed)
     }

@@ -92,6 +92,29 @@ impl BrokerShared {
         self.off.run(move || f(sessions.as_ref())).await
     }
 
+    /// Commit one staged publication phase through the built-in redb transaction path.
+    #[cfg(feature = "redb-store")]
+    pub(crate) async fn commit_publication_batch(
+        &self,
+        batch: crate::store::publication::DurableBatch,
+    ) -> crate::store::StoreResult<crate::store::publication::BatchOutcome> {
+        let Some(store) = self.recovery_db().cloned() else {
+            return Err(crate::error::BrokerError::Store(
+                "atomic publication store unavailable".into(),
+            ));
+        };
+        let result = self.off.run(move || store.commit_publication(batch)).await;
+        result.inspect_err(|_| {
+            crate::metrics::incr_counter(
+                "mqtt_store_errors_total",
+                &[
+                    ("store", "message".into()),
+                    ("operation", "publication_batch".into()),
+                ],
+            );
+        })
+    }
+
     // Public store handles can be replaced after construction. Never bypass replacements.
     #[cfg(feature = "redb-store")]
     pub(crate) fn recovery_db(&self) -> Option<&crate::store_redb::RedbStore> {
