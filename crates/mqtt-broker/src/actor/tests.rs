@@ -36,6 +36,8 @@ mod rate_limit;
 mod retained_quota;
 mod security;
 mod store_failures;
+#[cfg(feature = "redb-store")]
+mod subscribe_batch;
 mod will_lifecycle;
 
 #[test]

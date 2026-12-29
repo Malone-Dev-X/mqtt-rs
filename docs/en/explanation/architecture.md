@@ -190,7 +190,10 @@ emitting PUBLISH; memory and custom or replaced stores keep sequential per-entry
 replay. Expiry sweeps batch up to 64 expired retained entries or offline client
 queues per write transaction, rechecking candidates inside the transaction so
 replacements and concurrent queue updates survive, and skip committing batches that
-removed nothing.
+removed nothing. Multi-filter SUBSCRIBE snapshots the route set once before
+retained delivery, and retained delivery handles up to 64 matched messages per
+action batch so the built-in redb backend commits that batch's outbound exchanges
+together before sending its PUBLISH frames.
 The built-in redb tables use a borrowed-slice value wrapper that preserves the legacy
 `Vec<u8>` type name and on-disk encoding, so reads decode values in place without
 reconstructing an owned value copy.

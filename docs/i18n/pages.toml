@@ -70,8 +70,8 @@ title_en = "Persistence (redb)"
 title_zh = "持久化（redb）"
 section = "guides"
 group = "core"
-source_sha256 = "eb418d8b6925ea13e0109e1973ac2cf2f36fa4cf20e14c2701a85ce6cf3ecfb5"
-translation_sha256 = "8bf9127eb48bfa56fd705a4a3b0c1a8f5ce97053ddd9e110097812c503c6d96e"
+source_sha256 = "35c31971281b0fba11dc9f3ecb96f4c62e1e9686b3099f8918ab07327b523abb"
+translation_sha256 = "10ae15abc65ffacabd1ab552da788d189c33d34446e43c469b27c449f76357c6"
 
 [[pages]]
 id = "sys-topic"
@@ -184,8 +184,8 @@ zh-CN = "docs/zh-CN/explanation/architecture.md"
 title_en = "Architecture"
 title_zh = "架构"
 section = "explanation"
-source_sha256 = "cb1e018641cdfdbb56c27d9b2a03ae5efed7f5379ae7ddddecb181878a0025fd"
-translation_sha256 = "e6ab57178ca706d9cdef79dc6cd66c03727351cf811b203c0d9c746283a93d20"
+source_sha256 = "0717931cd364b4cf1b0566d749993ab3204a64c4f5e81c411b1371d7925f6cf2"
+translation_sha256 = "c951f0b9a34201d473efda99532d7da4fd41eb44953c55c7aea509b8e761c5f7"
 
 [[pages]]
 id = "conformance"

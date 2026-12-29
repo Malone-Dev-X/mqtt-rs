@@ -50,6 +50,7 @@ and CLI override behavior.
   QoS, No Local, RAP, Retain Handling and Subscription Identifier. Filter strings keep
   empty levels and shared prefixes. Subscription changes commit before SUBACK/UNSUBACK;
   startup restores authorized routes so new offline arrivals are durable before publisher ACK.
+  A SUBSCRIBE with multiple accepted filters snapshots the route set once before retained delivery.
 - Offline messages belong to `MessageStore`. Each queued message is promoted to an
   outbound exchange in one backend transaction, before writing its PUBLISH. Replay
   follows the peer's receive window and leaves waiting messages in storage. Online
@@ -64,6 +65,10 @@ and CLI override behavior.
   oversized discards together with all promoted outbound exchanges in one transaction,
   and then emits PUBLISH; expired or oversized counters advance only after that commit.
   Memory, custom and replaced stores keep sequential per-entry replay.
+- Retained subscription delivery applies up to 64 matched retained messages per action
+  batch; the built-in redb backend commits their outbound exchange records together
+  before sending that batch's PUBLISH frames while preserving retained order, expiry,
+  packet-size drops, Retain Handling and SUBACK ordering.
 - Built-in redb publication batching: when `shared_with_backend` selects redb and all
   three store handles remain unreplaced, one action phase commits its retained update,
   persistent/offline recipient queue writes, and exchange records in a single redb
@@ -193,6 +198,8 @@ client = pyrs_mqtt.Client(
   publication phases for QoS 0/1/2, retained plus multi-recipient fanout, Will quota
   tolerance, partial recipient quota refusal, required/optional retained refusal rollback,
   injected commit failure before acknowledgment, and reopen durability.
+  `actor::tests::subscribe_batch` verifies multi-filter route snapshot and bounded
+  retained-delivery commit counts, retained order and persisted outbound state.
 - `scripts/persistent_ack.py --subscribers N` and `--online-subscribers N` extend the Linux
   redb acknowledgment probe with N offline and/or N online persistent receivers; every
   receiver must replay or acknowledge the full ordered stream and drain cleanly after restart.
