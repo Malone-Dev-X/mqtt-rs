@@ -55,6 +55,9 @@ store_backend = { redb = "data.mqtt.redb" }
   再确认发布方，避免断开／接管丢弃等待消息；在线时同样使用 `offline_queue_max_entries/bytes` 上限及溢出策略。
   内置 redb 后端为每条离线消息单独保存记录，并在每个 client 的元数据头中维护下一序号、条目数与计费字节数；
   入队、提升与过期清理只改动相关条目，旧单 blob 队列仍可读取，并在下次写入或清理时惰性迁移。
+  重放时内置 redb 后端按当前发送窗口（最多 64 条）快照队首消息，将过期或超限丢弃与全部提升的
+  出站交换在同一事务提交后再发送 PUBLISH；过期或超限计数仅在提交成功后增加。
+  内存、自定义及已替换句柄保持逐条顺序重放。
 - **持久化发布批次**：`shared_with_backend` 选择 redb 且三个存储句柄均未被替换时，
   一个动作阶段的保留消息更新、持久／离线接收者队列写入及交换记录在同一 redb 事务中提交，
   成功后才发送依赖的 PUBACK／PUBREC／PUBCOMP。单个接收者队列配额拒绝只丢弃该接收者；
@@ -155,8 +158,9 @@ client = pyrs_mqtt.Client(
 - `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` 在连接仍打开时强制终止 broker，
   覆盖 SUBACK、离线发布确认、部分 QoS 1 确认、PUBREC、PUBREL 和 QoS 2 完成后的恢复，核对顺序、DUP、报文 ID 及握手阶段。
 - `store_redb::tests::offline` 覆盖逐条离线队列写入、含 `DropOld` 淘汰的条目／字节预算、
-  重开后的序号连续性、过期清理、提交失败回滚、元数据／条目／旧 blob 损坏，以及旧单 blob 队列
-  在写入与清理时的惰性迁移。
+  重开后的序号连续性、过期清理、提交失败回滚、元数据／条目／旧 blob 损坏，旧单 blob 队列
+  在写入与清理时的惰性迁移，以及混合丢弃与出站状态的批量提升和陈旧所有权拒绝；
+  `actor::tests::offline_batch` 验证单提交重放、提交回滚与提交成功后记账的过期指标。
 - **保留预算回归**：`store::retained::tests` 覆盖内存后端的含旧计费、拒绝保留旧值、预算内替换与过期计费复用；
   `store_redb::retained::tests` 对应覆盖写事务内拒绝、`can_set` 读事务一致性，以及重开保留
   超预算存量而不删除。`store_redb::retained::tests::accounting` 还覆盖替换／删除与属性计费、

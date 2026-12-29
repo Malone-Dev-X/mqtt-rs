@@ -3,6 +3,7 @@ use mqtt_proto::properties::Property;
 use std::time::{Duration, Instant};
 
 mod atomicity;
+mod batch;
 mod legacy;
 
 fn queue_message(topic: &str, payload_len: usize) -> Result<Message, Box<dyn std::error::Error>> {

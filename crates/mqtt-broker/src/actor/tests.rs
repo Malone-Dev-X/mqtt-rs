@@ -24,6 +24,8 @@ mod heartbeat;
 mod lifecycle_races;
 mod listeners;
 mod metrics;
+#[cfg(feature = "redb-store")]
+mod offline_batch;
 mod online_recovery;
 mod packet_size;
 mod persistence;

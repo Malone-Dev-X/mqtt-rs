@@ -6,6 +6,7 @@ use std::sync::Arc;
 use bytes::Bytes;
 use mqtt_codec::{properties_from_bytes, properties_to_bytes};
 use mqtt_proto::{PacketId, Publish, QoS, TopicName};
+use mqtt_session::StoredOutbound;
 use redb::{ReadableDatabase, ReadableTable, TableHandle};
 
 use crate::error::{BrokerError, BrokerStoreError};
@@ -246,6 +247,36 @@ impl RedbStore {
         prefix: Option<&str>,
     ) -> StoreResult<Vec<(String, Vec<u8>)>> {
         self.scan_with(definition, prefix, |key, value| Ok((key, value.to_vec())))
+    }
+}
+
+impl RedbStore {
+    /// Snapshot up to `limit` front offline entries for batched replay.
+    pub(crate) fn peek_offline_batch(
+        &self,
+        client_id: &str,
+        limit: usize,
+    ) -> StoreResult<Vec<StoredOffline>> {
+        let transaction = self.db.begin_read().map_err(store_error)?;
+        offline::next_batch(&transaction, client_id, limit)
+    }
+
+    /// Atomically remove consecutive offline entries and persist promoted outbound states.
+    pub(crate) fn promote_offline_batch(
+        &self,
+        client_id: &str,
+        promotions: &[(u64, Option<StoredOutbound>)],
+    ) -> StoreResult<bool> {
+        let promotions = promotions
+            .iter()
+            .map(|(sequence, state)| (*sequence, state.as_ref()))
+            .collect::<Vec<_>>();
+        let transaction = self.begin_write()?;
+        let changed = offline::promote_batch(&transaction, client_id, &promotions)?;
+        if changed {
+            self.commit_write(transaction)?;
+        }
+        Ok(changed)
     }
 }
 

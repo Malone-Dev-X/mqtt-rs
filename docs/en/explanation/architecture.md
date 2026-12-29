@@ -183,7 +183,11 @@ copy payload bytes only for returned messages.
 The built-in redb message store keeps each offline queue entry in its own row with
 per-client metadata (next sequence, count, charged bytes); enqueue, promote and purge
 touch only changed entries, and legacy single-blob queues migrate lazily on the next
-write or purge.
+write or purge. Replay snapshots up to the active send window (at most 64) front
+entries through the bounded off-thread boundary and commits expired or oversized
+discards together with all promoted outbound exchanges in one transaction before
+emitting PUBLISH; memory and custom or replaced stores keep sequential per-entry
+replay.
 The built-in redb tables use a borrowed-slice value wrapper that preserves the legacy
 `Vec<u8>` type name and on-disk encoding, so reads decode values in place without
 reconstructing an owned value copy.
