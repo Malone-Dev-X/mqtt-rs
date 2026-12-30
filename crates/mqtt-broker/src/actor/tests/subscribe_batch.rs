@@ -112,14 +112,27 @@ async fn no_op_unsubscribe_reports_missing_without_snapshot_commit() -> TestResu
         .ok_or("redb recovery store missing")?;
     peer.send(Packet::Subscribe(Subscribe {
         packet_id: PacketId(1),
-        requests: vec![SubRequest {
-            filter: TopicFilter::new("unsub/redb")?,
-            options: SubscribeOptions::new(QoS::AtLeastOnce),
-        }],
+        requests: vec![
+            SubRequest {
+                filter: TopicFilter::new("unsub/redb/a")?,
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            },
+            SubRequest {
+                filter: TopicFilter::new("unsub/redb/b")?,
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            },
+        ],
         props: Properties::new(),
     }))
     .await?;
     assert!(matches!(peer.next().await, Some(Ok(Packet::Suback(_)))));
+    // Persisted snapshot order can differ from a restarted router's traversal order.
+    let mut stored = shared
+        .sessions
+        .load_session("unsub-redb")?
+        .ok_or("missing stored session")?;
+    stored.subscriptions.reverse();
+    shared.sessions.save_session(&stored)?;
     store.reset_commit_count();
     peer.send(Packet::Unsubscribe(mqtt_proto::Unsubscribe {
         packet_id: PacketId(2),
@@ -140,7 +153,10 @@ async fn no_op_unsubscribe_reports_missing_without_snapshot_commit() -> TestResu
     assert_eq!(store.commit_count(), 0);
     peer.send(Packet::Unsubscribe(mqtt_proto::Unsubscribe {
         packet_id: PacketId(3),
-        filters: vec![TopicFilter::new("unsub/redb")?],
+        filters: vec![
+            TopicFilter::new("unsub/redb/a")?,
+            TopicFilter::new("unsub/redb/b")?,
+        ],
         props: Properties::new(),
     }))
     .await?;
@@ -152,7 +168,7 @@ async fn no_op_unsubscribe_reports_missing_without_snapshot_commit() -> TestResu
             .iter()
             .map(|entry| entry.reason)
             .collect::<Vec<_>>(),
-        vec![ReasonCode::Success]
+        vec![ReasonCode::Success, ReasonCode::Success]
     );
     assert_eq!(store.commit_count(), 1);
     assert!(

@@ -1,9 +1,10 @@
 //! Persistent-session takeover, subscription recovery, and disconnect snapshots.
 
 use mqtt_proto::ProtocolVersion;
-use mqtt_proto::packet::Connect;
+use mqtt_proto::packet::{Connect, SubscribeOptions};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
 use mqtt_router::SubscribeEntry;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 use tracing::info;
 
@@ -207,14 +208,17 @@ pub(super) async fn snapshot_subscriptions(
         .await?
     {
         let subscriptions = shared.router.client_subscriptions(&client_id);
+        let current: HashMap<&str, SubscribeOptions> = subscriptions
+            .iter()
+            .map(|request| (request.filter.as_str(), request.options))
+            .collect();
+        let mut stored_filters = HashSet::with_capacity(stored.subscriptions.len());
         let unchanged = stored.subscriptions.len() == subscriptions.len()
-            && stored
-                .subscriptions
-                .iter()
-                .zip(&subscriptions)
-                .all(|(stored, current)| {
-                    stored.filter == current.filter && stored.options == current.options
-                });
+            && current.len() == subscriptions.len()
+            && stored.subscriptions.iter().all(|request| {
+                let filter = request.filter.as_str();
+                stored_filters.insert(filter) && current.get(filter) == Some(&request.options)
+            });
         if unchanged {
             return Ok(());
         }
