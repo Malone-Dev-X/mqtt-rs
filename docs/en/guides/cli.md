@@ -146,7 +146,9 @@ mqtt pub <TOPIC> [PAYLOAD] [--qos N] [--retain] [--stdin|--file F]
 
 ### `sub`
 
-`sub` restores filters after reconnect within its original timeout. A closed event stream exits with code 3.
+`sub` restores filters after reconnect within its original timeout. It keeps draining client
+events while SUBACK waits are pending, so retained bursts larger than the client event queue
+do not stall subscription setup. A closed event stream exits with code 3.
 Subscription rejection exits with code 4.
 
 Accepts several filters; options include `--qos`, `--count N` (exit after N

@@ -1,5 +1,8 @@
 //! Subscribe and write received messages to stdout.
 
+use std::future::Future;
+use std::pin::Pin;
+
 use clap::Args;
 use mqtt_client::{Client, ClientEvent};
 use mqtt_proto::QoS;
@@ -9,6 +12,13 @@ use crate::error::{CliError, from_client};
 use crate::format::{Format, encode_payload};
 use crate::style::{color_qos_label, color_retain, color_topic};
 use crate::topic::{parse_filter, parse_qos};
+
+type SubscriptionFuture<'a> = Pin<Box<dyn Future<Output = Result<(), CliError>> + 'a>>;
+
+enum Step {
+    Subscribed(Result<(), CliError>),
+    Event(Option<ClientEvent>),
+}
 
 /// Subscription arguments.
 #[derive(Debug, Args)]
@@ -68,40 +78,72 @@ pub async fn run(args: &SubArgs, connection: &ClientConnection) -> Result<(), Cl
     for f in &filters {
         parse_filter(f)?;
     }
-    subscribe_all(&client, &filters, qos).await?;
-
-    let deadline = args
-        .timeout
-        .map(|s| tokio::time::Instant::now() + tokio::time::Duration::from_secs(s));
+    // Drain events while SUBACK is pending: the broker may send retained messages
+    // first, and a full client event queue would otherwise block the engine.
+    let mut subscription: Option<SubscriptionFuture<'_>> =
+        Some(Box::pin(subscribe_all(&client, &filters, qos)));
+    let mut deadline: Option<tokio::time::Instant> = None;
+    let mut subscribed = false;
     let mut received = 0usize;
     loop {
-        let next = next_message(&client, &mut events, &filters, qos);
-        let m = if let Some(d) = deadline {
+        let next = async {
+            tokio::select! {
+                result = async {
+                    match subscription.as_mut() {
+                        Some(future) => future.await,
+                        None => std::future::pending().await,
+                    }
+                } => Step::Subscribed(result),
+                event = events.recv() => Step::Event(event),
+            }
+        };
+        let step = if let Some(d) = deadline {
             if tokio::time::Instant::now() >= d {
                 break;
             }
             match tokio::time::timeout_at(d, next).await {
-                Ok(event) => event?,
+                Ok(step) => step,
                 Err(_) => break,
             }
         } else {
-            next.await?
+            next.await
         };
-        let line = format!(
-            "{} {} {}",
-            color_topic(m.topic.as_str()),
-            render(&m.payload, &fmt),
-            meta(m.qos, m.retain)
-        );
-        if !crate::output::emit_line(&line)? {
-            // A closed output pipe ends the command without panicking.
-            break;
-        }
-        received += 1;
-        if let Some(n) = args.count
-            && received >= n
-        {
-            break;
+        match step {
+            Step::Subscribed(result) => {
+                subscription = None;
+                result?;
+                if !subscribed {
+                    subscribed = true;
+                    deadline = args
+                        .timeout
+                        .map(|s| tokio::time::Instant::now() + tokio::time::Duration::from_secs(s));
+                }
+            }
+            Step::Event(Some(ClientEvent::Message(m))) => {
+                let line = format!(
+                    "{} {} {}",
+                    color_topic(m.topic.as_str()),
+                    render(&m.payload, &fmt),
+                    meta(m.qos, m.retain)
+                );
+                if !crate::output::emit_line(&line)? {
+                    // A closed output pipe ends the command without panicking.
+                    break;
+                }
+                received += 1;
+                if args.count.is_some_and(|n| received >= n) {
+                    break;
+                }
+            }
+            Step::Event(Some(ClientEvent::Connected)) => {
+                // Clean sessions lose all filters on disconnect; restore them while
+                // continuing to drain events.
+                subscription = Some(Box::pin(subscribe_all(&client, &filters, qos)));
+            }
+            Step::Event(Some(_)) => {}
+            Step::Event(None) => {
+                return Err(CliError::Connect(crate::i18n::t("cli-channel-closed")));
+            }
         }
     }
     let _ = client.disconnect().await;
