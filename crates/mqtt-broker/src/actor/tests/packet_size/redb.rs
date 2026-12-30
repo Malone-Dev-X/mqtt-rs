@@ -93,3 +93,49 @@ async fn size_discards_and_fitting_completion_survive_redb_restart()
     std::fs::remove_file(path)?;
     Ok(())
 }
+
+#[tokio::test]
+async fn oversized_restored_outbound_records_clear_in_one_commit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "mqtt-oversized-exchanges-{}-{unique}.redb",
+        std::process::id()
+    ));
+    let shared = shared_with_backend(BrokerConfig {
+        store_backend: StoreBackend::Redb(path.clone()),
+        ..BrokerConfig::default()
+    })?;
+    for (id, size) in [(10, 64), (11, 64), (3, 1)] {
+        shared.messages.put_outbound_state(
+            "size",
+            &StoredOutbound {
+                publish: Publish::new(
+                    TopicName::new("t")?,
+                    Bytes::from(vec![0; size]),
+                    QoS::AtLeastOnce,
+                )
+                .packet_id(Some(PacketId(id))),
+                phase: OutboundPhase::AwaitingPuback,
+                sequence: u64::from(id),
+            },
+        )?;
+    }
+    let store = shared
+        .recovery_db()
+        .cloned()
+        .ok_or("redb recovery store missing")?;
+    store.reset_commit_count();
+    let mut session = Session::new(SessionConfig::new(SessionRole::Server).max_packet_size(16));
+    super::super::super::persistence::restore_exchanges(&shared, "size", &mut session).await?;
+    assert_eq!(store.commit_count(), 1);
+    let remaining = shared.messages.list_outbound_state("size")?;
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].publish.packet_id, Some(PacketId(3)));
+    assert_eq!(session.outbound_inflight(), 1);
+    drop(shared);
+    let _ = std::fs::remove_file(path);
+    Ok(())
+}

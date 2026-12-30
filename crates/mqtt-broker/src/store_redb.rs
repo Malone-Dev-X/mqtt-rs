@@ -60,6 +60,27 @@ fn prefix_client(client_id: &str) -> String {
     format!("{}\0{}\0", client_id.len(), client_id)
 }
 
+fn remove_prefix(
+    transaction: &redb::WriteTransaction,
+    definition: TableDef,
+    prefix: &str,
+) -> StoreResult<usize> {
+    let mut table = transaction.open_table(definition).map_err(store_error)?;
+    let keys = table
+        .range(prefix.to_owned()..)
+        .map_err(store_error)?
+        .map(|row| row.map(|(key, _)| key.value()).map_err(store_error))
+        .take_while(|key| {
+            key.as_ref().is_err() || key.as_ref().is_ok_and(|key| key.starts_with(prefix))
+        })
+        .collect::<StoreResult<Vec<_>>>()?;
+    let removed = keys.len();
+    for key in keys {
+        table.remove(key).map_err(store_error)?;
+    }
+    Ok(removed)
+}
+
 /// Shared redb database handle with transactional table helpers.
 #[derive(Clone)]
 pub struct RedbStore {

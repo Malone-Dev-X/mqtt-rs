@@ -83,18 +83,7 @@ impl RedbStore {
         offline::remove_queue(transaction, client_id)?;
         let prefix = prefix_client(client_id);
         for definition in [INBOUND, OUTBOUND] {
-            let mut table = transaction.open_table(definition).map_err(store_error)?;
-            let keys = table
-                .range(prefix.clone()..)
-                .map_err(store_error)?
-                .map(|row| row.map(|(key, _)| key.value()).map_err(store_error))
-                .take_while(|key| {
-                    key.as_ref().is_err() || key.as_ref().is_ok_and(|key| key.starts_with(&prefix))
-                })
-                .collect::<StoreResult<Vec<_>>>()?;
-            for key in keys {
-                table.remove(key).map_err(store_error)?;
-            }
+            remove_prefix(transaction, definition, &prefix)?;
         }
         Ok(true)
     }

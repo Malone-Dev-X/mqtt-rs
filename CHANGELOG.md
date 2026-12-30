@@ -169,6 +169,13 @@ This is the first release candidate; no public release tag has been created.
   that batch together before emitting its PUBLISH frames. Retained order, expiry,
   packet-size drops, Retain Handling and SUBACK ordering remain unchanged.
 
+### Redb exchange cleanup
+
+- Built-in redb clears selected restored oversized outbound exchanges and all
+  client-scoped inbound/outbound exchange rows in a single write transaction instead
+  of one commit per packet ID. Empty bulk clears skip commits, and a failed commit
+  rolls back the whole batch.
+
 ### Redb borrowed-slice reads
 
 - The built-in redb backend uses a borrowed byte-slice value wrapper that preserves the

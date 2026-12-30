@@ -3,6 +3,7 @@ use mqtt_proto::Message;
 use mqtt_session::{OutboundPhase, StoredOutbound};
 
 mod backend;
+mod exchanges;
 #[cfg(target_os = "linux")]
 mod filesystem;
 mod lifecycle;

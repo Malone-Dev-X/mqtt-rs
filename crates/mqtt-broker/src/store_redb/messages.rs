@@ -1,6 +1,43 @@
 use super::*;
 use mqtt_session::StoredOutbound;
 
+impl RedbStore {
+    /// Delete selected outbound exchanges for one client in a single transaction.
+    pub(crate) fn clear_outbound_batch(
+        &self,
+        client_id: &str,
+        packet_ids: &[u16],
+    ) -> StoreResult<()> {
+        if packet_ids.is_empty() {
+            return Ok(());
+        }
+        let transaction = self.begin_write()?;
+        {
+            let mut table = transaction.open_table(OUTBOUND).map_err(store_error)?;
+            for &packet_id in packet_ids {
+                let _ = table
+                    .remove(key_client_pid(client_id, packet_id))
+                    .map_err(store_error)?;
+            }
+        }
+        self.commit_write(transaction)
+    }
+
+    /// Delete all inbound and outbound exchanges for one client in a single transaction.
+    pub(crate) fn clear_exchanges(&self, client_id: &str) -> StoreResult<()> {
+        let transaction = self.begin_write()?;
+        let prefix = prefix_client(client_id);
+        let mut removed = false;
+        for definition in [INBOUND, OUTBOUND] {
+            removed |= remove_prefix(&transaction, definition, &prefix)? > 0;
+        }
+        if removed {
+            self.commit_write(transaction)?;
+        }
+        Ok(())
+    }
+}
+
 impl MessageStore for RedbMessageStore {
     fn enqueue_recovered(
         &self,
