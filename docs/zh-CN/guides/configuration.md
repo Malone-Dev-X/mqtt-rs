@@ -86,7 +86,7 @@ require_auth = true
 | `will_outbox_max_bytes` | `67108864` | 全局遗嘱通知 outbox 字节上限（仅 redb）。 |
 | `retained_max_entries` | `10000` | 全局保留主题预算；0 表示关闭此维度限制。 |
 | `retained_max_bytes` | `67108864` | 全局保留数据字节预算；0 表示关闭此维度限制。 |
-| `overflow_policy` | `"disconnect"` | 慢消费者策略：`"disconnect"`、`"drop_new"` 或 `"drop_old"`。 |
+| `overflow_policy` | `"disconnect"` | 慢消费者策略：`"disconnect"`、`"drop_new"` 或 `"drop_old"`（在线／存储队列淘汰最旧投递；单条超限消息仍拒绝）。 |
 | `connect_timeout` | `{ secs = 10, nanos = 0 }` | 从接受到准入（含认证）的时间预算。 |
 | `max_packet_size` | `1048576` | 入站完整 MQTT 报文最大字节数（默认 1 MiB）；必须大于 0。限制初始 CONNECT／认证及后续报文，并在 MQTT 5 CONNACK 中声明。 |
 | `receive_maximum` | `64` | 本端 MQTT 5 Receive Maximum；必须大于 0。 |

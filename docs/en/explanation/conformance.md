@@ -144,6 +144,7 @@ and `delete_will` for durable recovery.
 | Persistent-session offline replay | `offline_queue_replayed_on_reconnect` (A26) | Covered |
 | Offline byte cap | `offline_queue_byte_cap_enforced`, 50B cap / two enqueues (§7/A2) | Covered |
 | Offline DropOld removes oldest | `offline_dropold_keeps_newest`, VecDeque `pop_front` (ADR-0007/0011) | Covered |
+| Online DropOld removes oldest | `routing_evicts_oldest_online_delivery_under_drop_old`, `registry::delivery_queue` entry/byte eviction tests | Covered |
 | Abnormal close publishes Will; normal close suppresses | `will_published_on_abnormal_close` (A25) | Covered |
 | `max_subscriptions` enforcement | `subscription_cap_denies_new_filter`: cap=2 rejects third new filter with SUBACK `UnspecifiedError`, same-filter renewal allowed (§7/A2) | Covered |
 | `max_clients` enforcement | `max_clients_rejects_new_connection`: cap=1 rejects second with CONNACK `ServerUnavailable` + EOF (§7/A2) | Covered |
@@ -159,9 +160,10 @@ ACL rejection. Tests: `connect_rejected_by_authenticator_closes_v5`,
 `publish_qos0_with_packet_id_still_encodes`. Subscription and client caps were previously
 validated only as positive; the actor now enforces them on subscribe and registration.
 
-**Enhanced authentication, offline DropOld, and WS listeners:** custom authenticators cover
+**Enhanced authentication, DropOld, and WS listeners:** custom authenticators cover
 Continue/Reject and the AUTH codec/proto fixes above. Offline DropOld uses real `VecDeque`
-eviction; the online mpsc path still degrades DropOld to DropNew (ADR-0007). WS/WSS
+eviction; online delivery queues use policy-aware oldest-entry eviction without
+degrading to drop-new. WS/WSS
 `Listener`, `accept_ws_mqtt`, and generic `WsByteStream` are wired into the CLI broker
 (`ws_listen_serves`, `ws_broker_roundtrip`, ADR-0010). Cross-broker interop,
 reference-hardware SLOs, cross-platform wheels, and local `llvm-cov`/`cargo-deny`/`fuzz`/24h-soak

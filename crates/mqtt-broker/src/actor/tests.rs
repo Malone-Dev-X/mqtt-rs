@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 mod actions;
 mod actions_batch;
 mod capacity;
+mod delivery_drop_old;
 mod durable_queue;
 mod heartbeat;
 mod lifecycle_races;

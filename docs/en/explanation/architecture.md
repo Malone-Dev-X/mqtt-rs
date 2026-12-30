@@ -158,8 +158,9 @@ Each connection actor polls inbound packets and a **bounded** delivery channel
 - Outbound: persistent subscribers' QoS 1/2 deliveries enter the bounded message
   store before publisher acknowledgment, including while online. Channel entries
   only wake replay; atomic promotion transfers ownership to the outbound exchange.
-  Other deliveries use the bounded channel. Policies are `drop_new`, `drop_old`,
-  and **`disconnect` (default)**; the stored queue evicts the oldest under `drop_old`.
+  Other deliveries use the bounded delivery queue. Policies are `drop_new`, `drop_old`,
+  and **`disconnect` (default)**; both the online delivery queue and the stored queue
+  evict the oldest entry under `drop_old`, while a single oversized message is rejected.
 - Slow consumers: full queues disconnect/count according to policy via `slow_consumer_disconnects`.
 
 ### Pluggable storage

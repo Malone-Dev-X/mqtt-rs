@@ -133,6 +133,7 @@ status: new
 | 持久会话离线队列 + 重放 | `offline_queue_replayed_on_reconnect`（integration，A26） | 已覆盖 |
 | 离线队列字节上限 | `offline_queue_byte_cap_enforced`（cap 50B 入队 2 条，§7/A2） | 已覆盖 |
 | 离线真 DropOld（选择性丢最旧） | `offline_dropold_keeps_newest`（`VecDeque` 满时丢队首保留最新，ADR-0007/0011） | 已覆盖 |
+| 在线 DropOld（选择性丢最旧） | `routing_evicts_oldest_online_delivery_under_drop_old`、`registry::delivery_queue` 条目／字节淘汰测试 | 已覆盖 |
 | 遗嘱异常断开触发 / 正常抑制 | `will_published_on_abnormal_close`（integration，A25） | 已覆盖 |
 | 每会话订阅上限 `max_subscriptions`（新过滤器达上限拒） | `subscription_cap_denies_new_filter`（cap=2：第 3 个新过滤器 SUBACK `UnspecifiedError`、同过滤器重订阅不受限，§7/A2 资源上限真实强制） | 已覆盖 |
 | 每 broker 并发客户端上限 `max_clients`（达上限拒连） | `max_clients_rejects_new_connection`（cap=1：第 2 连接 CONNACK `ServerUnavailable` + EOF，§7/A2 资源上限真实强制） | 已覆盖 |
@@ -155,8 +156,8 @@ status: new
 >   `enhanced_auth_reject_closes_connection` 使用自定义 `Authenticator` 覆盖 `auth_challenge` 的
 >   Continue/Reject 分支，并修复 codec `encode_auth` 空属性段漏写 0x00、proto `validate_for(Auth)`
 >   漏 0x8C 两个缺陷。
-> - **离线 DropOld**：离线队列改用 `VecDeque`，`pop_front` 丢弃最旧消息并保留最新消息
->   （在线 mpsc 路径仍退化为 DropNew，ADR-0007 记录该边界）。
+> - **DropOld**：离线队列使用 `VecDeque` 丢弃最旧消息；在线投递队列同样按策略淘汰最旧条目，
+>   不再退化为 DropNew。
 > - **WS 服务端监听**：`transport::Listener::Ws/Wss`、`accept_ws_mqtt`（校验 `mqtt` 子协议）与泛型
 >   `WsByteStream` 接入 CLI broker（`ws_listen_serves` / `ws_broker_roundtrip`，ADR-0010）。
 > - 当时未验证项：跨 broker 互操作、SLO 压测、跨平台 wheel，以及仅接入 CI 的

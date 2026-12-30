@@ -2405,11 +2405,11 @@
       "id": "mqtt_broker::ConnectionHandle",
       "name": "ConnectionHandle",
       "source": "crates/mqtt-broker/src/registry/connection.rs",
-      "en": "Registry handle with a command sender, principal and persistent-session flag; internally retains the connection version and outbound packet limit so recipient-size rejection precedes queue overflow policies.",
-      "zh-CN": "注册表连接句柄，保存命令发送端、主体与持久会话标志；内部保留连接版本及发送报文上限，让接收方长度拒绝先于队列溢出策略执行。",
-      "signature_sha256": "b8aa16e04ad3da4f16e0da22cf7b36f2119b3004693b0153f395f65d213c9b32",
-      "source_sha256": "0290e6a3242260540b6372df74b9e99aff1f5cedab18bb3a1e29c28a9ebec65a",
-      "translation_sha256": "cba8ce925368cb74dc1d90be44b1795e384229656fe95360ff5da3ddc414a55f"
+      "en": "Registry handle with a command sender, principal and persistent-session flag; internally retains the connection version, outbound packet limit and policy-aware online delivery queue so recipient-size rejection precedes overflow policies.",
+      "zh-CN": "注册表连接句柄，保存命令发送端、主体与持久会话标志；内部保留连接版本、发送报文上限及感知溢出策略的在线投递队列，让接收方长度拒绝先于队列溢出策略执行。",
+      "signature_sha256": "08f577d7a821240ff719a48d2b37271c5bd542e5739d69f4098c143510f53d3b",
+      "source_sha256": "ddd7d4c70234ee824e9b173bc17398f86368214abdba138f2845ca523e3db02d",
+      "translation_sha256": "89dd8f36e4b259f69097e80bb7bbb3063f7e4bb649745d17c7679c40a2375c65"
     },
     {
       "id": "mqtt_broker::InMemoryMessageStore",

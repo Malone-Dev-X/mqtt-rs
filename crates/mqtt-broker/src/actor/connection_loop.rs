@@ -20,7 +20,7 @@ use super::subscriptions::{handle_subscribe, handle_unsubscribe};
 use crate::auth::{Acl, Identity};
 use crate::broker_shared::BrokerShared;
 use crate::error::BrokerError;
-use crate::registry::ConnCmd;
+use crate::registry::{ConnCmd, DeliveryConsumer, QueuedPublish};
 mod commands;
 mod disconnect;
 mod inbound;
@@ -62,6 +62,7 @@ pub(super) async fn actor_loop<R, W>(
     write: &mut FramedWrite<W, MqttCodec>,
     session: Session,
     mut cmd_rx: mpsc::Receiver<ConnCmd>,
+    deliveries: DeliveryConsumer,
     context: ConnectionContext<'_>,
 ) -> Result<ConnEnd, BrokerError>
 where
@@ -124,6 +125,10 @@ where
                 }
             }
             cmd = cmd_rx.recv(), if can_send => state.handle_command(cmd, write).await?,
+            delivery = deliveries.recv(), if can_send => match delivery {
+                Some(queued) => state.handle_delivery(queued, write).await?,
+                None => state.closed = true,
+            },
             _ = tick.tick() => state.handle_tick(write).await?,
         }
     }

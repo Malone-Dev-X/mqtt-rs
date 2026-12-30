@@ -86,7 +86,7 @@ require_auth = true
 | `will_outbox_max_bytes` | `67108864` | Global Will notification outbox bytes (redb only). |
 | `retained_max_entries` | `10000` | Global retained-topic budget; 0 disables this dimension. |
 | `retained_max_bytes` | `67108864` | Global retained data-byte budget; 0 disables this dimension. |
-| `overflow_policy` | `"disconnect"` | Slow-consumer policy: `"disconnect"`, `"drop_new"`, or `"drop_old"`. |
+| `overflow_policy` | `"disconnect"` | Slow-consumer policy: `"disconnect"`, `"drop_new"`, or `"drop_old"` (oldest online/stored delivery evicted; a single oversized message is rejected). |
 | `connect_timeout` | `{ secs = 10, nanos = 0 }` | Accept-to-admission budget including authentication. |
 | `max_packet_size` | `1048576` | Maximum complete inbound MQTT packet size in bytes (default 1 MiB); must be positive. Bounds initial CONNECT/authentication and subsequent packets and is advertised in MQTT 5 CONNACK. |
 | `receive_maximum` | `64` | Local MQTT 5 Receive Maximum; must be positive. |

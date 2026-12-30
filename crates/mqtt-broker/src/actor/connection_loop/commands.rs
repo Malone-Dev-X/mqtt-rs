@@ -27,19 +27,7 @@ impl ActorState<'_> {
                     let _ = (key, generation, version);
                 }
             }
-            Some(ConnCmd::Deliver(rp)) => {
-                if rp.expiry.is_some_and(|at| at <= Instant::now()) {
-                    return Ok(());
-                }
-                let rp = rp.into_publish();
-                let now = Instant::now();
-                if self.session.validate_outbound(&rp.msg).is_err() {
-                    crate::metrics::incr_counter("mqtt_packet_too_large_dropped_total", &[]);
-                    return Ok(());
-                }
-                self.handle_session_packet(Event::Send(rp.msg), now, write)
-                    .await?;
-            }
+            Some(ConnCmd::Deliver(queued)) => self.handle_delivery(queued, write).await?,
             Some(ConnCmd::Disconnect(_reason)) => {
                 // Session takeover or a slow consumer is abnormal and triggers the Will (ADR-0004/0007).
                 self.end = ConnEnd::Abnormal;
@@ -62,5 +50,26 @@ impl ActorState<'_> {
             None => self.closed = true,
         }
         Ok(())
+    }
+
+    pub(super) async fn handle_delivery<W>(
+        &mut self,
+        queued: QueuedPublish,
+        write: &mut FramedWrite<W, MqttCodec>,
+    ) -> Result<(), BrokerError>
+    where
+        W: tokio::io::AsyncWrite + Unpin,
+    {
+        if queued.expiry.is_some_and(|at| at <= Instant::now()) {
+            return Ok(());
+        }
+        let rp = queued.into_publish();
+        let now = Instant::now();
+        if self.session.validate_outbound(&rp.msg).is_err() {
+            crate::metrics::incr_counter("mqtt_packet_too_large_dropped_total", &[]);
+            return Ok(());
+        }
+        self.handle_session_packet(Event::Send(rp.msg), now, write)
+            .await
     }
 }

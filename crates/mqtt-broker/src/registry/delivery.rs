@@ -2,6 +2,22 @@
 
 use crate::deliver::RoutedPublish;
 
+/// Byte charge for one queued online delivery, matching the post-routing queue budget.
+pub(crate) fn queued_bytes(publish: &RoutedPublish) -> Option<usize> {
+    Some(
+        publish
+            .msg
+            .buffered_size()
+            .saturating_add(publish.client_id.len())
+            .saturating_add(
+                publish
+                    .sub_ids
+                    .len()
+                    .saturating_mul(core::mem::size_of::<u32>()),
+            ),
+    )
+}
+
 #[derive(Debug)]
 /// Publication awaiting a connection actor, owning its byte and metric charges.
 pub struct QueuedPublish {

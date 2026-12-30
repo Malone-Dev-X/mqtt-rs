@@ -7,10 +7,12 @@ use tokio::sync::mpsc;
 mod admission;
 mod connection;
 mod delivery;
+mod delivery_queue;
 pub(crate) use admission::AdmissionLease;
 pub use connection::ConnectionHandle;
 pub(crate) use connection::{ConnectionClose, DeliveryRefusal};
 pub use delivery::QueuedPublish;
+pub(crate) use delivery_queue::{DeliveryConsumer, DeliveryQueue};
 
 /// Broker commands for connection Actors (bounded channel).
 #[derive(Debug)]
