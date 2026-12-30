@@ -115,75 +115,31 @@ This is the first release candidate; no public release tag has been created.
 - Python publication callbacks run serially on an independent worker. Callback
   slot locks are released before Python code runs, allowing callback replacement.
 
-### Durable publication batching
+### Redb persistence and batching
 
-- The built-in redb broker commits one publication phase's retained update, persistent
-  and offline recipient queue writes, and exchange records in a single redb transaction
-  before PUBACK/PUBREC/PUBCOMP. QoS 1 inbound journaling and clearing share that
-  transaction; QoS 2 PUBLISH and PUBREL each commit once.
-- Per-recipient offline quota refusal still drops only that recipient; required retained
-  quota refusal rolls back the phase, while Will retention refusal skips only the
-  retained write. Memory stores and custom or replaced store handles keep sequential
-  trait-call semantics, and batch failures increment `mqtt_store_errors_total` once at
-  the batch boundary.
-- Add `--subscribers` and `--online-subscribers` to `scripts/persistent_ack.py` for
-  multi-receiver redb acknowledgment and replay probes.
-
-### Retained quota accounting
-
-- The built-in redb retained store maintains transactional entry/byte usage metadata
-  instead of scanning every retained record for each quota check or write. Missing
-  metadata is backfilled from a scan on open or first write, raw retained table writes
-  invalidate it, and `matching`/`list` still scan all records; replacement, quota
-  refusal and legacy data behavior remain unchanged.
-- Retained redb reads validate encoded records through a borrowed payload view:
-  quota checks, expiry purges, usage backfill and unmatched `matching` candidates avoid
-  copying payload bytes, while `matching` still validates every record and only
-  materializes returned messages.
-
-### Persistent offline queue storage
-
-- The built-in redb message store keeps each offline queue entry in its own
-  `offline_entries` record with per-client metadata (next sequence, count, charged
-  bytes) instead of decoding and re-encoding the whole queue on enqueue, promote or
-  expiry purge. Legacy single-blob queues remain readable and migrate lazily on the
-  next write or purge; entry/byte budgets, DropOld eviction, sequence/expiry behavior,
-  corruption reporting and atomic commits are preserved.
-- Built-in redb offline replay snapshots up to the active send window (at most 64)
-  front entries and commits expired or oversized discards together with all promoted
-  outbound exchanges in one transaction before emitting PUBLISH. Expired and
-  oversized counters increment only after that commit; memory and custom or replaced
-  stores keep sequential per-entry replay. `Session::send_available()` reports the
-  remaining outbound publish quota for the active connection.
-- Built-in redb expiry sweeps batch up to 64 expired retained entries or offline
-  client queues per write transaction and skip committing batches that removed
-  nothing. Candidates are rechecked inside the write transaction so replacements and
-  concurrent queue updates survive; a failed commit rolls back the whole batch.
-
-### Subscription delivery batching
-
-- A SUBSCRIBE packet with multiple accepted filters snapshots the persistent
-  session's route set once before retained delivery instead of once per filter.
-- Retained subscription delivery handles up to 64 matched messages per action batch,
-  allowing the built-in redb backend to commit all promoted outbound exchanges in
-  that batch together before emitting its PUBLISH frames. Retained order, expiry,
-  packet-size drops, Retain Handling and SUBACK ordering remain unchanged.
-
-### Redb exchange cleanup
-
-- Built-in redb clears selected restored oversized outbound exchanges and all
-  client-scoped inbound/outbound exchange rows in a single write transaction instead
-  of one commit per packet ID. Empty bulk clears skip commits, and a failed commit
-  rolls back the whole batch.
-
-### Redb borrowed-slice reads
-
-- The built-in redb backend uses a borrowed byte-slice value wrapper that preserves the
-  legacy `Vec<u8>` table type name and on-disk encoding while decoding values in place
-  instead of reconstructing an owned value on every read. Retained matching/get/quota
-  reads, offline replay/enqueue, session recovery, notifications and outbound listings
-  decode directly from borrowed slices; existing databases, store traits and public APIs
-  remain compatible.
+- With the built-in redb store active and unreplaced, one action phase commits its
+  durable effects in a single transaction before dependent protocol output: retained
+  updates, persistent/offline recipient queue writes and inbound/outbound exchange
+  records. QoS 1 inbound journaling and clearing, and QoS 2 PUBLISH and PUBREL, commit
+  once per phase; per-recipient quota refusal stays isolated, required retained refusal
+  rolls back the phase, and a Will skips only the retained write. Memory stores and
+  custom or replaced handles keep sequential trait-call semantics, and batch failures
+  count once in `mqtt_store_errors_total`.
+- Retained quota checks use transactional entry/byte metadata, with legacy backfill on
+  open or first write and invalidation on raw retained writes; `matching`/`list` still
+  validate all records, and retained reads copy payload bytes only for returned
+  messages. Offline queues keep one row per entry plus per-client sequence/count/byte
+  metadata, migrating legacy single-blob queues lazily on write or purge.
+- Replay, expiry sweeps, subscription route snapshots, retained delivery and exchange
+  cleanup use bounded transactional batches (at most 64 entries/messages/clients per
+  batch or the active send window) and skip commits when nothing changed. Candidates
+  are revalidated inside write transactions so concurrent replacements and queue
+  updates survive; failed commits roll back the batch. `Session::send_available()`
+  exposes remaining outbound publish quota for replay batching.
+- The built-in redb value wrapper preserves the legacy `Vec<u8>` type name and on-disk
+  encoding, so existing databases remain readable. `scripts/persistent_ack.py` adds
+  `--subscribers` and `--online-subscribers` for multi-receiver redb acknowledgment
+  and replay probes.
 
 ### Protocol and broker hardening
 
