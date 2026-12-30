@@ -157,29 +157,23 @@ pub(super) async fn handle_unsubscribe(
     unsub: Unsubscribe,
     write: &mut FramedWrite<impl tokio::io::AsyncWrite + Unpin, MqttCodec>,
 ) -> Result<(), BrokerError> {
-    let mut changed = false;
-    let entries = unsub
-        .filters
-        .iter()
-        .map(|f| {
-            // Unsubscribe using the same parsed filter and group key as registration.
-            let removed = match split_shared_filter(f.as_str()) {
-                Some((eff, group)) => shared.router.unsubscribe(&eff, client_id, Some(&group)),
-                None => shared.router.unsubscribe(f, client_id, None),
-            };
-            changed |= removed;
-            let reason = if version == mqtt_proto::ProtocolVersion::V5 && !removed {
-                ReasonCode::NoSubscriptionExisted
-            } else {
-                ReasonCode::Success
-            };
-            UnsubackReason { reason }
-        })
-        .collect();
-    // No-op unsubscriptions leave the session snapshot unchanged; skip the store write.
-    if changed {
-        snapshot_subscriptions(shared, client_id).await?;
+    let mut entries = Vec::with_capacity(unsub.filters.len());
+    for f in &unsub.filters {
+        // Unsubscribe using the same parsed filter and group key as registration.
+        let removed = match split_shared_filter(f.as_str()) {
+            Some((eff, group)) => shared.router.unsubscribe(&eff, client_id, Some(&group)),
+            None => shared.router.unsubscribe(f, client_id, None),
+        };
+        let reason = if version == mqtt_proto::ProtocolVersion::V5 && !removed {
+            ReasonCode::NoSubscriptionExisted
+        } else {
+            ReasonCode::Success
+        };
+        entries.push(UnsubackReason { reason });
     }
+    // Reconcile stale snapshots (for example filters filtered out by ACL restore);
+    // snapshot_subscriptions skips the store write when stored state already matches.
+    snapshot_subscriptions(shared, client_id).await?;
     send_packet(
         write,
         Packet::Unsuback(Unsuback {
