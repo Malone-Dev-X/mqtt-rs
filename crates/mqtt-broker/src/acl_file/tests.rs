@@ -463,6 +463,32 @@ fn group_grants_merge_with_principal_and_deny_wins() {
 }
 
 #[test]
+fn duplicate_group_memberships_are_idempotent() {
+    let acl = load_policy(
+        r#"{
+            "groups":[{"group":"ops","publish":["shared/#"],"subscribe":["shared/#"],"deny_publish":["shared/secret/#"],"deny_subscribe":["shared/secret/#"]}]
+        }"#,
+    );
+    let identity = with_groups("bob", &["ops", "ops", "other"]);
+    assert_eq!(
+        acl.allow_publish(&identity, "shared/public"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_publish(&identity, "shared/secret/a"),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_subscribe(&identity, "shared/public/+"),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_subscribe(&identity, "shared/secret/+"),
+        AclDecision::Deny
+    );
+}
+
+#[test]
 fn group_rules_require_known_identity_or_known_group() {
     let acl = load_policy(
         r#"{"groups":[{"group":"ops","publish":["shared/#"],"subscribe":["shared/#"]}]}"#,
