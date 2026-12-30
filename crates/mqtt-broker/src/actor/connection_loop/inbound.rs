@@ -73,12 +73,15 @@ impl ActorState<'_> {
     {
         // Ingress rate limit: drop over-budget PUBLISH (fire-and-forget).
         let per_conn_ok = self.per_conn_limiter.try_acquire(now);
-        let global_ok = self
-            .shared
-            .publish_rate_limiter
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .try_acquire(now);
+        let global_ok = if self.shared.config.publish_rate_limit_global.unwrap_or(0) == 0 {
+            true
+        } else {
+            self.shared
+                .publish_rate_limiter
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .try_acquire(now)
+        };
         if !(per_conn_ok && global_ok) {
             crate::metrics::publish_rate_limited(per_conn_ok);
             // No delivery, no ack: the sender retransmits (QoS1/2) or
