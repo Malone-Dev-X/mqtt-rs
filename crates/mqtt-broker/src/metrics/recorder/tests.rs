@@ -64,6 +64,18 @@ fn prometheus_output_has_types_labels_escaping_and_histogram_summary() {
 }
 
 #[test]
+fn repeated_registration_reuses_series_for_reordered_labels() {
+    let recorder = SnapshotRecorder::new();
+    metrics::with_local_recorder(&recorder, || {
+        metrics::counter!("mqtt_repeat_total", "z" => "1", "a" => "2").increment(2);
+        metrics::counter!("mqtt_repeat_total", "a" => "2", "z" => "1").increment(3);
+    });
+    let snapshot = recorder.snapshot();
+    assert_eq!(snapshot.len(), 1);
+    assert_eq!(snapshot["mqtt_repeat_total{a=\"2\",z=\"1\"}"].counter, 5);
+}
+
+#[test]
 fn fresh_recorder_is_empty() {
     assert!(SnapshotRecorder::new().snapshot().is_empty());
     assert!(SnapshotRecorder::new().render_prometheus().is_empty());

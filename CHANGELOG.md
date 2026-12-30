@@ -171,6 +171,10 @@ This is the first release candidate; no public release tag has been created.
   instead of logging a no-op reload; only authentication, ACL, and TLS policy changes apply.
 - Handle Unix `SIGTERM` alongside `SIGINT` in the CLI broker so service managers and
   containers trigger the same graceful shutdown, listener drain, and OTLP flush path.
+- Reuse `SnapshotRecorder` series through a read-mostly hash index keyed by the
+  `metrics::Key` hash, avoiding per-call owned-string allocation and exclusive map
+  contention when metrics or OTLP recording is enabled; snapshots and Prometheus/OTLP
+  output remain deterministically sorted.
 - Add `mqtt broker --topic-alias-max <MAX>` to override `topic_alias_max` from the CLI
   (`0` keeps inbound MQTT 5 topic aliases disabled).
 - Unknown MQTT 5 PUBREL now completes with `PUBCOMP(PacketIdNotFound)`; MQTT 3

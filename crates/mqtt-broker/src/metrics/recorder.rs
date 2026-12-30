@@ -5,7 +5,7 @@
 //! record is a no-op. [`SnapshotRecorder`] accumulates values as labelled series and exposes
 //! them via [`SnapshotRecorder::snapshot`] or the broker operations HTTP endpoint.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,7 +14,7 @@ use metrics::{
     Counter, CounterFn, Gauge, GaugeFn, Histogram, HistogramFn, Key, KeyName, Metadata,
     SharedString, Unit,
 };
-use parking_lot::Mutex;
+use parking_lot::{Mutex, RwLock};
 
 /// A cheaply-clonable, shareable snapshot handle.
 #[derive(Clone)]
@@ -26,14 +26,21 @@ impl Default for SnapshotRecorder {
     fn default() -> Self {
         Self {
             inner: Arc::new(Inner {
-                values: Mutex::new(BTreeMap::new()),
+                values: RwLock::new(HashMap::new()),
             }),
         }
     }
 }
 
 struct Inner {
-    values: Mutex<BTreeMap<MetricKey, Arc<Value>>>,
+    /// Stored by `metrics::Key`'s precomputed hash so registration avoids
+    /// rebuilding owned name/label strings on every metric call.
+    values: RwLock<HashMap<u64, Vec<Series>>>,
+}
+
+struct Series {
+    key: Key,
+    value: Arc<Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -55,6 +62,17 @@ struct Value {
     gauge: Mutex<f64>,
     histogram_records: AtomicU64,
     histogram_sum: Mutex<f64>,
+}
+
+impl Value {
+    fn snapshot(&self) -> MetricSnapshot {
+        MetricSnapshot {
+            counter: self.counter.load(Ordering::Relaxed),
+            gauge: *self.gauge.lock(),
+            histogram_records: self.histogram_records.load(Ordering::Relaxed),
+            histogram_sum: *self.histogram_sum.lock(),
+        }
+    }
 }
 
 /// Metric series kind used by the OTLP exporter.
@@ -113,51 +131,37 @@ impl SnapshotRecorder {
     ///
     /// Series with different labels remain distinct entries; labels are sorted by key.
     pub fn snapshot(&self) -> BTreeMap<String, MetricSnapshot> {
-        let values = self.inner.values.lock();
-        values
-            .iter()
-            .map(|(key, value)| {
-                (
-                    key.canonical(),
-                    MetricSnapshot {
-                        counter: value.counter.load(Ordering::Relaxed),
-                        gauge: *value.gauge.lock(),
-                        histogram_records: value.histogram_records.load(Ordering::Relaxed),
-                        histogram_sum: *value.histogram_sum.lock(),
-                    },
-                )
-            })
+        let values = self.inner.values.read();
+        sorted_entries(&values)
+            .into_iter()
+            .map(|(key, value)| (key.canonical(), value.snapshot()))
             .collect()
     }
 
     pub(crate) fn series(&self) -> Vec<MetricSeries> {
-        let values = self.inner.values.lock();
-        values
-            .iter()
+        let values = self.inner.values.read();
+        sorted_entries(&values)
+            .into_iter()
             .map(|(key, value)| MetricSeries {
-                name: key.name.clone(),
-                labels: key.labels.clone(),
+                name: key.name,
+                labels: key.labels,
                 kind: match value.kind {
                     MetricKind::Counter => MetricSeriesKind::Counter,
                     MetricKind::Gauge => MetricSeriesKind::Gauge,
                     MetricKind::Histogram => MetricSeriesKind::Histogram,
                 },
-                snapshot: MetricSnapshot {
-                    counter: value.counter.load(Ordering::Relaxed),
-                    gauge: *value.gauge.lock(),
-                    histogram_records: value.histogram_records.load(Ordering::Relaxed),
-                    histogram_sum: *value.histogram_sum.lock(),
-                },
+                snapshot: value.snapshot(),
             })
             .collect()
     }
 
     /// Prometheus text exposition for all recorded series.
     pub(crate) fn render_prometheus(&self) -> String {
-        let values = self.inner.values.lock();
+        let values = self.inner.values.read();
+        let entries = sorted_entries(&values);
         let mut out = String::new();
         let mut family: Option<&str> = None;
-        for (key, value) in values.iter() {
+        for (key, value) in &entries {
             if family != Some(key.name.as_str()) {
                 family = Some(key.name.as_str());
                 let kind = match value.kind {
@@ -205,22 +209,46 @@ impl SnapshotRecorder {
     }
 
     fn value(&self, key: &Key, kind: MetricKind) -> Arc<Value> {
-        let key = MetricKey::from_key(key);
-        self.inner
-            .values
-            .lock()
-            .entry(key)
-            .or_insert_with(|| {
-                Arc::new(Value {
-                    kind,
-                    counter: AtomicU64::new(0),
-                    gauge: Mutex::new(0.0),
-                    histogram_records: AtomicU64::new(0),
-                    histogram_sum: Mutex::new(0.0),
-                })
-            })
-            .clone()
+        let hash = key.get_hash();
+        if let Some(value) = find_series(&self.inner.values.read(), hash, key) {
+            return value;
+        }
+        let mut values = self.inner.values.write();
+        let bucket = values.entry(hash).or_default();
+        if let Some(series) = bucket.iter().find(|series| series.key == *key) {
+            return Arc::clone(&series.value);
+        }
+        let value = Arc::new(Value {
+            kind,
+            counter: AtomicU64::new(0),
+            gauge: Mutex::new(0.0),
+            histogram_records: AtomicU64::new(0),
+            histogram_sum: Mutex::new(0.0),
+        });
+        bucket.push(Series {
+            key: key.to_retained(),
+            value: Arc::clone(&value),
+        });
+        value
     }
+}
+
+fn find_series(values: &HashMap<u64, Vec<Series>>, hash: u64, key: &Key) -> Option<Arc<Value>> {
+    values
+        .get(&hash)?
+        .iter()
+        .find(|series| series.key == *key)
+        .map(|series| Arc::clone(&series.value))
+}
+
+fn sorted_entries(values: &HashMap<u64, Vec<Series>>) -> Vec<(MetricKey, &Arc<Value>)> {
+    let mut entries: Vec<_> = values
+        .values()
+        .flatten()
+        .map(|series| (MetricKey::from_key(&series.key), &series.value))
+        .collect();
+    entries.sort_by(|left, right| left.0.cmp(&right.0));
+    entries
 }
 
 impl MetricKey {
