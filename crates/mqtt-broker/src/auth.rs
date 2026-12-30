@@ -108,6 +108,18 @@ pub enum AclDecision {
 pub trait Acl: Send + Sync + 'static {
     /// Whether publishing to this topic is allowed.
     fn allow_publish(&self, identity: &Identity, topic: &str) -> AclDecision;
+    /// Whether publishing to this validated topic is allowed.
+    ///
+    /// Defaults to [`Acl::allow_publish`] using the topic string. Implementations can
+    /// override this method to reuse the caller's validated [`mqtt_proto::TopicName`]
+    /// without reparsing or allocating it.
+    fn allow_publish_topic(
+        &self,
+        identity: &Identity,
+        topic: &mqtt_proto::TopicName,
+    ) -> AclDecision {
+        self.allow_publish(identity, topic.as_str())
+    }
     /// Whether subscribing to this filter is allowed.
     fn allow_subscribe(&self, identity: &Identity, filter: &str) -> AclDecision;
 }

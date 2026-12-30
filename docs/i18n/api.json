@@ -1903,11 +1903,11 @@
       "id": "mqtt_broker::Acl",
       "name": "Acl",
       "source": "crates/mqtt-broker/src/auth.rs",
-      "en": "Authorization hooks for publish/subscribe access; supply an explicit production policy.",
-      "zh-CN": "发布／订阅访问授权钩子，生产环境须提供明确策略。",
-      "signature_sha256": "a314d403d8e0b384813d4ca042d332c2090e4fdd0621eb5280b6775aaad65f84",
-      "source_sha256": "7387054a39236fac91f13c1f4638a789b536aabab132b5ed10a2f94cb38452c0",
-      "translation_sha256": "c41bead2fc7e60b3b3172d273e36ad6b58d9bed06b5f1124b8ff11ab0d97d860"
+      "en": "Authorization hooks for publish/subscribe access; supply an explicit production policy. `allow_publish_topic` defaults to `allow_publish` using the topic string and lets implementations reuse a validated `TopicName`.",
+      "zh-CN": "发布／订阅访问授权钩子，生产环境须提供明确策略。`allow_publish_topic` 默认按主题字符串委托 `allow_publish`，实现可复用已校验的 `TopicName`。",
+      "signature_sha256": "17b6f79b83153dea9181f75ed9999df06f0ca51d229a4d19650391e7416301be",
+      "source_sha256": "505e4a92366501230b56cf472ef8533a3d971b661cafd987325f8a3b6ac17e91",
+      "translation_sha256": "f23b82a9b2f762f212401b1063d2625c4238562b45b722f271e57c9518afd29b"
     },
     {
       "id": "mqtt_broker::AllowAllAuth",
