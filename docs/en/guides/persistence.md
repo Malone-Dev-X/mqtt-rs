@@ -143,9 +143,11 @@ The optional client store is independent from broker redb. Configure
   exchanges with packet ID/phase/order, and inbound QoS 2 exchanges.
 - On restart, unacknowledged/queued publications replay in original order and
   acknowledged exchanges are removed from disk before publication completion is reported.
-  When CONNACK reports no session (`session_present=false`), saved subscriptions are
-  re-subscribed automatically; when the broker retains the session, exchanges resume
-  without resubscribing.
+  When CONNACK reports no session (`session_present=false`), persisted outbound exchanges
+  return to the front of the offline queue in original order in one checkpoint and stale
+  inbound exchanges are cleared, keeping accepted messages beyond the new send window
+  durable; saved subscriptions are re-subscribed automatically. When the broker retains
+  the session, exchanges resume without resubscribing.
 - The file is bound to client ID, broker URI, username, and protocol version. A corrupt
   file, foreign identity, or concurrently active use of the same path fails initialization
   before network access and leaves existing bytes untouched. `clean_start=true` clears

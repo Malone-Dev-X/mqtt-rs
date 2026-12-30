@@ -130,14 +130,39 @@ impl Persistence {
         }
     }
 
-    /// Clear exchanges tied to a broker session after CONNACK reports it is absent.
-    pub(crate) fn clear_session_exchanges(&mut self) -> io::Result<()> {
+    /// When CONNACK reports no broker session, move accepted outbound
+    /// publications back to the front of the offline queue in original send
+    /// order and drop stale inbound QoS 2 exchanges in one atomic checkpoint.
+    pub(crate) fn requeue_session_exchanges(&mut self) -> io::Result<()> {
         if self.path.is_none() || (self.outbound.is_empty() && self.inbound.is_empty()) {
             return Ok(());
         }
         let outbound = std::mem::take(&mut self.outbound);
         let inbound = std::mem::take(&mut self.inbound);
+        let mut requeued: Vec<_> = outbound
+            .iter()
+            .map(|state| {
+                (
+                    state.sequence,
+                    Message::new(
+                        state.publish.topic.clone(),
+                        state.publish.payload.clone(),
+                        state.publish.qos,
+                    )
+                    .retain(state.publish.retain)
+                    .properties(state.publish.props.clone()),
+                )
+            })
+            .collect();
+        requeued.sort_by_key(|(sequence, _)| *sequence);
+        let requeued_len = requeued.len();
+        for (_, message) in requeued.into_iter().rev() {
+            self.offline.push_front(message);
+        }
         if let Err(error) = self.save() {
+            for _ in 0..requeued_len {
+                self.offline.pop_front();
+            }
             self.outbound = outbound;
             self.inbound = inbound;
             return Err(error);

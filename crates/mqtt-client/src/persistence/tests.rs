@@ -114,3 +114,83 @@ fn state_round_trips_and_records_roll_back_on_save_failure() -> io::Result<()> {
     assert_eq!(loaded.offline_messages(), before);
     Ok(())
 }
+
+#[test]
+fn missing_session_requeues_outbound_before_existing_offline_and_clears_inbound() -> io::Result<()>
+{
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("client.dat");
+    let cfg = config(Some(path));
+    let mut store = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    store.push_offline(&message(b"existing"))?;
+    let outbound = |payload: &'static [u8], pid: u16, sequence: u64| StoredOutbound {
+        publish: Publish::new(
+            TopicName::new("t/x").unwrap(),
+            Bytes::from_static(payload),
+            QoS::AtLeastOnce,
+        )
+        .packet_id(Some(PacketId(pid))),
+        phase: OutboundPhase::AwaitingPuback,
+        sequence,
+    };
+    store.apply_record(&PersistRecord::Outbound(outbound(b"second", 7, 9)))?;
+    store.apply_record(&PersistRecord::Outbound(outbound(b"first", 2, 3)))?;
+    let inbound = Publish::new(
+        TopicName::new("t/in").unwrap(),
+        Bytes::from_static(b"in"),
+        QoS::ExactlyOnce,
+    )
+    .packet_id(Some(PacketId(9)));
+    store.apply_record(&PersistRecord::Inbound(PacketId(9), inbound))?;
+
+    store.requeue_session_exchanges()?;
+    assert!(store.outbound().is_empty());
+    assert!(store.inbound().is_empty());
+    let payloads: Vec<_> = store
+        .offline_messages()
+        .into_iter()
+        .map(|message| message.payload.to_vec())
+        .collect();
+    assert_eq!(
+        payloads,
+        [b"first".to_vec(), b"second".to_vec(), b"existing".to_vec()]
+    );
+
+    drop(store);
+    let reopened = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    assert!(reopened.outbound().is_empty());
+    assert!(reopened.inbound().is_empty());
+    assert_eq!(reopened.offline_messages().len(), 3);
+    Ok(())
+}
+
+#[test]
+fn requeue_session_exchanges_rolls_back_on_save_failure() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("client.dat");
+    let cfg = config(Some(path.clone()));
+    let mut store = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    store.push_offline(&message(b"existing"))?;
+    let publish = Publish::new(
+        TopicName::new("t/x").unwrap(),
+        Bytes::from_static(b"outbound"),
+        QoS::AtLeastOnce,
+    )
+    .packet_id(Some(PacketId(7)));
+    store.apply_record(&PersistRecord::Outbound(StoredOutbound {
+        publish: publish.clone(),
+        phase: OutboundPhase::AwaitingPuback,
+        sequence: 1,
+    }))?;
+    store.apply_record(&PersistRecord::Inbound(PacketId(7), publish))?;
+
+    fs::remove_file(&path)?;
+    fs::create_dir(&path)?;
+    assert!(store.requeue_session_exchanges().is_err());
+    assert_eq!(store.outbound().len(), 1);
+    assert_eq!(store.inbound().len(), 1);
+    let offline = store.offline_messages();
+    assert_eq!(offline.len(), 1);
+    assert_eq!(offline[0].payload.as_ref(), b"existing");
+    Ok(())
+}
