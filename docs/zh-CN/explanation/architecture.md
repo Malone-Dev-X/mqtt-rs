@@ -298,7 +298,8 @@ tracing 创建每连接 `mqtt.connection` span（`client_id`、`remote`）与 `o
 - `mqtt_bytes_total{direction}` 使用 `received`／`sent`，在接收／写出边界计载荷字节，
   不含 MQTT 头部或传输帧。`$SYS` 的接收／发送消息及字节计数使用相同边界。
 - `mqtt_dropped_outbound_total` 计数据通道准入拒绝，`mqtt_offline_dropped_total` 计存储队列
-  新消息拒绝，包含持久在线投递。存储接口返回错误时，`mqtt_store_errors_total{store,operation}` 每次接口调用计一次；
+  新消息拒绝，包含持久在线投递。`mqtt_outbound_evicted_total` 计在线队列在 `drop_old` 下
+  淘汰最旧条目的次数。存储接口返回错误时，`mqtt_store_errors_total{store,operation}` 每次接口调用计一次；
   内置 redb 发布批次失败在批次边界以 `operation="publication_batch"` 计一次。
   拒绝与存储失败均不计为成功写出或确认。
 - `mqtt_queue_depth`／`mqtt_queue_bytes` 计在线 channel 持有的条数／数据字节；

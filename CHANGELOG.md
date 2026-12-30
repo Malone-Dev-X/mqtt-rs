@@ -156,7 +156,8 @@ This is the first release candidate; no public release tag has been created.
 - Honor `overflow_policy = "drop_old"` for online delivery queues as well as stored
   queues: full or byte-budget-limited online queues evict the oldest queued delivery and
   keep the newest; a single oversized message is still rejected without evicting, while
-  `drop_new` and `disconnect` semantics remain unchanged.
+  `drop_new` and `disconnect` semantics remain unchanged. `mqtt_outbound_evicted_total`
+  counts each online queue eviction.
 - Add `Acl::allow_publish_topic`, a defaulted trait hook taking a validated `TopicName`.
   Broker publish and Will checks use it so the built-in file ACL avoids rebuilding the
   topic per message while existing custom ACL implementations keep working through

@@ -392,7 +392,8 @@ default. Broker metrics use the `mqtt_` prefix:
   The `$SYS` received/sent message and byte counters use these same boundaries.
 - `mqtt_dropped_outbound_total` counts data-channel admission refusals;
   `mqtt_offline_dropped_total` counts rejected stored-queue arrivals, including
-  persistent online deliveries. Store calls that
+  persistent online deliveries. `mqtt_outbound_evicted_total` counts online queue
+  entries evicted as the oldest delivery under `drop_old`. Store calls that
   return errors increment `mqtt_store_errors_total{store,operation}` once per
   interface call; built-in redb batch failures count once at the batch boundary with
   `operation="publication_batch"`. Neither refusal nor storage failure implies a

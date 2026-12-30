@@ -89,6 +89,7 @@ fn hot_path_helpers_preserve_names_and_static_labels() {
         metrics::publish_rate_limited(true);
         metrics::publish_rate_limited(false);
         metrics::outbound_dropped();
+        metrics::outbound_evicted();
         metrics::outbound_refusal(crate::registry::DeliveryRefusal::ByteLimit);
         metrics::outbound_refusal(crate::registry::DeliveryRefusal::Full);
         metrics::outbound_refusal(crate::registry::DeliveryRefusal::Closed);
@@ -113,6 +114,7 @@ fn hot_path_helpers_preserve_names_and_static_labels() {
             vec![("scope", "per_conn")],
         ),
         ("mqtt_dropped_outbound_total", vec![]),
+        ("mqtt_outbound_evicted_total", vec![]),
         (
             "mqtt_outbound_refusals_total",
             vec![("reason", "byte_limit")],

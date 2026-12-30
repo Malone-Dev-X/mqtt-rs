@@ -133,3 +133,19 @@ async fn connection_handle_uses_policy_queue_when_configured() -> TestResult {
     assert_eq!(second.msg.payload, bytes::Bytes::from_static(b"three"));
     Ok(())
 }
+
+#[test]
+fn drop_old_counts_evicted_entries() -> TestResult {
+    let recorder = crate::metrics::tests::Recorder::default();
+    ::metrics::with_local_recorder(&recorder, || {
+        let (queue, _consumer) = DeliveryQueue::new(2, 4096, OverflowPolicy::DropOld);
+        for payload in [b"one".as_slice(), b"two", b"three"] {
+            queue
+                .push(routed(payload)?, None)
+                .map_err(|_| "delivery refused")?;
+        }
+        assert_eq!(recorder.count("mqtt_outbound_evicted_total"), 1);
+        assert_eq!(recorder.gauge("mqtt_queue_depth"), 2.0);
+        Ok(())
+    })
+}
