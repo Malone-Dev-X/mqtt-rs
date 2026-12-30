@@ -22,7 +22,7 @@ use listeners::{TlsMaterial, bind_listeners_with_security};
 use metrics::install_metrics_recorder;
 use tokio::net::TcpListener;
 
-/// Start the broker and run until SIGINT.
+/// Start the broker and run until SIGINT or, on Unix, SIGTERM.
 ///
 /// # Errors
 /// Return [`CliError`] for configuration, listener, or runtime failures.
@@ -158,7 +158,7 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         Arc::clone(&shared),
         initial_config,
     ));
-    let _ = tokio::signal::ctrl_c().await;
+    shutdown_signal().await;
     crate::i18n::status(&success_style(&crate::i18n::t("cli-shutting-down")));
     sweep.abort();
     let _ = sweep.await;
@@ -301,6 +301,21 @@ fn reload_once(
         return false;
     }
     shared.apply_reload(&config).is_ok()
+}
+
+/// Wait for the process termination signal used by terminals and service managers.
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    if let Ok(mut terminate) =
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = terminate.recv() => {}
+        }
+        return;
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }
 
 /// Request shutdown, then join every accept task and surface the first failure.

@@ -84,7 +84,7 @@ fn io_exit(e: std::io::Error) -> u8 {
     crate::error::CliError::Runtime(e).report()
 }
 
-/// Run the broker until SIGINT with the requested runtime worker count.
+/// Run the broker until SIGINT (or SIGTERM on Unix) with the requested runtime worker count.
 fn run_broker_cmd(a: crate::broker::BrokerArgs, _uri: &Option<String>) -> u8 {
     let workers = match a.workers {
         Some(w) => w,
