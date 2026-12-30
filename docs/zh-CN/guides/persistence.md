@@ -75,6 +75,8 @@ store_backend = { redb = "data.mqtt.redb" }
   MQTT 5 返回 PUBACK `0x91`（报文标识符已占用），MQTT 3.1.1 关闭连接。
 - **出站**：保存原 PUBLISH、握手阶段和发送序号；收到成功 PUBREC 后，先保存等待 PUBCOMP 的阶段再发 PUBREL。
   恢复使用原编号，等待 PUBCOMP 时重发 PUBREL，否则以 DUP=1 重发 PUBLISH；存储保留完整主题，不保存连接别名。
+  清理某 client 的入站／出站记录及清理恢复的超限出站记录时，内置 redb 每次调用只使用一个事务；
+  没有记录需要清理时不提交。
 - **重放窗口**：遵守新连接窗口，编号回绕后仍按原发送顺序恢复；超过连接通道或窗口容量的记录继续保留。
   PUBREL 不消耗 PUBLISH 配额。Clean Start 和会话过期清除两个方向的交换状态。
 - **会话保留**：MQTT 5 Clean Start 只重置旧会话，新会话断线保留由 Session Expiry Interval 决定；
@@ -158,7 +160,9 @@ client = pyrs_mqtt.Client(
 - `store_redb::tests::publication` 与 `actor::tests::publish_batch` 验证 QoS 0／1／2 单提交发布阶段、
   保留消息与多接收者扇出、Will 配额容忍、单个接收者队列配额拒绝、必需／可选保留配额拒绝回滚、
   确认前注入提交失败及重开持久化；`actor::tests::subscribe_batch` 验证多过滤器路由单次快照、
-  有界 retained 投递提交次数、保留顺序及持久出站状态。
+  有界 retained 投递提交次数、保留顺序及持久出站状态；`store_redb::tests::exchanges` 与
+  `actor::tests::packet_size::redb::oversized_restored_outbound_records_clear_in_one_commit`
+  验证单提交交换清理、无变更跳过提交与回滚。
 - `scripts/persistent_ack.py --subscribers N` 与 `--online-subscribers N` 为 Linux redb 确认探针增加
   N 个离线及／或 N 个在线持久接收者；每个接收者须按序回放或确认完整消息流，重启后干净排空。
 - `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` 在连接仍打开时强制终止 broker，

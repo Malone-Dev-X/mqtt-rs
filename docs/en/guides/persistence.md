@@ -88,6 +88,8 @@ and CLI override behavior.
   Successful PUBREC persists the awaiting-PUBCOMP phase before sending PUBREL.
   Recovery reuses the packet ID and resends PUBREL in that phase, otherwise PUBLISH
   with DUP=1. Stored messages keep full topics without connection-scoped aliases.
+  Bulk cleanup of a client's inbound/outbound rows and of oversized restored outbound
+  records uses one built-in redb transaction per call; empty clears skip commits.
 - Replay respects the new send window, preserves order across packet-ID wraparound,
   and retains records beyond the connection channel/window capacity. PUBREL does
   not consume PUBLISH quota. Clean starts and expiry clear both exchange directions.
@@ -200,6 +202,9 @@ client = pyrs_mqtt.Client(
   injected commit failure before acknowledgment, and reopen durability.
   `actor::tests::subscribe_batch` verifies multi-filter route snapshot and bounded
   retained-delivery commit counts, retained order and persisted outbound state.
+  `store_redb::tests::exchanges` and
+  `actor::tests::packet_size::redb::oversized_restored_outbound_records_clear_in_one_commit`
+  verify single-commit exchange cleanup, unchanged-clear skipping and rollback.
 - `scripts/persistent_ack.py --subscribers N` and `--online-subscribers N` extend the Linux
   redb acknowledgment probe with N offline and/or N online persistent receivers; every
   receiver must replay or acknowledge the full ordered stream and drain cleanly after restart.

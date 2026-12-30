@@ -77,6 +77,20 @@ pub(super) async fn restore_exchanges(
         })?;
     }
     if !oversized.is_empty() {
+        #[cfg(feature = "redb-store")]
+        if let Some(store) = shared.recovery_db().cloned() {
+            let client_id = client_id.to_string();
+            shared
+                .off
+                .run(move || store.clear_outbound_batch(&client_id, &oversized))
+                .await?;
+        } else {
+            shared
+                .off
+                .clear_outbound_pids(client_id, &oversized)
+                .await?;
+        }
+        #[cfg(not(feature = "redb-store"))]
         shared
             .off
             .clear_outbound_pids(client_id, &oversized)
@@ -89,5 +103,13 @@ pub(super) async fn restore_exchanges(
 }
 
 pub(super) async fn clear_exchanges(shared: &BrokerShared, client_id: &str) -> StoreResult<()> {
+    #[cfg(feature = "redb-store")]
+    if let Some(store) = shared.recovery_db().cloned() {
+        let client_id = client_id.to_string();
+        return shared
+            .off
+            .run(move || store.clear_exchanges(&client_id))
+            .await;
+    }
     shared.off.clear_exchanges(client_id).await
 }

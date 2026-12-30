@@ -193,7 +193,9 @@ replacements and concurrent queue updates survive, and skip committing batches t
 removed nothing. Multi-filter SUBSCRIBE snapshots the route set once before
 retained delivery, and retained delivery handles up to 64 matched messages per
 action batch so the built-in redb backend commits that batch's outbound exchanges
-together before sending its PUBLISH frames.
+together before sending its PUBLISH frames. Bulk exchange cleanup removes selected
+outbound packet IDs or all inbound/outbound rows for a client in one built-in redb
+transaction and skips commits when nothing was removed.
 The built-in redb tables use a borrowed-slice value wrapper that preserves the legacy
 `Vec<u8>` type name and on-disk encoding, so reads decode values in place without
 reconstructing an owned value copy.
