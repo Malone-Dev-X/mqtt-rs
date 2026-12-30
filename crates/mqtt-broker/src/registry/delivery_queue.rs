@@ -83,6 +83,7 @@ impl DeliveryQueue {
                     return Err(DeliveryRefusal::Full);
                 };
                 drop(old);
+                crate::metrics::outbound_evicted();
                 continue;
             }
             let Ok(permit) = self.bytes.clone().try_acquire_many_owned(bytes) else {
@@ -90,6 +91,7 @@ impl DeliveryQueue {
                     && let Some(old) = state.entries.pop_front()
                 {
                     drop(old);
+                    crate::metrics::outbound_evicted();
                     continue;
                 }
                 return Err(DeliveryRefusal::ByteLimit);

@@ -90,6 +90,10 @@ pub(crate) fn outbound_dropped() {
     metrics::counter!("mqtt_dropped_outbound_total").increment(1);
 }
 
+pub(crate) fn outbound_evicted() {
+    metrics::counter!("mqtt_outbound_evicted_total").increment(1);
+}
+
 pub(crate) fn outbound_refusal(reason: DeliveryRefusal) {
     match reason {
         DeliveryRefusal::ByteLimit => {
