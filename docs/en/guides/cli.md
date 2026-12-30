@@ -119,6 +119,10 @@ the read-only baseline stays compatible. `--ops-tls-cert/--ops-tls-key` serve HT
 See [operations](operations.md), [configuration](configuration.md), [`$SYS`](sys-topic.md),
 and [architecture](../explanation/architecture.md#observability).
 
+`SIGINT` (`Ctrl-C`) and, on Unix, `SIGTERM` stop the broker gracefully: listeners
+stop admitting, active connections drain, background reload/metrics tasks stop, and
+OTLP buffers flush within bounded timeouts.
+
 ### `pub`
 
 Choose positional `TOPIC [PAYLOAD]`, `--stdin`, or `--file` as the payload source.

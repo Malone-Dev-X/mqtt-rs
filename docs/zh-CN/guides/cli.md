@@ -104,6 +104,9 @@ catalog 文本。URI 用户信息以及 password/token/secret/API-key 关联值�
 `--ops-tls-cert/--ops-tls-key` 提供 HTTPS。详见[运维指南](operations.md)、
 [配置](configuration.md)、[`$SYS`](sys-topic.md)与[架构](../explanation/architecture.md#_5)。
 
+`SIGINT`（`Ctrl-C`）以及 Unix 上的 `SIGTERM` 会触发 Broker 优雅关闭：停止接受新连接、
+排空活动连接、停止后台重载／指标任务，并在有界超时内刷新 OTLP 缓冲。
+
 ### `pub`
 
 发布。载荷三源：位置参数 `TOPIC [PAYLOAD]`、`--stdin`、`--file`；`--format raw|json|hex|base64`；
