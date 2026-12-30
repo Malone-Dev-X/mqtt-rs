@@ -165,40 +165,34 @@ Each connection actor polls inbound packets and a **bounded** delivery channel
 ### Pluggable storage
 
 `SessionStore`, `MessageStore`, and `RetainedStore` default to memory; optional
-`redb-store` enables redb persistence. With the built-in redb store set active and
-unreplaced, an action phase commits its durable effects in one transaction before
-dependent protocol output: retained updates, persistent/offline recipient queue writes,
-and inbound/outbound exchange records. QoS 1 commits its inbound journal and clear in
-that transaction before PUBACK; QoS 2 persists before PUBREC and commits delivery,
-retained update, recipient queues and inbound clearing together before PUBCOMP.
-Per-recipient queue quota refusal drops only that recipient; a required retained quota
-refusal rolls the whole phase back, while a Will skips only the retained write. Memory
-stores and custom or replaced store handles keep sequential per-call semantics.
-The built-in redb retained store tracks entry and charged-byte usage in transactional
-metadata instead of scanning every retained record per quota check; legacy data
-backfills on open or first write, direct retained table writes invalidate the cache,
-and `matching`/`list` still scan all records. Retained reads validate encoded records
-through a borrowed payload view, so quota, expiry, usage and unmatched matching paths
-copy payload bytes only for returned messages.
-The built-in redb message store keeps each offline queue entry in its own row with
-per-client metadata (next sequence, count, charged bytes); enqueue, promote and purge
-touch only changed entries, and legacy single-blob queues migrate lazily on the next
-write or purge. Replay snapshots up to the active send window (at most 64) front
-entries through the bounded off-thread boundary and commits expired or oversized
-discards together with all promoted outbound exchanges in one transaction before
-emitting PUBLISH; memory and custom or replaced stores keep sequential per-entry
-replay. Expiry sweeps batch up to 64 expired retained entries or offline client
-queues per write transaction, rechecking candidates inside the transaction so
-replacements and concurrent queue updates survive, and skip committing batches that
-removed nothing. Multi-filter SUBSCRIBE snapshots the route set once before
-retained delivery, and retained delivery handles up to 64 matched messages per
-action batch so the built-in redb backend commits that batch's outbound exchanges
-together before sending its PUBLISH frames. Bulk exchange cleanup removes selected
-outbound packet IDs or all inbound/outbound rows for a client in one built-in redb
-transaction and skips commits when nothing was removed.
-The built-in redb tables use a borrowed-slice value wrapper that preserves the legacy
-`Vec<u8>` type name and on-disk encoding, so reads decode values in place without
-reconstructing an owned value copy.
+`redb-store` enables redb persistence.
+
+**Durable phase contract.** With the built-in redb store active and unreplaced, one
+action phase commits its durable effects in a single transaction before dependent
+protocol output: retained updates, persistent/offline recipient queue writes and
+inbound/outbound exchange records. QoS 1 commits its inbound journal and clear before
+PUBACK; QoS 2 persists before PUBREC and commits delivery, retained updates, recipient
+queues and inbound clearing together before PUBCOMP. Per-recipient queue quota refusal
+drops only that recipient; required retained refusal rolls the phase back, while a Will
+skips only the retained write. Memory stores and custom or replaced handles keep
+sequential per-call semantics.
+
+**Built-in redb design.** Storage work is incremental and bounded:
+
+- Retained quota uses transactional entry/byte metadata with lazy legacy backfill and
+  raw-write invalidation, while `matching`/`list` still validate all records; borrowed
+  record views copy payload bytes only for returned messages.
+- Each offline entry has its own row with per-client sequence/count/byte metadata;
+  enqueue, promote and purge touch changed entries only, and legacy single-blob queues
+  migrate lazily on write or purge.
+- Replay, expiry sweeps and retained subscription delivery process bounded batches
+  (at most 64 entries/messages/clients or the active send window) with candidates
+  rechecked inside write transactions, so concurrent replacements and queue updates
+  survive. Multi-filter SUBSCRIBE snapshots routes once before retained delivery, and
+  bulk exchange cleanup removes selected outbound rows or a client's inbound/outbound
+  rows in one transaction; unchanged work skips commits.
+- A borrowed-slice value wrapper preserves the legacy `Vec<u8>` table type name and
+  on-disk encoding, so existing databases remain readable while values decode in place.
 
 Both shared-state factories use one Auth/ACL and RoundRobin router assembly path.
 `default_shared` always uses memory; only `shared_with_backend` selects
