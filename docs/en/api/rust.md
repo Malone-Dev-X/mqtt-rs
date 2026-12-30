@@ -135,7 +135,8 @@ listener-scoped authenticator overriding configured/global auth; `.auth`/`.acl` 
 global policy. Unknown listener keys return `BrokerBuilderError::UnknownListener`.
 Injected sources take precedence over config files, survive `BrokerShared::apply_reload`,
 and count toward the library production-safety guard. `BrokerProtocolError` adds
-`AclFileDuplicateGroup`, `AclFileInvalidGroupName`, and `AuthFileInvalidGroup`;
+`AclFileDuplicateGroup`, `AclFileInvalidGroupName`, `AuthFileInvalidGroup`,
+`AuthFileInvalidUser`, and `AuthFileDuplicateUser`;
 `BrokerConfigError` adds `OpsTlsMaterialPair`, `OpsAuthTokenFile`, and the `Otlp*` variants;
 `BrokerError` adds `Ops(String)` and `Otlp(String)`. CLI validation/dependency-file hot reload
 watches TOML and auth/ACL/TLS file contents in `crates/mqtt-cli/src/broker.rs`.

@@ -198,3 +198,37 @@ fn auth_file_parses_groups_and_rejects_invalid_or_duplicate_memberships() {
     }
     std::fs::remove_file(&f).ok();
 }
+
+#[test]
+fn auth_file_rejects_invalid_and_duplicate_users() {
+    let alice = new_auth_entry("alice", "s1", AUTH_HASH_ITERATIONS);
+    let duplicate = new_auth_entry("alice", "s2", AUTH_HASH_ITERATIONS);
+    let duplicate_path = write_profile(
+        "duplicate-user",
+        &format!("{{\"users\":[{alice},{duplicate}]}}"),
+    );
+    match load_auth_file(&duplicate_path) {
+        Err(BrokerError::Protocol(BrokerProtocolError::AuthFileDuplicateUser { user })) => {
+            assert_eq!(user, "alice");
+        }
+        Ok(_) => panic!("duplicate users must be rejected"),
+        Err(other) => panic!("unexpected duplicate-user error: {other:?}"),
+    }
+    std::fs::remove_file(&duplicate_path).ok();
+
+    for (index, user) in ["", " alice", "alice "].into_iter().enumerate() {
+        let entry = new_auth_entry(user, "s1", AUTH_HASH_ITERATIONS);
+        let path = write_profile(
+            &format!("invalid-user-{index}"),
+            &format!("{{\"users\":[{entry}]}}"),
+        );
+        match load_auth_file(&path) {
+            Err(BrokerError::Protocol(BrokerProtocolError::AuthFileInvalidUser {
+                user: rejected,
+            })) => assert_eq!(rejected, user),
+            Ok(_) => panic!("invalid user {user:?} must be rejected"),
+            Err(other) => panic!("unexpected invalid-user error: {other:?}"),
+        }
+        std::fs::remove_file(&path).ok();
+    }
+}

@@ -89,6 +89,8 @@ impl Presenter<'_> {
             E::AuthFileLegacyPlaintext { .. } => "cli-auth-file-legacy",
             E::AuthFileMalformedEntry { .. } => "cli-auth-file-malformed",
             E::AuthFileInvalidGroup { .. } => "cli-auth-file-invalid-group",
+            E::AuthFileInvalidUser { .. } => "cli-auth-file-invalid-user",
+            E::AuthFileDuplicateUser { .. } => "cli-auth-file-duplicate-user",
             E::StoredOutboundMissingPacketId => "cli-broker-stored-packet-id",
             E::StoredOutboundExceedsBudget => "cli-broker-stored-budget",
             E::SessionSetupTimeout => "cli-broker-session-setup-timeout",

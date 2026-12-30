@@ -48,8 +48,8 @@ title_en = "Authentication & TLS"
 title_zh = "认证与 TLS"
 section = "guides"
 group = "core"
-source_sha256 = "1c0231bcdbd071129ca36ad899527247357d3cce5367216a238b29b9494583e4"
-translation_sha256 = "92f04ae60992847a5e0e070750fd9a0d16912f315d79809d0def80c1d433273f"
+source_sha256 = "d487f387d014089c1f4c18a5d1774138a4883a6b138fb3ff2c027cf14a0c699f"
+translation_sha256 = "db1b454a4c087869c006d99ba1dddfbee2653528fe49c54ec05848756ea13903"
 
 [[pages]]
 id = "shared-subs"
@@ -92,8 +92,8 @@ title_en = "Configuration Files"
 title_zh = "配置文件"
 section = "guides"
 group = "core"
-source_sha256 = "79387a49871d1a7ea5b20c4c33cfbe8c89c79e6f486a0386526c12758385df0a"
-translation_sha256 = "146a7b782f6bcca657c9ad23f713545d68dcb8eee681aae853b27f36a480d077"
+source_sha256 = "69a5a6d6e54508a8e8ce2cff936395fa07ec4d8100dae106c3325be214ffd587"
+translation_sha256 = "366791cdef2db82f2e33ff42961d73b97bd2f610d2337585d19c5f7414dbd350"
 
 [[pages]]
 id = "cli"
@@ -124,8 +124,8 @@ zh-CN = "docs/zh-CN/api/rust.md"
 title_en = "Rust API"
 title_zh = "Rust API"
 section = "api"
-source_sha256 = "370a09fe2cf5b4ac141e9076e8c49c6d62f8eddb3152ddbd6b07760ff7afe882"
-translation_sha256 = "386be337c83672d759aea4019d075e1f4d3e1615406493bc8dd2ab111f60555b"
+source_sha256 = "88f792f89e6958079bc3fdb7929650d71f29374385f1d008a4fb4defdb6fa56d"
+translation_sha256 = "3d152302d08cae4e85efa80b79f5c74433420012bc55485dbdc2703d6d4c4713"
 
 [[pages]]
 id = "python-api"
@@ -204,8 +204,8 @@ zh-CN = "docs/zh-CN/explanation/security-posture.md"
 title_en = "Security Posture"
 title_zh = "安全态势"
 section = "explanation"
-source_sha256 = "91a9d173e2d920720be9aaf9fac960be4f07508bfd95d40fadc1739ada6821e9"
-translation_sha256 = "6a5e0f57a51b95aa496b2b8b2c30ce56e4fe75508a52d00f0048948616562b15"
+source_sha256 = "de3da4d03c4ec6e36f544371c127c5f1b40046a8a463e8ae5439a88a14b93ee2"
+translation_sha256 = "8ac26fabd235846e41e64a05bb7802807381d060365eecfddc280a986e99d401"
 
 [[pages]]
 id = "interop"

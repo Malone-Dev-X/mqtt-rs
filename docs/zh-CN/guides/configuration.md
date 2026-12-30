@@ -95,7 +95,7 @@ require_auth = true
 | `tls_cert`、`tls_key` | 省略 | `mqtts`／`wss` 服务端证书与私钥；须同时提供。 |
 | `tls_client_ca` | 省略 | 双向 TLS 客户端 CA PEM；须配合证书／私钥使用。 |
 | `require_auth` | `false` | 认证开关；生产安全配置必须启用。 |
-| `auth_file` | 省略 | 哈希格式 `--auth-file` 凭据 JSON；非空路径会启用认证；条目可带可选 `groups` 参与用户组 ACL。 |
+| `auth_file` | 省略 | 哈希格式 `--auth-file` 凭据 JSON；非空路径会启用认证；用户名与可选 `groups` 必须非空、无首尾空白且不重复。 |
 | `acl_file` | 省略 | 包含 `principals` 与/或 `groups` 规则的全局 ACL JSON；支持 `allowlist`（默认）与 `denylist` 模式，拒绝规则优先。 |
 | `listener_security` | 省略 | 按监听器 URI 索引的认证／TLS 覆盖表（`require_auth`、`auth_file`、`tls_cert`、`tls_key`、`tls_client_ca`）；未设字段继承全局值，ACL 始终全局。 |
 | `expiry_sweep_interval` | `{ secs = 30, nanos = 0 }` | 后台会话／离线／保留消息过期清理周期；必须大于 0。 |

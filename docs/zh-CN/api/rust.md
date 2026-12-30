@@ -118,7 +118,8 @@ MQTT 3.1／3.1.1 组合在网络访问及工厂调用前拒绝增强认证。
 认证器并覆盖配置/全局认证器；`.auth`/`.acl` 注入全局策略。未知监听器键返回
 `BrokerBuilderError::UnknownListener`。注入来源优先于配置文件，在
 `BrokerShared::apply_reload` 后保留，并计入库级生产安全守卫。`BrokerProtocolError` 新增
-`AclFileDuplicateGroup`、`AclFileInvalidGroupName` 与 `AuthFileInvalidGroup`；
+`AclFileDuplicateGroup`、`AclFileInvalidGroupName`、`AuthFileInvalidGroup`、
+`AuthFileInvalidUser` 与 `AuthFileDuplicateUser`；
 `BrokerConfigError` 新增 `OpsTlsMaterialPair`、`OpsAuthTokenFile` 与 `Otlp*` 变体；
 `BrokerError` 新增 `Ops(String)` 与 `Otlp(String)`。CLI 校验与依赖文件热重载在
 `crates/mqtt-cli/src/broker.rs` 监听 TOML 以及认证/ACL/TLS 文件内容。

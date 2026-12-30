@@ -1442,7 +1442,7 @@
       "source": "crates/mqtt-broker/src/error.rs",
       "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources. ACL/auth group validation and reload validation errors identify fail-closed policy problems.",
       "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。ACL/认证组校验与重载校验错误标识 fail-closed 策略问题。",
-      "signature_sha256": "9a6fad00e55d2ba9e19d491bba45bb008ce3e6338a35a2617d9f7a085871d9cc",
+      "signature_sha256": "f3088717088701bfe1a5f3e847661d50ea3c9722d3d2178b0b150e684bb5255b",
       "error": true,
       "variants": {
         "PeerClosedBeforeConnect": {
@@ -1592,6 +1592,14 @@
         "AuthFileInvalidGroup": {
           "en": "Auth entry contains an invalid or duplicate group name.",
           "zh-CN": "认证条目包含无效或重复的用户组名称。"
+        },
+        "AuthFileInvalidUser": {
+          "en": "Auth entry username is empty or has surrounding whitespace.",
+          "zh-CN": "认证条目的用户名为空或带首尾空白。"
+        },
+        "AuthFileDuplicateUser": {
+          "en": "Auth profile repeats a username.",
+          "zh-CN": "认证配置用户名重复。"
         }
       },
       "source_sha256": "f5e712912aaa5bf4952107f78fd54e48c2fd30fbeccac2b81f532530529b31c8",
