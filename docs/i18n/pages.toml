@@ -92,8 +92,8 @@ title_en = "Configuration Files"
 title_zh = "配置文件"
 section = "guides"
 group = "core"
-source_sha256 = "c0a05f5a70ddc9f6ece3b546ed8696f17dbd942660982d2358fd130d9990cb03"
-translation_sha256 = "311b988e0835c6384ae2dd8a2ac8da2c6c3bdd4d04afa86a2d668aeff295e26d"
+source_sha256 = "79387a49871d1a7ea5b20c4c33cfbe8c89c79e6f486a0386526c12758385df0a"
+translation_sha256 = "146a7b782f6bcca657c9ad23f713545d68dcb8eee681aae853b27f36a480d077"
 
 [[pages]]
 id = "cli"
@@ -184,8 +184,8 @@ zh-CN = "docs/zh-CN/explanation/architecture.md"
 title_en = "Architecture"
 title_zh = "架构"
 section = "explanation"
-source_sha256 = "4be42722d346e7f41fc71e440c58e79f9d5d612fb96039b592ae80236a829b1a"
-translation_sha256 = "9f70805b2c54a3d5a11fe6610429651ec3c1a86ddc8f403999f30e2bdb04c36a"
+source_sha256 = "da64e5b925ebe1f7c2894135003aa789d7aad36b200c6fcd2d7ea40bc178f6b1"
+translation_sha256 = "c4080e4cdf68a4bd1339fceced2c08b4ac434680e9ce9efbf06e969baf05407c"
 
 [[pages]]
 id = "conformance"
@@ -194,8 +194,8 @@ zh-CN = "docs/zh-CN/explanation/conformance.md"
 title_en = "Protocol Conformance"
 title_zh = "协议合规"
 section = "explanation"
-source_sha256 = "f9f6656be9d07283915145babfe6726e9551bdb1679b1d6fb5cabf82a5c2f9cc"
-translation_sha256 = "ca7a824f90adb4b1ea79734596579035918319c8fa26c2e6735c76ca5662e5ec"
+source_sha256 = "f583976e4d35d3d9984915cc78e6df51e664b549177f7be270bfffb671a4eeb5"
+translation_sha256 = "2c5923e21dad03fc52b3285f1f0ea8fa2711fc1107f27c148caf89701ec19b2a"
 
 [[pages]]
 id = "security-posture"

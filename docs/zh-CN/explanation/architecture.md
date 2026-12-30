@@ -136,8 +136,9 @@ workspace crate 的完整 manifest 元数据；其单元测试覆盖违规样例
 - **会话接管**：同 client_id 新连接使旧连接以 v5 Reason 0x8E（Session Taken Over）关闭，
   并等待其存储与 Will 清理结束；注册表在清理完成后才移除旧实例。
 - **出站**：持久订阅者的 QoS 1／2 投递在发布方收到确认前进入有界消息存储队列，在线时同样执行；
-  通道仅唤醒重放，原子提升将所有权交接给出站交换。其他投递使用有界通道。溢出策略为
-  {drop_new, drop_old, **disconnect（默认）**}，存储队列的 drop_old 淘汰最旧消息。
+  通道仅唤醒重放，原子提升将所有权交接给出站交换。其他投递使用有界投递队列。溢出策略为
+  {drop_new, drop_old, **disconnect（默认）**}，在线投递队列与存储队列的 drop_old 均淘汰最旧消息；
+  单条超限消息仍被拒绝。
 - **慢消费者**：队列满按策略断开并计数 `slow_consumer_disconnects`。
 
 ### 存储 trait（可插拔）

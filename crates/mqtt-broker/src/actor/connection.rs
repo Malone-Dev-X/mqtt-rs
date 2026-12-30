@@ -21,7 +21,7 @@ use crate::auth::{Acl, Authenticator};
 use crate::broker_shared::BrokerShared;
 use crate::error::BrokerError;
 use crate::metrics;
-use crate::registry::{ConnCmd, ConnectionClose, ConnectionHandle};
+use crate::registry::{ConnCmd, ConnectionClose, ConnectionHandle, DeliveryQueue};
 
 /// Connection actor entry point.
 pub async fn run_connection(
@@ -84,6 +84,11 @@ pub(super) async fn run_pending(
     let mut session_expiry = session_expiry_interval(&connect.props, version);
 
     let (cmd_tx, cmd_rx) = mpsc::channel::<ConnCmd>(shared.config.outbound_queue);
+    let (delivery_queue, delivery_consumer) = DeliveryQueue::new(
+        shared.config.outbound_queue,
+        shared.config.outbound_queue_max_bytes,
+        shared.config.overflow_policy,
+    );
     let mut handle = ConnectionHandle::new(
         cmd_tx.clone(),
         identity.principal.clone(),
@@ -94,7 +99,8 @@ pub(super) async fn run_pending(
         },
     )
     .with_delivery_byte_limit(shared.config.outbound_queue_max_bytes)
-    .with_outbound_limit(version, write.encoder().outbound_max_packet_size());
+    .with_outbound_limit(version, write.encoder().outbound_max_packet_size())
+    .with_delivery_queue(delivery_queue);
     let generation =
         super::ownership::bind(&shared, &identity, session_present, handle.persistent).await?;
     handle = handle.with_generation(generation);
@@ -169,6 +175,7 @@ pub(super) async fn run_pending(
         &mut write,
         session,
         cmd_rx,
+        delivery_consumer,
         ConnectionContext {
             shared: shared.clone(),
             auth: Arc::clone(&auth),

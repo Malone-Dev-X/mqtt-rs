@@ -34,6 +34,7 @@ pub struct ConnectionHandle {
     finished: watch::Sender<bool>,
     delivery_bytes: std::sync::Arc<tokio::sync::Semaphore>,
     delivery_metrics: std::sync::Arc<crate::metrics::QueueMetrics>,
+    delivery_queue: Option<std::sync::Arc<super::DeliveryQueue>>,
 }
 
 impl ConnectionHandle {
@@ -54,6 +55,7 @@ impl ConnectionHandle {
                 mqtt_proto::DEFAULT_OFFLINE_QUEUE_MAX_BYTES,
             )),
             delivery_metrics: std::sync::Arc::new(crate::metrics::QueueMetrics::new()),
+            delivery_queue: None,
         }
     }
 
@@ -61,6 +63,14 @@ impl ConnectionHandle {
     #[must_use]
     pub fn with_delivery_byte_limit(mut self, bytes: usize) -> Self {
         self.delivery_bytes = std::sync::Arc::new(tokio::sync::Semaphore::new(bytes));
+        self
+    }
+
+    pub(crate) fn with_delivery_queue(
+        mut self,
+        queue: std::sync::Arc<super::DeliveryQueue>,
+    ) -> Self {
+        self.delivery_queue = Some(queue);
         self
     }
 
@@ -107,16 +117,12 @@ impl ConnectionHandle {
         publish: crate::deliver::RoutedPublish,
         expiry: Option<std::time::Instant>,
     ) -> Result<(), DeliveryRefusal> {
-        let bytes = publish
-            .msg
-            .buffered_size()
-            .saturating_add(publish.client_id.len())
-            .saturating_add(
-                publish
-                    .sub_ids
-                    .len()
-                    .saturating_mul(core::mem::size_of::<u32>()),
-            );
+        if let Some(queue) = &self.delivery_queue {
+            return queue
+                .push(publish, expiry)
+                .map(|()| crate::metrics::publish_enqueued());
+        }
+        let bytes = super::delivery::queued_bytes(&publish).ok_or(DeliveryRefusal::ByteLimit)?;
         let Ok(bytes) = u32::try_from(bytes) else {
             return Err(DeliveryRefusal::ByteLimit);
         };
@@ -137,6 +143,16 @@ impl ConnectionHandle {
             })
     }
 
+    fn queue_capacity_depth(&self) -> (usize, usize) {
+        match &self.delivery_queue {
+            Some(queue) => (queue.capacity(), queue.depth()),
+            None => {
+                let capacity = self.cmd_tx.max_capacity();
+                (capacity, capacity - self.cmd_tx.capacity())
+            }
+        }
+    }
+
     /// Concurrent publishers may observe the same overflow before registry removal.
     pub(crate) fn disconnect_slow_consumer(&self, client_id: &str, refusal: &'static str) {
         let reason_code = mqtt_proto::ReasonCode::QuotaExceeded as u8;
@@ -148,9 +164,9 @@ impl ConnectionHandle {
             true
         }) {
             crate::metrics::incr_counter("mqtt_slow_consumer_disconnects", &[]);
+            let (capacity, depth) = self.queue_capacity_depth();
             tracing::debug!(i18n_id = "cli-log-slow-consumer", client_id = %client_id,
-                refusal = %refusal, reason_code, capacity = self.cmd_tx.max_capacity(),
-                depth = self.cmd_tx.max_capacity() - self.cmd_tx.capacity(),
+                refusal = %refusal, reason_code, capacity, depth,
                 unix_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default().as_millis() as u64, "slow consumer disconnect requested");
         }
