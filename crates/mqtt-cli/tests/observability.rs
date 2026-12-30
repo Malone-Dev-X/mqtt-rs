@@ -298,13 +298,15 @@ fn otlp_exports_ops_request_spans_and_reload_log_events() {
     let collector = spawn_collector();
     let mqtt_port = free_port();
     let ops_port = free_port();
-    let config_text = |max_clients: u32| {
+    let acl = temp_file("events-acl", r#"{"principals":[]}"#);
+    let config_text = || {
         format!(
-            "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\nmax_clients = {max_clients}\nops_listen = \"127.0.0.1:{ops_port}\"\n\n[otlp]\nendpoint = \"http://{}\"\nservice_name = \"cli-otlp-events\"\nexport_interval = {{ secs = 0, nanos = 100000000 }}\ntimeout = {{ secs = 1, nanos = 0 }}\n",
+            "listeners = [\"mqtt://127.0.0.1:{mqtt_port}\"]\nacl_file = \"{}\"\nops_listen = \"127.0.0.1:{ops_port}\"\n\n[otlp]\nendpoint = \"http://{}\"\nservice_name = \"cli-otlp-events\"\nexport_interval = {{ secs = 0, nanos = 100000000 }}\ntimeout = {{ secs = 1, nanos = 0 }}\n",
+            toml_path(&acl),
             collector.addr
         )
     };
-    let config = temp_file("events", &config_text(100));
+    let config = temp_file("events", &config_text());
     let mut child = ChildGuard(
         mqtt_command()
             .env_remove("RUST_LOG")
@@ -324,7 +326,9 @@ fn otlp_exports_ops_request_spans_and_reload_log_events() {
     stream.read_to_string(&mut response).unwrap();
     assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
 
-    std::fs::write(&config, config_text(101)).unwrap();
+    // Change a hot-reloadable dependency so reload succeeds regardless of
+    // whether the first watcher poll ran before this write.
+    std::fs::write(&acl, r#"{"groups":[]}"#).unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         let requests = collector.requests.lock().unwrap().clone();
@@ -374,6 +378,7 @@ fn otlp_exports_ops_request_spans_and_reload_log_events() {
     }
     drop(child);
     let _ = std::fs::remove_file(config);
+    let _ = std::fs::remove_file(acl);
 }
 
 #[test]
