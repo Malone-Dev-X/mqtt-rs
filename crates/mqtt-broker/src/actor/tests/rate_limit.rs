@@ -103,3 +103,15 @@ async fn global_ingress_limit_drops_over_budget_publish() -> Result<(), Box<dyn 
     no_further(&mut subscriber).await;
     Ok(())
 }
+
+#[tokio::test]
+async fn zero_global_limit_leaves_ingress_unthrottled() -> Result<(), Box<dyn std::error::Error>> {
+    let shared = default_shared(BrokerConfig {
+        publish_rate_limit_global: Some(0),
+        ..BrokerConfig::default()
+    })?;
+    let mut subscriber = subscriber(&shared, "rl-sub").await?;
+    burst_pub(&shared, "rl-pub", 20).await?;
+    assert_eq!(drain(&mut subscriber, 20).await?, 20);
+    Ok(())
+}
