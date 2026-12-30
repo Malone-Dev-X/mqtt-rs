@@ -206,7 +206,19 @@ pub(super) async fn snapshot_subscriptions(
         .sessions_off_thread(move |s| s.load_session(&load_id))
         .await?
     {
-        stored.subscriptions = shared.router.client_subscriptions(&client_id);
+        let subscriptions = shared.router.client_subscriptions(&client_id);
+        let unchanged = stored.subscriptions.len() == subscriptions.len()
+            && stored
+                .subscriptions
+                .iter()
+                .zip(&subscriptions)
+                .all(|(stored, current)| {
+                    stored.filter == current.filter && stored.options == current.options
+                });
+        if unchanged {
+            return Ok(());
+        }
+        stored.subscriptions = subscriptions;
         super::ownership::save(shared, &stored, false).await?;
     }
     Ok(())
