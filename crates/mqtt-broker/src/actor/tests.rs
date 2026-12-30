@@ -39,6 +39,7 @@ mod security;
 mod store_failures;
 #[cfg(feature = "redb-store")]
 mod subscribe_batch;
+mod unsubscribe;
 mod will_lifecycle;
 
 #[test]

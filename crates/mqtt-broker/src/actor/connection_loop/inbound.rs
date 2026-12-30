@@ -34,7 +34,8 @@ impl ActorState<'_> {
                 .await?;
             }
             Packet::Unsubscribe(unsub) => {
-                handle_unsubscribe(&self.shared, &self.client_id, unsub, write).await?;
+                handle_unsubscribe(&self.shared, &self.client_id, self.version, unsub, write)
+                    .await?;
             }
             Packet::Auth(auth) => {
                 let do_close = match self
