@@ -95,3 +95,77 @@ async fn multi_filter_subscribe_batches_snapshot_and_retained_outbound_commits()
     let _ = std::fs::remove_file(path);
     Ok(())
 }
+
+#[tokio::test]
+async fn no_op_unsubscribe_reports_missing_without_snapshot_commit() -> TestResult {
+    let path = temp_path("unsubscribe");
+    let shared = shared_with_backend(BrokerConfig {
+        store_backend: StoreBackend::Redb(path.clone()),
+        ..BrokerConfig::default()
+    })?;
+    let mut connect = Connect::new(ProtocolVersion::V5, "unsub-redb").clean_start(false);
+    connect.props.insert(Property::SessionExpiryInterval(60))?;
+    let (mut peer, task) = super::will_lifecycle::open(&shared, connect).await;
+    let store = shared
+        .recovery_db()
+        .cloned()
+        .ok_or("redb recovery store missing")?;
+    peer.send(Packet::Subscribe(Subscribe {
+        packet_id: PacketId(1),
+        requests: vec![SubRequest {
+            filter: TopicFilter::new("unsub/redb")?,
+            options: SubscribeOptions::new(QoS::AtLeastOnce),
+        }],
+        props: Properties::new(),
+    }))
+    .await?;
+    assert!(matches!(peer.next().await, Some(Ok(Packet::Suback(_)))));
+    store.reset_commit_count();
+    peer.send(Packet::Unsubscribe(mqtt_proto::Unsubscribe {
+        packet_id: PacketId(2),
+        filters: vec![TopicFilter::new("unsub/missing")?],
+        props: Properties::new(),
+    }))
+    .await?;
+    let Some(Ok(Packet::Unsuback(ack))) = peer.next().await else {
+        return Err("missing UNSUBACK".into());
+    };
+    assert_eq!(
+        ack.entries
+            .iter()
+            .map(|entry| entry.reason)
+            .collect::<Vec<_>>(),
+        vec![ReasonCode::NoSubscriptionExisted]
+    );
+    assert_eq!(store.commit_count(), 0);
+    peer.send(Packet::Unsubscribe(mqtt_proto::Unsubscribe {
+        packet_id: PacketId(3),
+        filters: vec![TopicFilter::new("unsub/redb")?],
+        props: Properties::new(),
+    }))
+    .await?;
+    let Some(Ok(Packet::Unsuback(ack))) = peer.next().await else {
+        return Err("missing UNSUBACK".into());
+    };
+    assert_eq!(
+        ack.entries
+            .iter()
+            .map(|entry| entry.reason)
+            .collect::<Vec<_>>(),
+        vec![ReasonCode::Success]
+    );
+    assert_eq!(store.commit_count(), 1);
+    assert!(
+        shared
+            .sessions
+            .load_session("unsub-redb")?
+            .ok_or("missing stored session")?
+            .subscriptions
+            .is_empty()
+    );
+    drop(peer);
+    task.await?;
+    drop(shared);
+    let _ = std::fs::remove_file(path);
+    Ok(())
+}

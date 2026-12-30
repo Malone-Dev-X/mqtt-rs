@@ -153,32 +153,38 @@ pub(super) async fn handle_subscribe(
 pub(super) async fn handle_unsubscribe(
     shared: &Arc<BrokerShared>,
     client_id: &str,
+    version: mqtt_proto::ProtocolVersion,
     unsub: Unsubscribe,
     write: &mut FramedWrite<impl tokio::io::AsyncWrite + Unpin, MqttCodec>,
 ) -> Result<(), BrokerError> {
-    for f in &unsub.filters {
-        // Unsubscribe using the same parsed filter and group key as registration.
-        match split_shared_filter(f.as_str()) {
-            Some((eff, group)) => {
-                shared.router.unsubscribe(&eff, client_id, Some(&group));
-            }
-            None => {
-                shared.router.unsubscribe(f, client_id, None);
-            }
-        }
+    let mut changed = false;
+    let entries = unsub
+        .filters
+        .iter()
+        .map(|f| {
+            // Unsubscribe using the same parsed filter and group key as registration.
+            let removed = match split_shared_filter(f.as_str()) {
+                Some((eff, group)) => shared.router.unsubscribe(&eff, client_id, Some(&group)),
+                None => shared.router.unsubscribe(f, client_id, None),
+            };
+            changed |= removed;
+            let reason = if version == mqtt_proto::ProtocolVersion::V5 && !removed {
+                ReasonCode::NoSubscriptionExisted
+            } else {
+                ReasonCode::Success
+            };
+            UnsubackReason { reason }
+        })
+        .collect();
+    // No-op unsubscriptions leave the session snapshot unchanged; skip the store write.
+    if changed {
+        snapshot_subscriptions(shared, client_id).await?;
     }
-    snapshot_subscriptions(shared, client_id).await?;
     send_packet(
         write,
         Packet::Unsuback(Unsuback {
             packet_id: unsub.packet_id,
-            entries: unsub
-                .filters
-                .iter()
-                .map(|_| UnsubackReason {
-                    reason: ReasonCode::Success,
-                })
-                .collect(),
+            entries,
             props: Properties::new(),
         }),
     )

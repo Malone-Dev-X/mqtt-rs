@@ -54,6 +54,9 @@ This is the first release candidate; no public release tag has been created.
 - `unsubscribe()` waits up to ten seconds for its matching successful UNSUBACK
   in Rust and both Python clients. Broker rejection, malformed reason counts,
   connection loss and timeout return errors; MQTT 5 No Subscription Existed succeeds.
+- MQTT 5 UNSUBACK reports `Success` for removed filters and `NoSubscriptionExisted`
+  for absent filters per entry; no-op UNSUBSCRIBE packets skip unnecessary session
+  snapshot writes, while MQTT 3 wire behavior is unchanged.
 - Multi-filter SUBSCRIBE packets snapshot the client's current filters once and update
   them locally, avoiding a full router scan per request while preserving duplicate
   renewal and `max_subscriptions` rejection semantics. File ACL publish/subscribe
