@@ -25,8 +25,7 @@ pub async fn connect(
         Scheme::Tls => {
             let tcp = TcpStream::connect(uri.socket_addr()).await?;
             let connector = build_client_connector(cfg)?;
-            let server = rustls::pki_types::ServerName::try_from(uri.host.clone())
-                .map_err(|e| TransportError::Connect(format!("invalid server name: {e}")))?;
+            let server = tls_server_name(&uri.host)?;
             let tls = connector.connect(server, tcp).await?;
             Ok(Box::new(tls))
         }
@@ -46,3 +45,15 @@ pub async fn connect(
         }
     }
 }
+
+fn tls_server_name(host: &str) -> Result<rustls::pki_types::ServerName<'static>, TransportError> {
+    let host = host
+        .strip_prefix('[')
+        .and_then(|value| value.strip_suffix(']'))
+        .unwrap_or(host);
+    rustls::pki_types::ServerName::try_from(host.to_owned())
+        .map_err(|error| TransportError::Connect(format!("invalid server name: {error}")))
+}
+
+#[cfg(test)]
+mod tests;

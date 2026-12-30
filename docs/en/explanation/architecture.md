@@ -358,6 +358,9 @@ URI userinfo is percent-decoded as UTF-8 (`+` stays literal); invalid UTF-8 is
 rejected. If either explicit `ClientConfig.username` or `password` is set, that
 explicit pair replaces URI credentials as a whole. WS/WSS requests preserve the
 encoded path and query, including parameter order, and omit userinfo from the HTTP URL.
+TCP, TLS, and WebSocket URIs accept bracketed IPv6 literals; direct `mqtts://` TLS
+strips the brackets before constructing the rustls server name, and `socket_addr()`
+also brackets unbracketed IPv6 hosts.
 
 Transport internals separate client connection, listener binding, TLS material,
 WebSocket negotiation, and byte-stream adaptation. Their public types and

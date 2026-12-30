@@ -274,6 +274,8 @@ MQTT 5 订阅标识符经值域校验后写入 SUBSCRIBE 属性。
 URI 凭据按百分号编码解码为 UTF-8，`+` 保持原字符；非 UTF-8 值拒绝。
 `ClientConfig.username` 或 `password` 任一显式设置时，整对显式凭据覆盖 URI 凭据。
 WS/WSS 请求保留编码后的路径和查询串（含参数顺序），HTTP URL 不携带 userinfo。
+TCP、TLS 与 WebSocket URI 接受带方括号的 IPv6 字面量；`mqtts://` 直连 TLS 在构造
+rustls 服务器名前去除方括号，`socket_addr()` 也会为未加方括号的 IPv6 主机补上方括号。
 
 传输层内部按客户端连接、监听绑定、TLS 材料、WebSocket 协商和字节流适配拆分，
 公共类型与函数仍由 `mqtt_transport` 导出。WebSocket 服务端从子协议列表中选择 `mqtt`，

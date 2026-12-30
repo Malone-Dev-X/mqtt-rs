@@ -204,6 +204,9 @@ This is the first release candidate; no public release tag has been created.
 
 ### Reliability and resource contracts
 
+- Accept bracketed IPv6 literals for direct `mqtts://` TLS by stripping URI brackets
+  before constructing the rustls `ServerName`, and bracket unbracketed IPv6 hosts in
+  `MqttUri::socket_addr`; WSS and OTLP HTTPS already stripped brackets.
 - Requeue persisted client outbound exchanges to the front of the offline queue in
   original send order when CONNACK reports `session_present=false`, clearing stale
   inbound exchanges in one checkpoint so accepted publications beyond the new send
