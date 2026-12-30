@@ -61,6 +61,16 @@ struct Entry {
     shared_filter: Option<String>,
 }
 
+/// Per-client subscription record kept beside the trie for O(client subscriptions)
+/// snapshots and cleanup without scanning the whole routing table.
+#[derive(Debug, Clone)]
+struct ClientSubscription {
+    filter: TopicFilter,
+    shared_group: Option<String>,
+    generation: u64,
+    options: SubscribeOptions,
+}
+
 /// Trie node.
 #[derive(Debug, Default)]
 struct Node {
@@ -87,6 +97,7 @@ impl Node {
 #[derive(Debug, Default)]
 pub(crate) struct Trie {
     root: Node,
+    clients: HashMap<String, Vec<ClientSubscription>>,
 }
 
 /// Parsed filter levels, borrowed from the filter text (proto already validated them).
@@ -101,6 +112,22 @@ impl Trie {
 
     /// Insert a subscription (idempotent: same (client_id, filter, group) replaces options).
     pub fn subscribe(&mut self, filter: &TopicFilter, sub: Sub) {
+        {
+            let tracked = ClientSubscription {
+                filter: filter.clone(),
+                shared_group: sub.shared_group.clone(),
+                generation: sub.generation,
+                options: sub.options,
+            };
+            let entries = self.clients.entry(sub.client_id.clone()).or_default();
+            if let Some(existing) = entries.iter_mut().find(|entry| {
+                entry.filter == tracked.filter && entry.shared_group == tracked.shared_group
+            }) {
+                *existing = tracked;
+            } else {
+                entries.push(tracked);
+            }
+        }
         let levels: Levels<'_> = filter.segments().collect();
         let has_hash = levels.iter().any(|l| matches!(l, TopicLevel::Multi));
         let node = self.node_for_levels_mut(&levels);
@@ -127,17 +154,62 @@ impl Trie {
         group: Option<&str>,
     ) -> bool {
         let levels: Levels<'_> = filter.segments().collect();
-        removal::remove(&mut self.root, &levels, client_id, group)
+        let removed = removal::remove(&mut self.root, &levels, client_id, group);
+        if removed {
+            let mut empty = false;
+            if let Some(entries) = self.clients.get_mut(client_id) {
+                if let Some(index) = entries.iter().position(|entry| {
+                    entry.filter == *filter && entry.shared_group.as_deref() == group
+                }) {
+                    entries.remove(index);
+                }
+                empty = entries.is_empty();
+            }
+            if empty {
+                self.clients.remove(client_id);
+            }
+        }
+        removed
     }
 
     /// Remove all client subscriptions (session cleanup).
     pub fn unsubscribe_all(&mut self, client_id: &str) {
-        prune(&mut self.root, client_id, None);
+        let Some(entries) = self.clients.remove(client_id) else {
+            return;
+        };
+        for entry in entries {
+            let levels: Levels<'_> = entry.filter.segments().collect();
+            removal::remove(
+                &mut self.root,
+                &levels,
+                client_id,
+                entry.shared_group.as_deref(),
+            );
+        }
     }
 
     /// Remove only subscriptions owned by the given session incarnation.
     pub fn unsubscribe_generation(&mut self, client_id: &str, generation: u64) {
-        prune(&mut self.root, client_id, Some(generation));
+        let Some(entries) = self.clients.remove(client_id) else {
+            return;
+        };
+        let mut kept = Vec::new();
+        for entry in entries {
+            if entry.generation == generation {
+                let levels: Levels<'_> = entry.filter.segments().collect();
+                removal::remove(
+                    &mut self.root,
+                    &levels,
+                    client_id,
+                    entry.shared_group.as_deref(),
+                );
+            } else {
+                kept.push(entry);
+            }
+        }
+        if !kept.is_empty() {
+            self.clients.insert(client_id.to_owned(), kept);
+        }
     }
 
     /// Collect a client's filter strings (session persistence).
@@ -178,22 +250,3 @@ mod snapshot;
 
 #[cfg(test)]
 mod tests;
-
-/// Recursively remove a client's subscriptions and prune empty nodes.
-fn prune(node: &mut Node, client_id: &str, generation: Option<u64>) {
-    let keep = |entry: &Entry| {
-        entry.sub.client_id != client_id || generation.is_some_and(|g| g != entry.sub.generation)
-    };
-    node.subs.retain(keep);
-    node.hash.retain(keep);
-    for child in node.literal.values_mut() {
-        prune(child, client_id, generation);
-    }
-    if let Some(plus) = &mut node.plus {
-        prune(plus, client_id, generation);
-    }
-    node.literal.retain(|_, c| !c.is_empty());
-    if node.plus.as_ref().is_some_and(|c| c.is_empty()) {
-        node.plus = None;
-    }
-}

@@ -161,6 +161,9 @@ This is the first release candidate; no public release tag has been created.
   Broker publish and Will checks use it so the built-in file ACL avoids rebuilding the
   topic per message while existing custom ACL implementations keep working through
   `allow_publish`.
+- Keep a per-client router subscription index so client snapshots and session cleanup
+  touch only the target client's subscriptions instead of traversing the full routing
+  trie, while preserving duplicate/replacement and shared-subscription wire semantics.
 - Reject configuration reloads that change listener bindings or any startup-only setting
   instead of logging a no-op reload; only authentication, ACL, and TLS policy changes apply.
 - Add `mqtt broker --topic-alias-max <MAX>` to override `topic_alias_max` from the CLI
