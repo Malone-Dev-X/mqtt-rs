@@ -11,6 +11,7 @@ use mqtt_proto::properties::{Properties, Property, PropertyId};
 use mqtt_proto::reason::ReasonCode;
 use mqtt_router::SubscribeEntry;
 use mqtt_session::Session;
+use std::collections::HashSet;
 use std::sync::Arc;
 use tokio_util::codec::FramedWrite;
 
@@ -53,6 +54,14 @@ pub(super) async fn handle_subscribe(
 ) -> Result<(), BrokerError> {
     let mut entries = Vec::with_capacity(sub.requests.len());
     let mut retained_deliveries = Vec::new();
+    // Snapshot once and update locally so large SUBSCRIBE packets do not rescan the
+    // shared trie per request while preserving duplicate/renewal cap semantics.
+    let mut client_filters: HashSet<String> = shared
+        .router
+        .client_filters(client_id)
+        .into_iter()
+        .collect();
+    let generation = shared.registry.get(client_id).map_or(0, |h| h.generation);
     let subscription_id = sub
         .props
         .get(PropertyId::SubscriptionIdentifier)
@@ -67,9 +76,8 @@ pub(super) async fn handle_subscribe(
         req.options.subscription_id = subscription_id;
         let allowed = acl.allow_subscribe(identity, req.filter.as_str()) == AclDecision::Allow;
         // Per-session subscription limit (max_subscriptions): reject a new filter at the limit to prevent resource exhaustion.
-        let filters = shared.router.client_filters(client_id);
-        let is_new = !filters.iter().any(|f| f == req.filter.as_str());
-        let capped = is_new && filters.len() >= shared.config.max_subscriptions;
+        let is_new = !client_filters.contains(req.filter.as_str());
+        let capped = is_new && client_filters.len() >= shared.config.max_subscriptions;
         // SUBACK reason: ACL rejection -> NotAuthorized; limit exceeded -> UnspecifiedError (0x80, shared by v3/v5);
         // otherwise use the granted QoS code (v3 carries the granted QoS).
         let granted = if !allowed {
@@ -94,7 +102,6 @@ pub(super) async fn handle_subscribe(
             };
             // Register the route and deliver retained messages (Retain Handling 0/1/2; `is_new` determines whether retained delivery runs).
             // Match retained messages against the parsed filter: retained slots contain real topics, which never match the original `$share/` string.
-            let generation = shared.registry.get(client_id).map_or(0, |h| h.generation);
             shared.router.subscribe_with_generation(
                 SubscribeEntry {
                     client_id: client_id.to_owned(),
@@ -104,6 +111,9 @@ pub(super) async fn handle_subscribe(
                 },
                 generation,
             );
+            if is_new {
+                client_filters.insert(req.filter.as_str().to_owned());
+            }
             retained_deliveries.push(RetainedDelivery {
                 filter: eff_filter,
                 options: req.options,

@@ -66,34 +66,32 @@ struct RuleSet {
 
 impl Acl for FileAcl {
     fn allow_publish(&self, identity: &Identity, topic: &str) -> AclDecision {
-        let rules = self.matching_rules(identity);
-        if rules.is_empty() {
+        if self.rules(identity).next().is_none() {
             return AclDecision::Deny;
         }
         let Ok(topic) = TopicName::new(topic) else {
             return AclDecision::Deny;
         };
-        if rules
-            .iter()
+        if self
+            .rules(identity)
             .any(|grants| grants.deny_publish.iter().any(|rule| rule.matches(&topic)))
         {
             return AclDecision::Deny;
         }
-        let matched = rules
-            .iter()
+        let matched = self
+            .rules(identity)
             .any(|grants| grants.publish.iter().any(|rule| rule.matches(&topic)));
         self.decide(matched)
     }
 
     fn allow_subscribe(&self, identity: &Identity, filter: &str) -> AclDecision {
-        let rules = self.matching_rules(identity);
-        if rules.is_empty() {
+        if self.rules(identity).next().is_none() {
             return AclDecision::Deny;
         }
         let Some(requested) = effective_subscription_filter(filter) else {
             return AclDecision::Deny;
         };
-        if rules.iter().any(|grants| {
+        if self.rules(identity).any(|grants| {
             grants
                 .deny_subscribe
                 .iter()
@@ -101,7 +99,7 @@ impl Acl for FileAcl {
         }) {
             return AclDecision::Deny;
         }
-        let matched = rules.iter().any(|grants| {
+        let matched = self.rules(identity).any(|grants| {
             grants.subscribe.iter().any(|rule| match self.mode {
                 AclMode::Allowlist => rule.as_str() == filter || filter_covers(rule, &requested),
                 AclMode::Denylist => deny_matches(rule, filter, &requested),
@@ -112,20 +110,15 @@ impl Acl for FileAcl {
 }
 
 impl FileAcl {
-    fn matching_rules<'a>(&'a self, identity: &Identity) -> Vec<&'a RuleSet> {
-        let mut rules = Vec::new();
-        if let Some(grants) = self.principals.get(&identity.principal) {
-            rules.push(grants);
-        }
-        let mut seen = HashSet::new();
-        for group in &identity.groups {
-            if seen.insert(group.as_str())
-                && let Some(grants) = self.groups.get(group)
-            {
-                rules.push(grants);
-            }
-        }
-        rules
+    /// Iterate the principal rule and each matching group rule; duplicate group names are
+    /// harmless because every caller combines results with boolean any/exists predicates.
+    fn rules<'a>(&'a self, identity: &'a Identity) -> impl Iterator<Item = &'a RuleSet> + 'a {
+        self.principals.get(&identity.principal).into_iter().chain(
+            identity
+                .groups
+                .iter()
+                .filter_map(|group| self.groups.get(group)),
+        )
     }
 
     fn decide(&self, matched: bool) -> AclDecision {
