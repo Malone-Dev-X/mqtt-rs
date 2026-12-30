@@ -70,8 +70,8 @@ title_en = "Persistence (redb)"
 title_zh = "持久化（redb）"
 section = "guides"
 group = "core"
-source_sha256 = "52f96e189ee611a20134ff1b5fd70c27944f741769cb78abf5b5e9ecb8c18696"
-translation_sha256 = "acbee1202a8ec02f22c21fedded8415c623819f84abe48d71d484e1e4aea6094"
+source_sha256 = "cbe97fe13d9cd0795e85a692923254db550d7422c30f74739348bffb87b592ae"
+translation_sha256 = "a3f0485db3ff781ea9a8f16a4eb3c303bc2a00a671bbfb35c345859cbff55d92"
 
 [[pages]]
 id = "sys-topic"

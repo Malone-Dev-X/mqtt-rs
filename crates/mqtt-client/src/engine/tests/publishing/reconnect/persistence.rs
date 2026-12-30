@@ -142,6 +142,66 @@ async fn restart_resumes_both_qos2_directions_only_if_session_present() {
 }
 
 #[tokio::test]
+async fn missing_session_requeues_outbound_beyond_the_new_send_window() {
+    let (_dir, listener, cfg) = fixture().await;
+    let (client, mut events) = Client::connect(cfg.clone()).await.unwrap();
+    let mut peer = accept(&listener, false, 2).await;
+    next_connected(&mut events).await;
+    for payload in [b"first".as_slice(), b"second"] {
+        assert_eq!(
+            client
+                .publish("t", payload.to_vec(), QoS::AtLeastOnce, false)
+                .await
+                .unwrap(),
+            PublishResult::Sent
+        );
+        let Packet::Publish(publish) = next_packet(&mut peer).await else {
+            panic!("missing initial PUBLISH");
+        };
+        assert_eq!(publish.payload.as_ref(), payload);
+    }
+    client.disconnect().await;
+
+    // Broker forgot the session and advertises a smaller send window: only the
+    // first publication fits in the new outbound exchange set.
+    let (client, mut events) = Client::connect(cfg.clone()).await.unwrap();
+    let mut peer = accept(&listener, false, 1).await;
+    next_connected(&mut events).await;
+    let Packet::Publish(first) = next_packet(&mut peer).await else {
+        panic!("missing first replayed PUBLISH");
+    };
+    assert_eq!(first.payload.as_ref(), b"first");
+    assert!(
+        timeout(Duration::from_millis(40), peer.next())
+            .await
+            .is_err()
+    );
+    client.disconnect().await;
+
+    // Restart again: the queued second publication must still be durable.
+    let (client, mut peer, mut events) = start(&listener, &cfg, true).await;
+    let Packet::Publish(first) = next_packet(&mut peer).await else {
+        panic!("missing resumed PUBLISH");
+    };
+    assert_eq!(first.payload.as_ref(), b"first");
+    assert!(first.dup);
+    let first_id = first.packet_id.unwrap();
+    peer.send(Packet::Puback(Puback {
+        packet_id: first_id,
+        reason: ReasonCode::Success,
+        props: Properties::new(),
+    }))
+    .await
+    .unwrap();
+    assert_published(&mut events, first_id).await;
+    let Packet::Publish(second) = next_packet(&mut peer).await else {
+        panic!("missing queued second PUBLISH");
+    };
+    assert_eq!(second.payload.as_ref(), b"second");
+    client.disconnect().await;
+}
+
+#[tokio::test]
 async fn reject_busy_foreign_or_corrupt_store_before_network() {
     let (_dir, _listener, cfg) = fixture().await;
     let cfg = cfg.credentials("alice", "private-password");

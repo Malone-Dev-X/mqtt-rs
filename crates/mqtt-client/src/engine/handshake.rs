@@ -75,7 +75,7 @@ pub(super) async fn connect_once_with_persistence(
     }
     let session_present = ack.session_present && !cfg.clean_start;
     if !session_present {
-        crate::persistence::lock(persistence).clear_session_exchanges()?;
+        crate::persistence::lock(persistence).requeue_session_exchanges()?;
     }
     let mut actions = session.reconnect(scfg, session_present, now);
     let mut connection = Connection {

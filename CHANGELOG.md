@@ -204,6 +204,10 @@ This is the first release candidate; no public release tag has been created.
 
 ### Reliability and resource contracts
 
+- Requeue persisted client outbound exchanges to the front of the offline queue in
+  original send order when CONNACK reports `session_present=false`, clearing stale
+  inbound exchanges in one checkpoint so accepted publications beyond the new send
+  window remain durable across restarts.
 - Keep draining client events in `mqtt sub` while SUBACK waits are pending so
   retained bursts larger than the bounded event queue do not block the client
   engine or time out subscription setup; reconnect resubscription uses the same loop.
