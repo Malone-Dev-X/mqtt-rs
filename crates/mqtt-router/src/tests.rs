@@ -23,6 +23,49 @@ fn stale_session_cleanup_preserves_new_generation_routes() {
 }
 
 #[test]
+fn generation_cleanup_only_removes_matching_indexed_subscriptions() {
+    let router = Router::new(SharedStrategy::RoundRobin);
+    router.subscribe_with_generation(
+        SubscribeEntry {
+            client_id: "same-id".into(),
+            filter: TopicFilter::new("state/#").unwrap(),
+            options: opts(QoS::AtLeastOnce),
+            shared_group: None,
+        },
+        41,
+    );
+    router.subscribe_with_generation(
+        SubscribeEntry {
+            client_id: "same-id".into(),
+            filter: TopicFilter::new("other/+").unwrap(),
+            options: opts(QoS::AtLeastOnce),
+            shared_group: None,
+        },
+        42,
+    );
+    router.unsubscribe_generation("same-id", 41);
+    assert!(
+        router
+            .recipients(&TopicName::new("state/will").unwrap())
+            .is_empty()
+    );
+    assert_eq!(
+        router.recipients(&TopicName::new("other/x").unwrap()).len(),
+        1
+    );
+    let remaining = router.client_subscriptions("same-id");
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].filter.as_str(), "other/+");
+    router.unsubscribe_generation("same-id", 42);
+    assert!(
+        router
+            .recipients(&TopicName::new("other/x").unwrap())
+            .is_empty()
+    );
+    assert!(router.client_subscriptions("same-id").is_empty());
+}
+
+#[test]
 fn shared_identity_includes_the_full_filter() {
     for strategy in [SharedStrategy::RoundRobin, SharedStrategy::Sticky] {
         let router = Router::new(strategy);
@@ -256,6 +299,7 @@ fn unsubscribe_and_unsubscribe_all() {
     assert_eq!(r.recipients(&TopicName::new("a/b").unwrap()).len(), 1);
     assert!(r.unsubscribe(&f, "a", None));
     assert!(r.recipients(&TopicName::new("a/b").unwrap()).is_empty());
+    assert!(r.client_filters("a").is_empty());
     // Clean up.
     r.subscribe(SubscribeEntry {
         client_id: "z".into(),
@@ -263,8 +307,16 @@ fn unsubscribe_and_unsubscribe_all() {
         options: opts(QoS::AtLeastOnce),
         shared_group: None,
     });
+    r.subscribe(SubscribeEntry {
+        client_id: "other".into(),
+        filter: f.clone(),
+        options: opts(QoS::AtLeastOnce),
+        shared_group: None,
+    });
     r.unsubscribe_all("z");
-    assert!(r.recipients(&TopicName::new("a/b").unwrap()).is_empty());
+    assert!(r.client_filters("z").is_empty());
+    assert_eq!(r.client_filters("other"), ["a/#"]);
+    assert_eq!(r.recipients(&TopicName::new("a/b").unwrap()).len(), 1);
 }
 
 #[test]

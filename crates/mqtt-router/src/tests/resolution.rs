@@ -107,6 +107,12 @@ fn shared_filter_replacement_keeps_full_filter_and_latest_options()
     assert_eq!(second.len(), 1);
     assert_eq!(second[0].options.qos, QoS::ExactlyOnce);
     assert_eq!(second[0].sub_ids, [2]);
+    let stored = router.client_subscriptions("worker");
+    assert_eq!(stored.len(), 1);
+    assert_eq!(
+        stored[0].options,
+        SubscribeOptions::new(QoS::ExactlyOnce).subscription_id(2)
+    );
     Ok(())
 }
 
