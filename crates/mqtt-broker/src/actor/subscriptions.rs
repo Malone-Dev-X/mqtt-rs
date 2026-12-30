@@ -3,7 +3,10 @@
 use mqtt_codec::MqttCodec;
 use mqtt_proto::Packet;
 use mqtt_proto::QoS;
-use mqtt_proto::packet::{Suback, SubackEntry, Subscribe, Unsuback, UnsubackReason, Unsubscribe};
+use mqtt_proto::TopicFilter;
+use mqtt_proto::packet::{
+    Suback, SubackEntry, Subscribe, SubscribeOptions, Unsuback, UnsubackReason, Unsubscribe,
+};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
 use mqtt_proto::reason::ReasonCode;
 use mqtt_router::SubscribeEntry;
@@ -31,6 +34,13 @@ pub(super) fn split_shared_filter(raw: &str) -> Option<(mqtt_proto::TopicFilter,
     Some((filter, group.to_owned()))
 }
 
+/// Accepted subscription whose retained messages are delivered after all routes are snapshotted.
+struct RetainedDelivery {
+    filter: TopicFilter,
+    options: SubscribeOptions,
+    is_new: bool,
+}
+
 /// Handle an inbound subscription: register routes, deliver retained messages, and return SUBACK.
 pub(super) async fn handle_subscribe(
     session: &mut Session,
@@ -42,6 +52,7 @@ pub(super) async fn handle_subscribe(
     acl: &Arc<dyn crate::auth::Acl>,
 ) -> Result<(), BrokerError> {
     let mut entries = Vec::with_capacity(sub.requests.len());
+    let mut retained_deliveries = Vec::new();
     let subscription_id = sub
         .props
         .get(PropertyId::SubscriptionIdentifier)
@@ -93,13 +104,22 @@ pub(super) async fn handle_subscribe(
                 },
                 generation,
             );
-            snapshot_subscriptions(shared, client_id).await?;
+            retained_deliveries.push(RetainedDelivery {
+                filter: eff_filter,
+                options: req.options,
+                is_new,
+            });
+        }
+    }
+    if !retained_deliveries.is_empty() {
+        snapshot_subscriptions(shared, client_id).await?;
+        for delivery in retained_deliveries {
             deliver_retained(
                 &mut RetainedCtx {
                     session,
-                    filter: &eff_filter,
-                    options: &req.options,
-                    is_new,
+                    filter: &delivery.filter,
+                    options: &delivery.options,
+                    is_new: delivery.is_new,
                     identity,
                 },
                 shared,

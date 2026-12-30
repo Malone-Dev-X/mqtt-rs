@@ -160,6 +160,15 @@ This is the first release candidate; no public release tag has been created.
   nothing. Candidates are rechecked inside the write transaction so replacements and
   concurrent queue updates survive; a failed commit rolls back the whole batch.
 
+### Subscription delivery batching
+
+- A SUBSCRIBE packet with multiple accepted filters snapshots the persistent
+  session's route set once before retained delivery instead of once per filter.
+- Retained subscription delivery handles up to 64 matched messages per action batch,
+  allowing the built-in redb backend to commit all promoted outbound exchanges in
+  that batch together before emitting its PUBLISH frames. Retained order, expiry,
+  packet-size drops, Retain Handling and SUBACK ordering remain unchanged.
+
 ### Redb borrowed-slice reads
 
 - The built-in redb backend uses a borrowed byte-slice value wrapper that preserves the

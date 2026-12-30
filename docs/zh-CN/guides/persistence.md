@@ -49,7 +49,8 @@ store_backend = { redb = "data.mqtt.redb" }
 
 - **会话**：保存主体和完整订阅选项，包括 QoS、No Local、RAP、Retain Handling 和 Subscription Identifier。
   过滤器保留空层级和共享前缀；订阅变化在 SUBACK／UNSUBACK 前提交。启动恢复经过 ACL 检查的路由，
-  使重启后的离线新消息在发布方收到确认前落盘。
+  使重启后的离线新消息在发布方收到确认前落盘。包含多个已接受过滤器的 SUBSCRIBE 在 retained 投递前
+  只快照一次路由集合。
 - **离线消息**：由 `MessageStore` 持有，每条消息在同一后端事务中从离线队列转入出站交换，之后才发送 PUBLISH。
   重放遵循对端接收窗口，尚未交接的消息继续留在存储中。持久订阅者在线时的 QoS 1／2 投递也先进入该队列，
   再确认发布方，避免断开／接管丢弃等待消息；在线时同样使用 `offline_queue_max_entries/bytes` 上限及溢出策略。
@@ -58,6 +59,9 @@ store_backend = { redb = "data.mqtt.redb" }
   重放时内置 redb 后端按当前发送窗口（最多 64 条）快照队首消息，将过期或超限丢弃与全部提升的
   出站交换在同一事务提交后再发送 PUBLISH；过期或超限计数仅在提交成功后增加。
   内存、自定义及已替换句柄保持逐条顺序重放。
+- **retained 订阅投递**：每个动作批次最多处理 64 条匹配的 retained 消息；内置 redb 后端在发送
+  该批 PUBLISH 前一起提交对应的出站交换记录，同时保持 retained 顺序、过期过滤、超限丢弃、
+  Retain Handling 与 SUBACK 顺序。
 - **持久化发布批次**：`shared_with_backend` 选择 redb 且三个存储句柄均未被替换时，
   一个动作阶段的保留消息更新、持久／离线接收者队列写入及交换记录在同一 redb 事务中提交，
   成功后才发送依赖的 PUBACK／PUBREC／PUBCOMP。单个接收者队列配额拒绝只丢弃该接收者；
@@ -153,7 +157,8 @@ client = pyrs_mqtt.Client(
   在会话、离线、出站、入站和保留消息五类表的后端写入时注入 `StorageFull`，重开后核对上次提交值并验证恢复写入。
 - `store_redb::tests::publication` 与 `actor::tests::publish_batch` 验证 QoS 0／1／2 单提交发布阶段、
   保留消息与多接收者扇出、Will 配额容忍、单个接收者队列配额拒绝、必需／可选保留配额拒绝回滚、
-  确认前注入提交失败及重开持久化。
+  确认前注入提交失败及重开持久化；`actor::tests::subscribe_batch` 验证多过滤器路由单次快照、
+  有界 retained 投递提交次数、保留顺序及持久出站状态。
 - `scripts/persistent_ack.py --subscribers N` 与 `--online-subscribers N` 为 Linux redb 确认探针增加
   N 个离线及／或 N 个在线持久接收者；每个接收者须按序回放或确认完整消息流，重启后干净排空。
 - `cargo test --locked -p rs-mqtt-cli --features redb-store --test persistence` 在连接仍打开时强制终止 broker，
