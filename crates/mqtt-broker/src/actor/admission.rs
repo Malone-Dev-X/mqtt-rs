@@ -100,7 +100,7 @@ async fn authorize<'a>(
     if connect
         .will
         .as_ref()
-        .is_some_and(|will| acl.allow_publish(&identity, will.topic.as_str()) == AclDecision::Deny)
+        .is_some_and(|will| acl.allow_publish_topic(&identity, &will.topic) == AclDecision::Deny)
     {
         return reject(connect, write, ReasonCode::NotAuthorized).await;
     }

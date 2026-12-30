@@ -463,6 +463,32 @@ fn group_grants_merge_with_principal_and_deny_wins() {
 }
 
 #[test]
+fn validated_topic_acl_matches_string_path() -> Result<(), Box<dyn std::error::Error>> {
+    let acl = load_policy(
+        r#"{
+            "groups":[{"group":"ops","publish":["shared/#"],"deny_publish":["shared/secret/#"]}]
+        }"#,
+    );
+    let identity = with_groups("bob", &["ops"]);
+    let allowed = TopicName::new("shared/public")?;
+    let denied = TopicName::new("shared/secret/a")?;
+    assert_eq!(
+        acl.allow_publish_topic(&identity, &allowed),
+        AclDecision::Allow
+    );
+    assert_eq!(
+        acl.allow_publish_topic(&identity, &denied),
+        AclDecision::Deny
+    );
+    assert_eq!(
+        acl.allow_publish(&identity, "shared/public"),
+        AclDecision::Allow
+    );
+    assert_eq!(acl.allow_publish(&identity, "shared/#"), AclDecision::Deny);
+    Ok(())
+}
+
+#[test]
 fn duplicate_group_memberships_are_idempotent() {
     let acl = load_policy(
         r#"{

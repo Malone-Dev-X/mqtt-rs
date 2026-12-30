@@ -66,21 +66,25 @@ struct RuleSet {
 
 impl Acl for FileAcl {
     fn allow_publish(&self, identity: &Identity, topic: &str) -> AclDecision {
-        if self.rules(identity).next().is_none() {
-            return AclDecision::Deny;
-        }
         let Ok(topic) = TopicName::new(topic) else {
             return AclDecision::Deny;
         };
+        self.allow_publish_topic(identity, &topic)
+    }
+
+    fn allow_publish_topic(&self, identity: &Identity, topic: &TopicName) -> AclDecision {
+        if self.rules(identity).next().is_none() {
+            return AclDecision::Deny;
+        }
         if self
             .rules(identity)
-            .any(|grants| grants.deny_publish.iter().any(|rule| rule.matches(&topic)))
+            .any(|grants| grants.deny_publish.iter().any(|rule| rule.matches(topic)))
         {
             return AclDecision::Deny;
         }
         let matched = self
             .rules(identity)
-            .any(|grants| grants.publish.iter().any(|rule| rule.matches(&topic)));
+            .any(|grants| grants.publish.iter().any(|rule| rule.matches(topic)));
         self.decide(matched)
     }
 

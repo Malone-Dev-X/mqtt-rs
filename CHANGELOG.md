@@ -156,6 +156,10 @@ This is the first release candidate; no public release tag has been created.
   queues: full or byte-budget-limited online queues evict the oldest queued delivery and
   keep the newest; a single oversized message is still rejected without evicting, while
   `drop_new` and `disconnect` semantics remain unchanged.
+- Add `Acl::allow_publish_topic`, a defaulted trait hook taking a validated `TopicName`.
+  Broker publish and Will checks use it so the built-in file ACL avoids rebuilding the
+  topic per message while existing custom ACL implementations keep working through
+  `allow_publish`.
 - Reject configuration reloads that change listener bindings or any startup-only setting
   instead of logging a no-op reload; only authentication, ACL, and TLS policy changes apply.
 - Add `mqtt broker --topic-alias-max <MAX>` to override `topic_alias_max` from the CLI
