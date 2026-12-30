@@ -140,7 +140,11 @@ impl MqttUri {
     /// Listen address `host:port`.
     #[must_use]
     pub fn socket_addr(&self) -> String {
-        format!("{}:{}", self.host, self.port)
+        if self.host.contains(':') && !self.host.starts_with('[') {
+            format!("[{}]:{}", self.host, self.port)
+        } else {
+            format!("{}:{}", self.host, self.port)
+        }
     }
 }
 

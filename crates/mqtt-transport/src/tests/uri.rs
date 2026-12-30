@@ -28,3 +28,14 @@ fn uri_credentials_decode_percent_escapes_without_changing_plus() {
 fn non_utf8_uri_credentials_are_rejected() {
     assert!(MqttUri::parse("mqtt://user:%FF@localhost").is_err());
 }
+
+#[test]
+fn socket_addr_brackets_ipv6_hosts() {
+    let parsed = MqttUri::parse("mqtts://[::1]:8883").unwrap();
+    assert_eq!(parsed.socket_addr(), "[::1]:8883");
+    let manual = MqttUri {
+        host: "::1".into(),
+        ..parsed
+    };
+    assert_eq!(manual.socket_addr(), "[::1]:8883");
+}
