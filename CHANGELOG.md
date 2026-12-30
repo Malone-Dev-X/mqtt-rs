@@ -204,6 +204,9 @@ This is the first release candidate; no public release tag has been created.
 
 ### Reliability and resource contracts
 
+- Keep draining client events in `mqtt sub` while SUBACK waits are pending so
+  retained bursts larger than the bounded event queue do not block the client
+  engine or time out subscription setup; reconnect resubscription uses the same loop.
 - Recover committed delayed Wills from redb after restart. Downtime counts toward
   the original deadline. Session resume before expiry cancels the pending Will.
 - Enforce negotiated MQTT 5 Maximum Packet Size on complete outbound frames,

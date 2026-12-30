@@ -126,7 +126,7 @@ mqtt pub <TOPIC> [PAYLOAD] [--qos N] [--retain] [--stdin|--file F]
 
 ### `sub`
 
-重连后在原期限内恢复全部过滤器。事件流关闭以 3 退出，订阅被拒绝以 4 退出。
+重连后在原期限内恢复全部过滤器。等待 SUBACK 期间持续消费客户端事件，保留消息突发超过事件队列容量时不会阻塞订阅建立。事件流关闭以 3 退出，订阅被拒绝以 4 退出。
 
 订阅。多过滤器；`--qos`；`--count N`（收 N 条即退）；`--timeout S`（到期退出 0）；
 `--shared <GROUP>`（`$share/group/...`）；`--format raw|json|hex|base64`；`--client-id`。
