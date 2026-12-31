@@ -56,7 +56,7 @@ fn store_message(
 async fn next_publish(
     peer: &mut Framed<tokio::io::DuplexStream, MqttCodec>,
 ) -> Option<mqtt_proto::packet::Publish> {
-    match timeout(Duration::from_secs(2), peer.next()).await {
+    match timeout(REDB_TEST_TIMEOUT, peer.next()).await {
         Ok(Some(Ok(Packet::Publish(publish)))) => Some(publish),
         _ => None,
     }

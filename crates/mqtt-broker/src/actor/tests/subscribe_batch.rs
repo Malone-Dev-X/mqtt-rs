@@ -63,7 +63,7 @@ async fn multi_filter_subscribe_batches_snapshot_and_retained_outbound_commits()
     .await?;
     let mut topics = Vec::new();
     loop {
-        let packet = timeout(Duration::from_secs(2), peer.next())
+        let packet = timeout(REDB_TEST_TIMEOUT, peer.next())
             .await?
             .ok_or("subscriber closed before SUBACK")??;
         match packet {

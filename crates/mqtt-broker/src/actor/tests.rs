@@ -43,6 +43,10 @@ mod subscribe_batch;
 mod unsubscribe;
 mod will_lifecycle;
 
+/// Redb transaction scheduling under loaded Windows CI runners can exceed two seconds.
+#[cfg(feature = "redb-store")]
+const REDB_TEST_TIMEOUT: Duration = Duration::from_secs(10);
+
 #[test]
 fn session_expiry_v3_is_infinite() {
     assert_eq!(

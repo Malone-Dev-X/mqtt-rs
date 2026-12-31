@@ -80,7 +80,7 @@ async fn open_checked(
         MqttCodec::with_default_limit(connect.protocol_version),
     );
     peer.send(Packet::Connect(connect)).await?;
-    match timeout(Duration::from_secs(2), peer.next())
+    match timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before CONNACK")??
     {
@@ -117,7 +117,7 @@ async fn qos0_retained_publish_commits_retention_once_without_offline_qos0() -> 
     .await?;
     peer.send(Packet::Pingreq).await?;
     assert!(matches!(
-        timeout(Duration::from_secs(2), peer.next())
+        timeout(REDB_TEST_TIMEOUT, peer.next())
             .await?
             .ok_or("closed")??,
         Packet::Pingresp
@@ -250,7 +250,7 @@ async fn zero_expiry_retained_publish_deletes_existing_without_quota_rejection()
     expired.props.insert(Property::MessageExpiryInterval(0))?;
     peer.send(Packet::Publish(expired)).await?;
     assert!(matches!(
-        timeout(Duration::from_secs(2), peer.next())
+        timeout(REDB_TEST_TIMEOUT, peer.next())
             .await?
             .ok_or("closed before PUBACK")??,
         Packet::Puback(ack) if ack.packet_id == PacketId(1) && ack.reason == ReasonCode::Success
@@ -262,7 +262,7 @@ async fn zero_expiry_retained_publish_deletes_existing_without_quota_rejection()
     clear.props.insert(Property::MessageExpiryInterval(0))?;
     peer.send(Packet::Publish(clear)).await?;
     assert!(matches!(
-        timeout(Duration::from_secs(2), peer.next())
+        timeout(REDB_TEST_TIMEOUT, peer.next())
             .await?
             .ok_or("closed before PUBACK")??,
         Packet::Puback(ack) if ack.packet_id == PacketId(2) && ack.reason == ReasonCode::Success
@@ -303,7 +303,7 @@ async fn zero_expiry_publish_does_not_evict_redb_offline_queue() -> TestResult {
     expired.props.insert(Property::MessageExpiryInterval(0))?;
     peer.send(Packet::Publish(expired)).await?;
     assert!(matches!(
-        timeout(Duration::from_secs(2), peer.next())
+        timeout(REDB_TEST_TIMEOUT, peer.next())
             .await?
             .ok_or("closed before PUBACK")??,
         Packet::Puback(ack) if ack.packet_id == PacketId(1) && ack.reason == ReasonCode::Success
@@ -338,7 +338,7 @@ async fn qos1_retained_publish_to_two_persistent_receivers_commits_once() -> Tes
         true,
     )?))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBACK")??;
     let Packet::Puback(ack) = reply else {
@@ -387,7 +387,7 @@ async fn qos2_publish_and_pubrel_each_commit_once() -> TestResult {
         true,
     )?))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBREC")??;
     let Packet::Pubrec(rec) = reply else {
@@ -404,7 +404,7 @@ async fn qos2_publish_and_pubrel_each_commit_once() -> TestResult {
         props: Properties::new(),
     }))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBCOMP")??;
     let Packet::Pubcomp(comp) = reply else {
@@ -459,7 +459,7 @@ async fn qos1_retained_quota_refusal_rolls_back_and_keeps_connection_usable() ->
         true,
     )?))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before negative PUBACK")??;
     let Packet::Puback(ack) = reply else {
@@ -487,7 +487,7 @@ async fn qos1_retained_quota_refusal_rolls_back_and_keeps_connection_usable() ->
         false,
     )?))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBACK")??;
     assert!(
@@ -532,7 +532,7 @@ async fn qos2_pubrel_retained_quota_refusal_rolls_back_until_retransmit() -> Tes
         true,
     )?))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBREC")??;
     let Packet::Pubrec(rec) = reply else {
@@ -578,7 +578,7 @@ async fn qos2_pubrel_retained_quota_refusal_rolls_back_until_retransmit() -> Tes
         props: Properties::new(),
     }))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBCOMP")??;
     let Packet::Pubcomp(comp) = reply else {
@@ -644,7 +644,7 @@ async fn quota_rejected_recipient_keeps_other_recipients_in_one_commit() -> Test
         false,
     )?))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBACK")??;
     assert!(
@@ -685,7 +685,7 @@ async fn online_persistent_delivery_uses_one_commit_per_phase() -> TestResult {
         }))
         .await?;
     assert!(matches!(
-        timeout(Duration::from_secs(2), subscriber.next())
+        timeout(REDB_TEST_TIMEOUT, subscriber.next())
             .await?
             .ok_or("closed before SUBACK")??,
         Packet::Suback(_)
@@ -702,14 +702,14 @@ async fn online_persistent_delivery_uses_one_commit_per_phase() -> TestResult {
         false,
     )?))
     .await?;
-    let reply = timeout(Duration::from_secs(2), peer.next())
+    let reply = timeout(REDB_TEST_TIMEOUT, peer.next())
         .await?
         .ok_or("closed before PUBACK")??;
     assert!(
         matches!(&reply, Packet::Puback(ack) if ack.reason == ReasonCode::Success),
         "unexpected publisher reply: {reply:?}"
     );
-    let delivery = timeout(Duration::from_secs(2), subscriber.next())
+    let delivery = timeout(REDB_TEST_TIMEOUT, subscriber.next())
         .await?
         .ok_or("subscriber closed before publication")??;
     let Packet::Publish(delivery) = delivery else {
@@ -726,7 +726,7 @@ async fn online_persistent_delivery_uses_one_commit_per_phase() -> TestResult {
         .await?;
     subscriber.send(Packet::Pingreq).await?;
     assert!(matches!(
-        timeout(Duration::from_secs(2), subscriber.next())
+        timeout(REDB_TEST_TIMEOUT, subscriber.next())
             .await?
             .ok_or("subscriber closed before PINGRESP")??,
         Packet::Pingresp
@@ -768,7 +768,7 @@ async fn commit_failure_prevents_publish_acknowledgment_and_rolls_back() -> Test
         true,
     )?))
     .await?;
-    match timeout(Duration::from_secs(2), peer.next()).await? {
+    match timeout(REDB_TEST_TIMEOUT, peer.next()).await? {
         None | Some(Err(_)) => {}
         Some(Ok(packet)) => {
             return Err(format!("uncommitted state reached the wire: {packet:?}").into());
