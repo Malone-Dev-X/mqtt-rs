@@ -473,5 +473,42 @@ fn otlp_encoder_and_client_helpers_cover_edge_cases() {
     assert_eq!(logs.resource_logs[0].scope_logs[0].log_records.len(), 0);
     let traces = encode::traces_request(&inner, Vec::new());
     assert_eq!(traces.resource_spans[0].scope_spans[0].spans.len(), 0);
-    capture::set_global(Arc::new(inner));
+    let inner = Arc::new(inner);
+    capture::set_global(Arc::clone(&inner));
+    capture::clear_global(&inner);
+    assert!(
+        capture::global_runtime().is_none_or(|current| !Arc::ptr_eq(&current, &inner)),
+        "clearing must detach the matching global runtime"
+    );
+}
+
+#[tokio::test]
+async fn otlp_runtime_shutdown_and_drop_clear_global_capture() {
+    for shutdown in [true, false] {
+        let recorder = SnapshotRecorder::new();
+        let shared = default_shared(BrokerConfig {
+            allow_insecure_listener: true,
+            ..BrokerConfig::default()
+        })
+        .unwrap();
+        let cfg = OtlpConfig {
+            endpoint: "http://127.0.0.1:1".to_owned(),
+            export_interval: Duration::from_millis(20),
+            timeout: Duration::from_millis(100),
+            ..OtlpConfig::default()
+        };
+        let runtime = PreparedOtlp::prepare(&cfg)
+            .unwrap()
+            .start(Arc::clone(&shared), recorder);
+        let inner = Arc::clone(&runtime.inner);
+        if shutdown {
+            runtime.shutdown().await;
+        } else {
+            drop(runtime);
+        }
+        assert!(
+            capture::global_runtime().is_none_or(|current| !Arc::ptr_eq(&current, &inner)),
+            "shutdown={shutdown} left the stopped runtime as the capture target"
+        );
+    }
 }

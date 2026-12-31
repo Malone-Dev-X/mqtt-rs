@@ -17,6 +17,23 @@ pub(crate) fn set_global(inner: Arc<RuntimeInner>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(inner);
 }
 
+/// Clear the global capture target only when it still points to `inner`, so an older
+/// runtime shutdown cannot detach a newer replacement.
+pub(crate) fn clear_global(inner: &Arc<RuntimeInner>) {
+    let Some(slot) = GLOBAL.get() else {
+        return;
+    };
+    let mut guard = slot
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if guard
+        .as_ref()
+        .is_some_and(|current| Arc::ptr_eq(current, inner))
+    {
+        *guard = None;
+    }
+}
+
 pub(super) fn global_runtime() -> Option<Arc<RuntimeInner>> {
     GLOBAL
         .get()?
