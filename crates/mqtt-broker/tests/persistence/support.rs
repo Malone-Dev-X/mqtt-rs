@@ -32,6 +32,16 @@ impl Peer {
         clean_start: bool,
         present: bool,
     ) -> TestResult<Self> {
+        Self::connect_with_expiry(shared, client_id, clean_start, present, Some(3600)).await
+    }
+
+    pub async fn connect_with_expiry(
+        shared: Arc<BrokerShared>,
+        client_id: &str,
+        clean_start: bool,
+        present: bool,
+        expiry: Option<u32>,
+    ) -> TestResult<Self> {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let addr = listener.local_addr()?;
         let task = tokio::spawn(async move {
@@ -42,7 +52,9 @@ impl Peer {
         let stream = TcpStream::connect(addr).await?;
         let mut io = Framed::new(stream, MqttCodec::with_default_limit(ProtocolVersion::V5));
         let mut props = Properties::new();
-        props.insert(Property::SessionExpiryInterval(3600))?;
+        if let Some(seconds) = expiry {
+            props.insert(Property::SessionExpiryInterval(seconds))?;
+        }
         props.insert(Property::ReceiveMaximum(1))?;
         io.send(Packet::Connect(Connect {
             protocol_version: ProtocolVersion::V5,
@@ -91,6 +103,38 @@ impl Peer {
         drop(self.io);
         Ok(())
     }
+}
+
+/// Verify one Clean Start x Session Expiry combination through connect and disconnect.
+pub async fn check_session_expiry_combo(
+    shared: Arc<BrokerShared>,
+    clean_start: bool,
+    expiry: Option<u32>,
+) -> TestResult {
+    shared
+        .sessions
+        .save_session(&StoredSession::new("saved", false).principal("anonymous"))?;
+    let first =
+        Peer::connect_with_expiry(shared.clone(), "saved", clean_start, !clean_start, expiry)
+            .await?;
+    first.close().await?;
+    let persists = expiry.is_some_and(|seconds| seconds > 0);
+    let stored = shared.sessions.load_session("saved")?;
+    assert_eq!(
+        stored.is_some(),
+        persists,
+        "clean_start={clean_start} expiry={expiry:?}"
+    );
+    if let Some(stored) = stored {
+        assert_eq!(
+            stored.expiry_at.is_none(),
+            expiry == Some(u32::MAX),
+            "expiry anchor for clean_start={clean_start} expiry={expiry:?}"
+        );
+    }
+    let second = Peer::connect_with_expiry(shared, "saved", false, persists, Some(60)).await?;
+    second.close().await?;
+    Ok(())
 }
 
 /// Stop background broker tasks and release the last test handle before reopening a redb file.

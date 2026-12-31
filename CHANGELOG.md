@@ -213,6 +213,8 @@ This is the first release candidate; no public release tag has been created.
 - Drop already-expired MQTT 5 messages before offline queue admission or redb
   publication planning, preventing zero-expiry traffic from consuming offline quota,
   evicting queued deliveries under DropOld, or disconnecting persistent subscribers.
+- Add memory and redb regressions covering every Clean Start × Session Expiry
+  combination (absent, zero, finite, unlimited) across disconnect and reconnect.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth
   file, returning typed `AuthFileInvalidUser` / `AuthFileDuplicateUser` errors with
   localized CLI diagnostics instead of silently matching the first duplicate entry.

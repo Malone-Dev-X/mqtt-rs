@@ -99,7 +99,7 @@ status: new
 | KeepAlive 服务端 1.5× 超时断开 | `server_keepalive_150x_timeout_closes` | 已覆盖 |
 | CONNECT 启动服务端计时，订阅流量刷新；客户端按出站活动计时并独立等待 PINGRESP | `silent_connection_expires_without_any_post_connect_packet`、`subscription_traffic_refreshes_the_server_keep_alive_clock`、`engine::tests::heartbeat`、`session::tests::timers` | 已覆盖；PINGRESP 超过一个 Keep Alive 周期未返回即断开 |
 | 空 client_id 由服务端分配**唯一** id | `anonymous_clients_get_unique_ids`（两匿名连接独立存活+路由） | 已覆盖（§3.1.3.1；v3 empty+cleanSession=0 仍拒绝） |
-| Clean Start / Session Expiry 全组合 | 会话注册表持久化路径（store trait） | 部分覆盖；redb 重启保留另有专门回归 |
+| Clean Start / Session Expiry 全组合 | `check_session_expiry_combo`；`clean_start_and_session_expiry_matrix_matches_registry_state`、`clean_start_and_session_expiry_matrix_matches_redb_state` 覆盖 clean_start true/false × 过期缺省/0/60/`u32::MAX` | 已覆盖；redb 重启保留另有专门回归 |
 
 ### MQTT 5.0 专项
 

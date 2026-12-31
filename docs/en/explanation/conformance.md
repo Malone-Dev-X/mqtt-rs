@@ -110,7 +110,7 @@ and `delete_will` for durable recovery.
 | Server allocates unique IDs for empty client_id (§3.1.3.1, mosquitto anonymous case) | `anonymous_clients_get_unique_ids`: two anonymous clients coexist and route independently | Covered; v3 empty ID + cleanSession=0 still rejected |
 | Server keepalive timeout at 1.5× interval | `server_keepalive_150x_timeout_closes` | Covered |
 | CONNECT starts the server clock; subscription traffic refreshes it; client uses outbound activity and an independent PINGRESP deadline | `silent_connection_expires_without_any_post_connect_packet`, `subscription_traffic_refreshes_the_server_keep_alive_clock`, `engine::tests::heartbeat`, `session::tests::timers` | Covered; missing PINGRESP closes after one Keep Alive interval |
-| All Clean Start / Session Expiry combinations | Session registry/store path | Partial; redb restart retention has separate regression |
+| All Clean Start / Session Expiry combinations | `check_session_expiry_combo`; `clean_start_and_session_expiry_matrix_matches_registry_state`, `clean_start_and_session_expiry_matrix_matches_redb_state` cover clean_start true/false × expiry absent/0/60/`u32::MAX` | Covered; redb restart retention has separate regression |
 
 ### MQTT 5.0
 

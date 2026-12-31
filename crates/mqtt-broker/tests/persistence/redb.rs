@@ -1,5 +1,18 @@
 use super::*;
 
+#[tokio::test]
+async fn clean_start_and_session_expiry_matrix_matches_redb_state() -> TestResult {
+    for clean_start in [false, true] {
+        for expiry in [None, Some(0), Some(60), Some(u32::MAX)] {
+            let file = DatabaseFile::new();
+            let shared = file.shared()?;
+            check_session_expiry_combo(shared.clone(), clean_start, expiry).await?;
+            release_broker(shared).await;
+        }
+    }
+    Ok(())
+}
+
 pub(super) struct DatabaseFile(std::path::PathBuf);
 impl DatabaseFile {
     pub(super) fn new() -> Self {
