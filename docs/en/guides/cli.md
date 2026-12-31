@@ -201,7 +201,7 @@ output are language invariant. See [configuration files](configuration.md) for p
 
 `mqtt auth-hash <USER> <PASSWORD> [--iterations N]` prints one salted, iterated
 SHA-256 credential entry as JSON on stdout, ready to place in an auth file's `users`
-array. `--iterations` defaults to `100000`. The password is used only to derive the
+array. `--iterations` defaults to `100000` and must be at least 1. The password is used only to derive the
 stored hash; avoid putting production secrets in shell history or process logs.
 The username must be non-empty without surrounding whitespace, matching auth-file
 load validation; invalid usernames exit with code 2 without printing an entry.

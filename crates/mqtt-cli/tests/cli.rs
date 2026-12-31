@@ -288,6 +288,21 @@ fn auth_hash_prints_valid_entry() {
 }
 
 #[test]
+fn auth_hash_rejects_zero_iterations() {
+    let out = mqtt()
+        .args(["auth-hash", "alice", "secret", "--iterations", "0"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty(), "must not print an entry");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("iterations"),
+        "missing iterations diagnostic: {stderr}"
+    );
+}
+
+#[test]
 fn auth_file_starts_broker() {
     let f = std::env::temp_dir().join(format!("mqtt-auth-cli-{}.json", std::process::id()));
     let entry = mqtt_broker::new_auth_entry("alice", "s1", mqtt_broker::AUTH_HASH_ITERATIONS);
