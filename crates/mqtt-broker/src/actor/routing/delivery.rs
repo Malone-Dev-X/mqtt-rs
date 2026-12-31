@@ -19,6 +19,15 @@ pub(crate) async fn route_one(
 ) -> Result<(), BrokerError> {
     let rp = RoutedPublish::from_publish(publish, &r.client_id, r.options, r.sub_ids.clone());
     let handle = shared.registry.get(&r.client_id);
+    if super::is_expired(super::expiry_from_props(&rp.msg.properties)) {
+        if handle
+            .as_ref()
+            .is_none_or(|handle| handle.persistent && rp.msg.qos != mqtt_proto::QoS::AtMostOnce)
+        {
+            metrics::incr_counter("mqtt_offline_dropped_total", &[]);
+        }
+        return Ok(());
+    }
     if handle
         .as_ref()
         .is_some_and(|handle| !handle.fits_outbound(&rp.msg))

@@ -74,6 +74,16 @@ pub(crate) fn plan_fanout(
             recipient.sub_ids.clone(),
         );
         let handle = shared.registry.get(&recipient.client_id);
+        let expiry_at = expiry_from_props(&routed.msg.properties);
+        if super::is_expired(expiry_at) {
+            if handle
+                .as_ref()
+                .is_none_or(|handle| handle.persistent && routed.msg.qos != QoS::AtMostOnce)
+            {
+                metrics::incr_counter("mqtt_offline_dropped_total", &[]);
+            }
+            continue;
+        }
         if handle
             .as_ref()
             .is_some_and(|handle| !handle.fits_outbound(&routed.msg))
@@ -82,7 +92,6 @@ pub(crate) fn plan_fanout(
             continue;
         }
         let client_id = recipient.client_id.clone();
-        let expiry_at = expiry_from_props(&routed.msg.properties);
         match handle {
             Some(handle) if handle.persistent && routed.msg.qos != QoS::AtMostOnce => {
                 offline.push(OfflineWrite {

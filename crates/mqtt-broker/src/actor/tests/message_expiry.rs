@@ -45,11 +45,68 @@ async fn zero_message_expiry_expires_retained_and_offline_immediately()
     )
     .await?;
 
-    let counts = sweep_once(&shared, Instant::now()).await?;
-    assert_eq!(counts.retained_msgs, 0);
-    assert_eq!(counts.offline_msgs, 1);
     assert!(shared.retained.get(&topic)?.is_none());
     assert!(shared.messages.next_offline("offline")?.is_none());
+    let counts = sweep_once(&shared, Instant::now()).await?;
+    assert_eq!(counts.retained_msgs, 0);
+    assert_eq!(counts.offline_msgs, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn zero_expiry_message_does_not_evict_queued_offline_delivery()
+-> Result<(), Box<dyn std::error::Error>> {
+    let shared = default_shared(BrokerConfig {
+        offline_queue_max_entries: 1,
+        overflow_policy: OverflowPolicy::DropOld,
+        ..BrokerConfig::default()
+    })?;
+    shared
+        .sessions
+        .save_session(&StoredSession::new("offline", false).principal("anonymous"))?;
+    shared.router.subscribe(SubscribeEntry {
+        client_id: "offline".into(),
+        filter: TopicFilter::new("expiry/#")?,
+        options: SubscribeOptions::new(QoS::AtLeastOnce),
+        shared_group: None,
+    });
+    let old = Message::new(
+        TopicName::new("expiry/old")?,
+        Bytes::from_static(b"old"),
+        QoS::AtLeastOnce,
+    );
+    assert!(shared.messages.enqueue_offline(
+        "offline",
+        &old,
+        None,
+        crate::store::OfflineLimits {
+            max_entries: 1,
+            max_bytes: 4096,
+            drop_old: true,
+        },
+    )?);
+    let mut properties = Properties::new();
+    properties.insert(Property::MessageExpiryInterval(0))?;
+    let expired = Message::new(
+        TopicName::new("expiry/new")?,
+        Bytes::from_static(b"expired"),
+        QoS::AtLeastOnce,
+    )
+    .properties(properties);
+    super::super::routing::fanout(
+        &shared,
+        "publisher",
+        &identity("publisher"),
+        &expired,
+        &mut RecipientBuffers::new(),
+    )
+    .await?;
+
+    let queued = shared
+        .messages
+        .next_offline("offline")?
+        .ok_or("valid queued delivery was evicted by an expired publish")?;
+    assert_eq!(queued.message.payload, Bytes::from_static(b"old"));
     Ok(())
 }
 

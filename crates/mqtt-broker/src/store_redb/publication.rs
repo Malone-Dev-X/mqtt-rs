@@ -132,6 +132,7 @@ fn enqueue_offline(
             .transpose()?
     };
     if write.message.qos == QoS::AtMostOnce
+        || write.expiry_at.is_some_and(|at| at <= Instant::now())
         || session.is_none_or(|session| session.expiry_at.is_some_and(|at| at <= Instant::now()))
     {
         return Ok(false);

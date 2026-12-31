@@ -194,8 +194,8 @@ zh-CN = "docs/zh-CN/explanation/conformance.md"
 title_en = "Protocol Conformance"
 title_zh = "协议合规"
 section = "explanation"
-source_sha256 = "a630ddaf2995c9b83048a7f4bda725611e4b40df74fa3f38d9d93b99e98a3740"
-translation_sha256 = "1101efe871b5829b8ecd5e9a04aa7437692dc13b37555a7d41848756515b9525"
+source_sha256 = "2cae16a595f832d7387fb913b1012516f754776dc8113f102311ac8c88534fab"
+translation_sha256 = "43a944382e83194ec35ae72ab1852c280523325ae837be57c34733bf4453bdab"
 
 [[pages]]
 id = "security-posture"

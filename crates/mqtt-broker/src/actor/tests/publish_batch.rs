@@ -275,6 +275,51 @@ async fn zero_expiry_retained_publish_deletes_existing_without_quota_rejection()
 }
 
 #[tokio::test]
+async fn zero_expiry_publish_does_not_evict_redb_offline_queue() -> TestResult {
+    let path = temp_path("zero-offline");
+    let shared = redb_shared(&path, |config| {
+        config.offline_queue_max_entries = 1;
+        config.overflow_policy = OverflowPolicy::DropOld;
+    })?;
+    add_offline_subscriber(&shared, "sub-zero", "zero-offline/#")?;
+    let old = Message::new(
+        TopicName::new("zero-offline/old")?,
+        Bytes::from_static(b"old"),
+        QoS::AtLeastOnce,
+    );
+    assert!(shared.messages.enqueue_offline(
+        "sub-zero",
+        &old,
+        None,
+        OfflineLimits {
+            max_entries: 1,
+            max_bytes: 4096,
+            drop_old: true,
+        },
+    )?);
+    let (mut peer, task) =
+        open_checked(&shared, Connect::new(ProtocolVersion::V5, "publisher")).await?;
+    let mut expired = publish("zero-offline/new", b"expired", QoS::AtLeastOnce, 1, false)?;
+    expired.props.insert(Property::MessageExpiryInterval(0))?;
+    peer.send(Packet::Publish(expired)).await?;
+    assert!(matches!(
+        timeout(Duration::from_secs(2), peer.next())
+            .await?
+            .ok_or("closed before PUBACK")??,
+        Packet::Puback(ack) if ack.packet_id == PacketId(1) && ack.reason == ReasonCode::Success
+    ));
+    let queued = shared
+        .messages
+        .next_offline("sub-zero")?
+        .ok_or("valid offline delivery was evicted by an expired publish")?;
+    assert_eq!(queued.message.payload, Bytes::from_static(b"old"));
+    drop(peer);
+    task.await??;
+    release(shared, &path).await;
+    Ok(())
+}
+
+#[tokio::test]
 async fn qos1_retained_publish_to_two_persistent_receivers_commits_once() -> TestResult {
     let path = temp_path("qos1");
     let shared = redb_shared(&path, |_| {})?;
