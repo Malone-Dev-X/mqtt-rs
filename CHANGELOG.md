@@ -215,6 +215,9 @@ This is the first release candidate; no public release tag has been created.
   evicting queued deliveries under DropOld, or disconnecting persistent subscribers.
 - Add memory and redb regressions covering every Clean Start × Session Expiry
   combination (absent, zero, finite, unlimited) across disconnect and reconnect.
+- Verify redb offline deadlines survive reopen with downtime counted and live
+  deadlines reconstructed, and update stale conformance/ADR notes that claimed
+  cross-restart expiry was not restored.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth
   file, returning typed `AuthFileInvalidUser` / `AuthFileDuplicateUser` errors with
   localized CLI diagnostics instead of silently matching the first duplicate entry.

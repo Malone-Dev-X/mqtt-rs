@@ -202,9 +202,9 @@ rustls 0.23.49 已弃用隐式配置构造器和 ring 默认提供方。客户�
 - **理由**：redb 纯 Rust/Windows 安全、无 C 依赖、嵌入式单文件（比 RocksDB 轻量），正合「单机可插拔持久化」；
   后台 purge 使 §6 过期消息不再只靠「用时判定」，离线/保留队列的过期消息被定期回收（有界 §3.9）。
 - **取舍/限制**：
-    - `Instant`（单调钟）无跨进程意义，redb 层加载会话/保留消息时 `expiry_at=None`（不恢复绝对过期时刻）；
-      已提交数据本身（订阅、队列消息、保留载荷）完整保留——核心保证是「已提交数据不丢」，
-      跨重启的过期恢复列为后续（v5 可按 `MessageExpiryInterval` 重推导）。
+    - 当时限制（后续已解除）：`Instant`（单调钟）无跨进程意义，早期 redb 层加载会话/保留消息时 `expiry_at=None`（不恢复绝对过期时刻）；
+      已提交数据本身（订阅、队列消息、保留载荷）完整保留。后续 `records/expiry.rs` 以 wall-clock 毫秒持久化并在加载时重建 `Instant`，
+      停机时间计入过期（`reopened_session_and_retained_expiry_remain_expired`、`reopened_offline_expiry_counts_downtime_and_preserves_live_deadline`）。
     - redb 后台 sweep（`expired_sessions`/`purge_expired_retained`）对 redb 层返回空/0（ADR 限制），
       内存层仍正常 sweep；feature 未启用而配置 `Redb` 时告警并回退内存（诚实降级，不静默）。
     - 本机 Windows 单开发机：`cargo clippy --all-features` 编译通过 + `redb_stores_survive_restart`

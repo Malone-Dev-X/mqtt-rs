@@ -77,6 +77,58 @@ async fn reopened_session_and_retained_expiry_remain_expired() -> TestResult {
     Ok(())
 }
 
+#[cfg(feature = "redb-store")]
+#[tokio::test]
+async fn reopened_offline_expiry_counts_downtime_and_preserves_live_deadline() -> TestResult {
+    use mqtt_broker::OfflineLimits;
+    use std::time::{Duration, Instant};
+    let file = super::redb::DatabaseFile::new();
+    let message = mqtt_proto::Message::new(
+        TopicName::new("offline/expiry")?,
+        bytes::Bytes::from_static(b"queued"),
+        QoS::AtLeastOnce,
+    );
+    let limits = OfflineLimits {
+        max_entries: 4,
+        max_bytes: 4096,
+        drop_old: false,
+    };
+    {
+        let shared = file.shared()?;
+        let now = Instant::now();
+        assert!(shared.messages.enqueue_offline(
+            "expired-offline",
+            &message,
+            Some(now - Duration::from_secs(1)),
+            limits,
+        )?);
+        assert!(shared.messages.enqueue_offline(
+            "live-offline",
+            &message,
+            Some(now + Duration::from_secs(60)),
+            limits,
+        )?);
+    }
+    let shared = file.shared()?;
+    let live = shared
+        .messages
+        .next_offline("live-offline")?
+        .ok_or("live offline entry lost across reopen")?;
+    let remaining = live
+        .expiry_at
+        .ok_or("live offline expiry lost across reopen")?
+        .saturating_duration_since(Instant::now());
+    assert!(
+        remaining > Duration::from_secs(50) && remaining <= Duration::from_secs(61),
+        "unexpected remaining offline lifetime: {remaining:?}"
+    );
+    let counts = mqtt_broker::sweep_once(&shared, Instant::now()).await?;
+    assert_eq!(counts.offline_msgs, 1);
+    assert!(shared.messages.next_offline("expired-offline")?.is_none());
+    assert!(shared.messages.next_offline("live-offline")?.is_some());
+    Ok(())
+}
+
 #[tokio::test]
 async fn offline_replay_exceeds_connection_queue_without_loss() -> TestResult {
     let shared = default_shared(BrokerConfig {

@@ -125,7 +125,7 @@ and `delete_will` for durable recovery.
 | No Local subscription flag | `no_local_flag_carried_in_result` | Covered |
 | Reconnect inflight replay DUP=1 | `reconnect_replays_inflight_dup1`, `offline_queue_respects_bound`, `backoff_grows_and_caps` | Covered |
 | Bidirectional Topic Alias: zero, cap, unknown aliases | `topic_alias_within_max_delivers`, `topic_alias_exceeds_local_max_closes`, `alias_maps_reset_on_reconnect` (session maps, A27). Broker `connack_broadcasts_topic_alias_maximum`, `topic_alias_resolved_on_publish`, `topic_alias_unknown_empty_topic_closes` (0x82), `topic_alias_exceeds_max_closes`. Client `client_engine_v5_connect_carries_capability_properties` sends TopicAliasMaximum/ReceiveMaximum/MaximumPacketSize/SessionExpiryInterval | Covered end to end, ADR-0017 |
-| Message Expiry includes queue time | `replay_offline` checks `om.expiry`; retained `expiry_from_props`; `queued_live_delivery_carries_and_decrements_message_expiry`, `zero_message_expiry_expires_retained_and_offline_immediately`, `zero_expiry_retained_publish_deletes_without_consuming_quota`, `zero_expiry_retained_publish_deletes_existing_without_quota_rejection`, `zero_expiry_message_does_not_evict_queued_offline_delivery`, `zero_expiry_publish_does_not_evict_redb_offline_queue`; background `sweep_once`, `purge_expired_offline`, `purge_expired_retained`, `message_expiry_background_purge` | Covered, ADR-0012; value 0 expires immediately and online queued deliveries carry/decrement the deadline; zero-expiry published messages are dropped before retained/offline admission, delete retained values without consuming quota, and cannot evict queued deliveries |
+| Message Expiry includes queue time | `replay_offline` checks `om.expiry`; retained `expiry_from_props`; `queued_live_delivery_carries_and_decrements_message_expiry`, `zero_message_expiry_expires_retained_and_offline_immediately`, `zero_expiry_retained_publish_deletes_without_consuming_quota`, `zero_expiry_retained_publish_deletes_existing_without_quota_rejection`, `zero_expiry_message_does_not_evict_queued_offline_delivery`, `zero_expiry_publish_does_not_evict_redb_offline_queue`; background `sweep_once`, `purge_expired_offline`, `purge_expired_retained`, `message_expiry_background_purge`; redb reopen `reopened_session_and_retained_expiry_remain_expired`, `reopened_offline_expiry_counts_downtime_and_preserves_live_deadline` | Covered, ADR-0012; value 0 expires immediately and online queued deliveries carry/decrement the deadline; zero-expiry published messages are dropped before retained/offline admission, delete retained values without consuming quota, and cannot evict queued deliveries; redb persists wall-clock deadlines so downtime counts across reopen |
 | UNSUBACK per-filter removal status | `unsubscribe_reports_removed_and_missing_filters_per_entry`, `no_op_unsubscribe_reports_missing_without_snapshot_commit`, `unsubscribe_repairs_snapshot_filtered_by_acl_restore` | MQTT 5 returns `Success` for removed filters and `NoSubscriptionExisted` for absent ones; stale snapshots are reconciled while matching subscription sets skip commits; MQTT 3 wire shape unchanged |
 | Multiple Subscription Identifiers on overlapping filters | `from_publish` injects `Recipient.sub_ids`, `Trie::client_filters` aggregates (A27) | Covered |
 | Retain As Published on live messages | `from_publish` uses `retain_as_published`; v3 always 0 (A27) | Covered |
@@ -169,8 +169,10 @@ degrading to drop-new. WS/WSS
 (`ws_listen_serves`, `ws_broker_roundtrip`, ADR-0010). Cross-broker interop,
 reference-hardware SLOs, cross-platform wheels, and local `llvm-cov`/`cargo-deny`/`fuzz`/24h-soak
 runs remained unverified or CI-wired only. Real redb crash injection/SLO throughput remained
-unverified; cross-restart `expiry_at` is not restored (ADR-0012; v5 may rederive from
-`MessageExpiryInterval`).
+unverified. Wall-clock deadlines on disk restore session, offline, and retained expiry
+across reopen with downtime counted (`reopened_session_and_retained_expiry_remain_expired`,
+`reopened_offline_expiry_counts_downtime_and_preserves_live_deadline`); host clock changes
+affect reconstructed deadlines.
 
 **redb persistence and expiry purge (ADR-0012):** optional `RedbSessionStore`, `RedbMessageStore`, and
 `RedbRetainedStore` persist sessions, outbound inflight state, inbound state, and retained
