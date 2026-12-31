@@ -235,6 +235,10 @@ This is the first release candidate; no public release tag has been created.
   file for cross-process exclusion, cleans stale temp files after crash recovery,
   and verifies process abort before sync/rename preserves the previous committed
   file while abort after rename keeps the new file and releases the lock.
+- Run the real Mosquitto 2.x + Paho differential interoperability suites in the
+  `interop-regression` CI job, covering both brokers across MQTT 3.1/3.1.1/5.0,
+  QoS 0/1/2, TCP/TLS/WS/WSS, Will/offline replay, retained deletion and Receive
+  Maximum 1.
 - Relax redb batch test I/O waits to a shared 10-second budget so loaded Windows
   CI runners do not turn store scheduling delays into spurious timeouts.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth

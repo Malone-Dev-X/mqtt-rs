@@ -52,16 +52,20 @@ Rust 客户端已通过 Mosquitto 的 MQTT 5 首次增强认证。故障注入�
 | 会话接管（旧连接 0x8E 关闭） | `::session_takeover_closes_old_connection` | 同 client_id 竞争 |
 | 恶意/畸形报文 | `cargo fuzz`（`fuzz/fuzz_targets/codec_decode.rs`）+ proptest（编解码往返等价） | 模糊 + 属性 |
 
-仓库已配置跨连接回归用例和 `interop-regression` CI job；真实远程 runner 的执行状态须另行核对。
+仓库已配置跨连接回归用例和 `interop-regression` CI job；该 job 同时安装 Mosquitto 2.x 与
+Paho，对两个 broker 运行 `examples/interop_live.py` 与 `examples/interop_matrix.py`，
+因此真实跨 broker 差分覆盖在每次 PR 执行。EMQX/NanoMQ 与公网 broker 行仍为本地／手工资证。
 
 ### 2. 外部工具矩阵（WSL / 手动，附证据）
 
-外部 broker/client 需单独准备运行环境。下表保留历史 WSL／本机联调证据，不代表真实远程 CI 已执行：
+Mosquitto 2.x 与 Paho 在 CI 的 `interop-regression` job 中自动运行。EMQX、NanoMQ 与公网
+broker 需要单独环境；下表对应记录不表示除已注明范围外的自动 CI 或公网服务执行。
 
 | 我方 × 外部 | 工具 | 证据 | 状态 |
 |---|---|---|---|
 | 我方 broker × paho-python（TCP） | `examples/interop_paho.py::plain_roundtrip` | paho 订阅 + 发布 + 收自订阅，QoS1 往返 | ✅ WSL 实测 PASS |
 | 我方 broker × paho-python（mqtts） | `examples/interop_paho.py::tls_roundtrip` | paho 用 CA 校验我方 server cert（CERT_REQUIRED）+ 发布订阅 | ✅ WSL 实测 PASS |
+| Mosquitto 2.x × mqtt-rs × Paho（双向、全传输） | `interop-regression` 中的 `examples/interop_live.py` 与 `examples/interop_matrix.py` | QoS 0/1/2、MQTT 3.1/3.1.1/5.0、TCP/TLS/WS/WSS、Will、离线重放、保留删除、Receive Maximum 1、MQTT 5 拒绝 0x87 | CI `ubuntu-latest` 自动执行；本地 Mosquitto 2.0.18 + Paho 2.2.0 通过 |
 | 我方 broker × mosquitto_pub/sub | `mosquitto_pub`/`_sub` 对 18883 | 本机实测：`mosquitto_pub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/hello -m hello-from-mosquitto -q 0` + `mosquitto_sub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/# -q 0 -C 1`，sub 收到 `hello-from-mosquitto`（2026-11-23） | ✅ 本机实测 PASS（mosquitto 2.1.4 x64） |
 | Rust 客户端及 Paho × EMQX Enterprise 6.3.3 / NanoMQ 0.25.7 | `examples/interop_external.py` | 2026-12-14 本地 TCP | EMQX 8/8，NanoMQ 6/8 |
 | 我方客户端 × 公网 broker | `test_public_broker.py`、`test_public_transport.py` | Windows wheel，TCP、TLS、WS、WSS | 见公网矩阵 |

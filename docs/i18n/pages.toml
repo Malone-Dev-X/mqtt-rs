@@ -214,8 +214,8 @@ zh-CN = "docs/zh-CN/explanation/interop.md"
 title_en = "Interoperability"
 title_zh = "互操作"
 section = "explanation"
-source_sha256 = "733cd7195b29f4437b3f5603b9b1937987b7a998abd3f4d02b3057a349385545"
-translation_sha256 = "2dc4d6856c930133594d8d5d2b5f999601e7c96791fc7a99636afbf45c7faf5c"
+source_sha256 = "e3878cc74ab22b00c516e77501757306e8bfbce79b8beab49c10d2d3d94b6067"
+translation_sha256 = "60a7a720c6ad8b171b5bb2671aa5b97dd9039bf0dbdcfbbea606eb7550f4be1a"
 
 [[pages]]
 id = "comparison"
