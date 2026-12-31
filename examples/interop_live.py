@@ -4,7 +4,8 @@ import socket
 import subprocess
 import sys
 from contextlib import contextmanager
-from tempfile import NamedTemporaryFile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import paho.mqtt.client as mqtt
 from interop_matrix import CERTS, HOST, broker, listener, peer, receive_window
@@ -19,19 +20,22 @@ def free_port():
 @contextmanager
 def mosquitto(scheme):
     port = free_port()
-    with NamedTemporaryFile(mode='w', suffix='.conf') as config:
-        print('allow_anonymous true', file=config)
+    with TemporaryDirectory() as directory:
+        lines = ['allow_anonymous true']
         if scheme in ('ws', 'wss'):
             # Mosquitto 2.0 also needs a native MQTT listener for its event loop.
-            print(f'listener {free_port()} {HOST}', file=config)
-        print(f'listener {port} {HOST}', file=config)
+            lines.append(f'listener {free_port()} {HOST}')
+        lines.append(f'listener {port} {HOST}')
         if scheme in ('ws', 'wss'):
-            print('protocol websockets', file=config)
+            lines.append('protocol websockets')
         if scheme in ('mqtts', 'wss'):
-            print(f'certfile {CERTS / "server.crt"}', file=config)
-            print(f'keyfile {CERTS / "server.key"}', file=config)
-        config.flush()
-        with listener(['mosquitto', '-c', config.name], port):
+            lines.append(f'certfile {CERTS / "server.crt"}')
+            lines.append(f'keyfile {CERTS / "server.key"}')
+        # Use a visible file path: NamedTemporaryFile can be unlinked/unnamed
+        # depending on platform tempfile behavior, which a child process cannot open.
+        config = Path(directory) / 'mosquitto.conf'
+        config.write_text('\n'.join(lines) + '\n')
+        with listener(['mosquitto', '-c', str(config)], port):
             yield f'{scheme}://{HOST}:{port}', port
 
 
