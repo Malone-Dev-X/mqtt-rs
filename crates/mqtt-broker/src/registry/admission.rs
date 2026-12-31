@@ -15,13 +15,17 @@ pub(crate) struct AdmissionLease<'a> {
 impl Registry {
     pub(crate) async fn admission(&self, client_id: &str) -> AdmissionLease<'_> {
         let mutex = self.admission_mutex(client_id);
-        let guard = mutex.clone().lock_owned().await;
-        AdmissionLease {
+        // Build the cleanup guard before awaiting so cancelling a queued waiter also
+        // releases the map entry once no active lease or other waiter holds the lock.
+        let mut lease = AdmissionLease {
             registry: self,
             client_id: client_id.to_owned(),
             mutex,
-            guard: Some(guard),
-        }
+            guard: None,
+        };
+        let pending = lease.mutex.clone().lock_owned();
+        lease.guard = Some(pending.await);
+        lease
     }
 
     pub(crate) fn try_admission(&self, client_id: &str) -> Option<AdmissionLease<'_>> {
