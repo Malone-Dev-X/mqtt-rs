@@ -3,11 +3,14 @@
 import socket
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from pathlib import Path
+from queue import Empty
 from tempfile import TemporaryDirectory
 
 import paho.mqtt.client as mqtt
+from paho.mqtt.subscribeoptions import SubscribeOptions
 from interop_matrix import CERTS, HOST, broker, listener, peer, receive_window
 
 
@@ -132,6 +135,117 @@ def clear_retained(port):
                 raise AssertionError('stale retained publication')
 
 
+def expect_suback(events):
+    item = events.get(timeout=5)
+    if not isinstance(item, list):
+        raise AssertionError(f'expected SUBACK, received {item!r}')
+    return item
+
+
+def mqtt5_features(port):
+    # No Local: own publication is suppressed, peer publication delivered.
+    with peer(port, 'mqtt', 'nolocal', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('live/nolocal', options=SubscribeOptions(qos=1, noLocal=True))
+        if expect_suback(events) != [1]:
+            raise AssertionError('No Local subscription denied')
+        sent = client.publish('live/nolocal', b'self', qos=1)
+        sent.wait_for_publish(timeout=5)
+        try:
+            item = events.get(timeout=0.4)
+            raise AssertionError(f'No Local delivered own publication: {item!r}')
+        except Empty:
+            pass
+        with peer(port, 'mqtt', 'writer', protocol=mqtt.MQTTv5) as (writer, _, _):
+            publish(writer, 'live/nolocal', b'other')
+        message = events.get(timeout=5)
+        if (message.payload, message.topic) != (b'other', 'live/nolocal'):
+            raise AssertionError(message)
+
+    # Retain As Published and Subscription Identifier on a live delivery.
+    with peer(port, 'mqtt', 'rap', protocol=mqtt.MQTTv5) as (client, events, _):
+        props = mqtt.Properties(mqtt.PacketTypes.SUBSCRIBE)
+        props.SubscriptionIdentifier = [42]
+        client.subscribe('live/rap', options=SubscribeOptions(qos=1, retainAsPublished=True), properties=props)
+        if expect_suback(events) != [1]:
+            raise AssertionError('RAP subscription denied')
+        with peer(port, 'mqtt', 'writer', protocol=mqtt.MQTTv5) as (writer, _, _):
+            publish(writer, 'live/rap', b'r', retain=True)
+        message = events.get(timeout=5)
+        if not message.retain or getattr(message.properties, 'SubscriptionIdentifier', None) != [42]:
+            raise AssertionError((message.retain, message.properties))
+
+    # Retain Handling 2 suppresses retained delivery on subscribe.
+    with peer(port, 'mqtt', 'rhwriter', protocol=mqtt.MQTTv5) as (writer, _, _):
+        publish(writer, 'live/rh', b'ret', retain=True)
+    with peer(port, 'mqtt', 'rh2', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('live/rh', options=SubscribeOptions(qos=1, retainHandling=2))
+        if expect_suback(events) != [1]:
+            raise AssertionError('Retain Handling subscription denied')
+        try:
+            item = events.get(timeout=0.4)
+            raise AssertionError(f'Retain Handling 2 delivered retained message: {item!r}')
+        except Empty:
+            pass
+
+    # Shared subscription: each publication reaches exactly one group member.
+    with peer(port, 'mqtt', 'share-a', protocol=mqtt.MQTTv5) as (first, first_events, _):
+        with peer(port, 'mqtt', 'share-b', protocol=mqtt.MQTTv5) as (second, second_events, _):
+            first.subscribe('$share/workers/live/shared', qos=1)
+            second.subscribe('$share/workers/live/shared', qos=1)
+            if expect_suback(first_events) != [1] or expect_suback(second_events) != [1]:
+                raise AssertionError('shared subscription denied')
+            with peer(port, 'mqtt', 'writer', protocol=mqtt.MQTTv5) as (writer, _, _):
+                for index in range(6):
+                    publish(writer, 'live/shared', f'm{index}'.encode())
+            received = []
+            deadline = time.monotonic() + 5
+            while len(received) < 6 and time.monotonic() < deadline:
+                for events in (first_events, second_events):
+                    try:
+                        item = events.get(timeout=0.05)
+                        if not isinstance(item, list):
+                            received.append(item.payload)
+                    except Empty:
+                        pass
+            if sorted(received) != [f'm{i}'.encode() for i in range(6)]:
+                raise AssertionError(received)
+
+    # Retained Message Expiry is decremented on delivery and expires afterward.
+    expiry_seconds = 3
+    with peer(port, 'mqtt', 'expwriter', protocol=mqtt.MQTTv5) as (writer, _, _):
+        props = mqtt.Properties(mqtt.PacketTypes.PUBLISH)
+        props.MessageExpiryInterval = expiry_seconds
+        sent = writer.publish('live/exp', b'old', qos=1, retain=True, properties=props)
+        sent.wait_for_publish(timeout=5)
+    with peer(port, 'mqtt', 'exp1', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('live/exp', qos=1)
+        suback = None
+        messages = []
+        while suback is None or not messages:
+            item = events.get(timeout=5)
+            if isinstance(item, list):
+                suback = item
+            else:
+                messages.append(item)
+        if suback != [1]:
+            raise AssertionError(suback)
+        if len(messages) != 1 or messages[0].payload != b'old':
+            raise AssertionError(messages)
+        remaining = getattr(messages[0].properties, 'MessageExpiryInterval', None)
+        if remaining not in range(1, expiry_seconds + 1):
+            raise AssertionError(f'unexpected remaining expiry: {remaining}')
+    time.sleep(expiry_seconds + 0.2)
+    with peer(port, 'mqtt', 'exp2', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('live/exp', qos=1)
+        if expect_suback(events) != [1]:
+            raise AssertionError('expired retained subscription denied')
+        try:
+            item = events.get(timeout=0.4)
+            raise AssertionError(f'expired retained message delivered: {item!r}')
+        except Empty:
+            pass
+
+
 if __name__ == '__main__':
     binary, executable = sys.argv[1:]
     for name in ('mosquitto', 'mqtt-rs'):
@@ -141,6 +255,8 @@ if __name__ == '__main__':
                     clear_retained(port)
                     print('PASS', name, 'retained deletion', flush=True)
                     receive_window(port)
+                    mqtt5_features(port)
+                    print('PASS', name, 'MQTT 5 options/shared/expiry', flush=True)
                 for version, protocol in [('3.1', mqtt.MQTTv31), ('3.1.1', mqtt.MQTTv311), ('5.0', mqtt.MQTTv5)]:
                     if scheme == 'mqtt':
                         session_recovery(port, protocol)
