@@ -114,3 +114,20 @@ async fn unused_admission_locks_are_reclaimed() {
     drop(second.await);
     assert!(registry.admissions.is_empty());
 }
+
+#[tokio::test]
+async fn cancelled_admission_waiter_does_not_leak_lock_entry() {
+    let registry = Registry::new();
+    let first = registry.admission("shared").await;
+    {
+        let waiting = registry.admission("shared");
+        tokio::pin!(waiting);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(10), &mut waiting)
+                .await
+                .is_err()
+        );
+        drop(first);
+    }
+    assert!(registry.admissions.is_empty());
+}
