@@ -24,6 +24,7 @@ mod durable_queue;
 mod heartbeat;
 mod lifecycle_races;
 mod listeners;
+mod message_expiry;
 mod metrics;
 #[cfg(feature = "redb-store")]
 mod offline_batch;

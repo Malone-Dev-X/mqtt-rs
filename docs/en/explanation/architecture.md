@@ -225,6 +225,11 @@ is invalid.
 
 Limits count the complete control packet, including the fixed header, Remaining
 Length prefix, topic, packet ID, properties and payload. An exact fit is allowed.
+MQTT 5 Message Expiry applies from acceptance and includes queue time: retained
+storage, offline queues, and bounded online delivery queues carry an absolute
+deadline; expired entries are not delivered, and dequeued live messages decrement
+the property to the remaining whole seconds. An expiry interval of 0 is immediate
+expiry, not unlimited.
 Session validates PUBLISH before acquiring IDs, quota, byte budget or aliases;
 the codec checks every final encoded frame before appending any output. Automatic
 Topic Alias metadata is omitted when its overhead would exceed the peer limit.

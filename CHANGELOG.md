@@ -204,6 +204,9 @@ This is the first release candidate; no public release tag has been created.
 
 ### Reliability and resource contracts
 
+- Honor MQTT 5 `MessageExpiryInterval=0` as immediate expiry instead of unlimited,
+  and attach absolute expiry deadlines to bounded online deliveries so queued
+  messages are dropped after expiry and remaining seconds are decremented on dequeue.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth
   file, returning typed `AuthFileInvalidUser` / `AuthFileDuplicateUser` errors with
   localized CLI diagnostics instead of silently matching the first duplicate entry.

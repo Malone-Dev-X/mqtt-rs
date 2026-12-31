@@ -184,6 +184,9 @@ broker 接收上限为 `BrokerConfig.max_packet_size`（默认 1 MiB = 1,048,576
 约束；零值非法。
 
 长度包含完整控制报文的固定头、Remaining Length 前缀、主题、包编号、属性及载荷，等于上限时允许发送。
+MQTT 5 Message Expiry 从接收入口开始计时并包含排队耗时：保留存储、离线队列与有界在线投递队列
+都携带绝对期限；已过期条目不投递，在线出队消息将属性递减为剩余整秒数。过期值为 0 表示立即过期，
+而非永不过期。
 Session 在占用编号、配额、字节预算或别名前校验 PUBLISH，编解码器在追加任何输出前检查最终编码帧。
 自动 Topic Alias 的额外字节导致超限时省略该元数据。在线新建的 PUBLISH、SUBSCRIBE、UNSUBSCRIBE
 超限时在本地返回 `ClientError::PacketTooLarge { size, max }`，连接继续可用。

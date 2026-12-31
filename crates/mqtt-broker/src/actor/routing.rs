@@ -287,8 +287,8 @@ pub(super) async fn recovered_deliveries(
 /// Calculate the expiry time from the MQTT 5 Message Expiry property (includes queue time; absent means `None`, or no expiration).
 pub(super) fn expiry_from_props(props: &Properties) -> Option<Instant> {
     match props.get(PropertyId::MessageExpiryInterval)? {
-        Property::MessageExpiryInterval(sec) if *sec > 0 => {
-            Some(Instant::now() + Duration::from_secs(*sec as u64))
+        Property::MessageExpiryInterval(seconds) => {
+            Some(Instant::now() + Duration::from_secs(u64::from(*seconds)))
         }
         _ => None,
     }
