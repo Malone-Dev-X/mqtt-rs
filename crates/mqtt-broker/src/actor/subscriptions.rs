@@ -62,6 +62,7 @@ pub(super) async fn handle_subscribe(
         .into_iter()
         .collect();
     let generation = shared.registry.get(client_id).map_or(0, |h| h.generation);
+    let mut subscription_updated = false;
     let subscription_id = sub
         .props
         .get(PropertyId::SubscriptionIdentifier)
@@ -96,12 +97,11 @@ pub(super) async fn handle_subscribe(
         if allowed && !capped {
             // The router keys shared routes by parsed filter and group, not the raw `$share/` string.
             let shared_entry = split_shared_filter(req.filter.as_str());
+            let is_shared = shared_entry.is_some();
             let (eff_filter, group) = match &shared_entry {
                 Some((f, g)) => (f.clone(), Some(g.clone())),
                 None => (req.filter.clone(), None),
             };
-            // Register the route and deliver retained messages (Retain Handling 0/1/2; `is_new` determines whether retained delivery runs).
-            // Match retained messages against the parsed filter: retained slots contain real topics, which never match the original `$share/` string.
             shared.router.subscribe_with_generation(
                 SubscribeEntry {
                     client_id: client_id.to_owned(),
@@ -111,17 +111,22 @@ pub(super) async fn handle_subscribe(
                 },
                 generation,
             );
+            subscription_updated = true;
             if is_new {
                 client_filters.insert(req.filter.as_str().to_owned());
             }
-            retained_deliveries.push(RetainedDelivery {
-                filter: eff_filter,
-                options: req.options,
-                is_new,
-            });
+            // Shared subscriptions serve live traffic only; retained messages are not
+            // delivered when the subscription is created.
+            if !is_shared {
+                retained_deliveries.push(RetainedDelivery {
+                    filter: eff_filter,
+                    options: req.options,
+                    is_new,
+                });
+            }
         }
     }
-    if !retained_deliveries.is_empty() {
+    if subscription_updated {
         snapshot_subscriptions(shared, client_id).await?;
         for delivery in retained_deliveries {
             deliver_retained(

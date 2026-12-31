@@ -165,6 +165,9 @@ This is the first release candidate; no public release tag has been created.
 - Keep a per-client router subscription index so client snapshots and session cleanup
   touch only the target client's subscriptions instead of traversing the full routing
   trie, while preserving duplicate/replacement and shared-subscription wire semantics.
+- Skip retained-message delivery when a shared subscription is created while still
+  registering the route and snapshotting persistent sessions, matching MQTT 5 and
+  Mosquitto; add broker integration and differential interop regressions.
 - Clear shared-group round-robin cursors when the last member leaves or a session ends,
   preventing unbounded router memory growth under subscription churn; skip the cursor
   lock for normal fanout and sticky routing.
