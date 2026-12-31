@@ -15,7 +15,7 @@ status: new
 ### 1. 用户名/密码认证档案（`--auth-file`）
 
 认证档案按用户匹配**加盐迭代 SHA-256 哈希**（不落明文口令）。每个条目含
-`salt`、`iterations`、`hash`（十六进制），并可带可选 `"groups": ["ops", ...]` 参与
+十六进制 `salt`、正整数 `iterations` 与 `hash`，并可带可选 `"groups": ["ops", ...]` 参与
 用户组 ACL。用 `mqtt auth-hash` 生成条目：
 
 ```bash

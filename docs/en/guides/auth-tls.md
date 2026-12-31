@@ -15,8 +15,8 @@ in `crates/mqtt-py/tests/certs/`.
 ### 1. Username/password file (`--auth-file`)
 
 The file authenticator matches users against a stored **salted, iterated
-SHA-256 hash** — never plaintext. Each entry carries `salt`, `iterations` and
-`hash` (hex), plus optional `"groups": ["ops", ...]` for group ACL membership.
+SHA-256 hash** — never plaintext. Each entry carries hex `salt`, positive
+`iterations` and `hash`, plus optional `"groups": ["ops", ...]` for group ACL membership.
 Generate entries with `mqtt auth-hash`:
 
 ```bash

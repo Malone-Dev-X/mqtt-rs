@@ -135,6 +135,21 @@ fn malformed_entries_are_rejected() {
         Err(other) => panic!("malformed entries must yield a typed error, got {other:?}"),
     }
     std::fs::remove_file(&f).ok();
+
+    let mut zero_entry = new_auth_entry("alice", "s1", 1);
+    zero_entry["iterations"] = 0.into();
+    let zero_iterations =
+        write_profile("zero-iterations", &format!("{{\"users\":[{zero_entry}]}}"));
+    assert!(
+        matches!(
+            load_auth_file(&zero_iterations),
+            Err(BrokerError::Protocol(
+                BrokerProtocolError::AuthFileMalformedEntry { .. }
+            ))
+        ),
+        "zero iterations must be rejected"
+    );
+    std::fs::remove_file(&zero_iterations).ok();
 }
 
 #[test]

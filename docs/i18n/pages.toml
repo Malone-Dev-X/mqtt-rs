@@ -48,8 +48,8 @@ title_en = "Authentication & TLS"
 title_zh = "认证与 TLS"
 section = "guides"
 group = "core"
-source_sha256 = "14a5e7de1e42cdbb9216fe2ae7076dd262345627029e82bb9a53b93e999273ce"
-translation_sha256 = "4e1b42fb8bf03a79d187845d382c9e87bc0fdc16db91510654f4cfd42bf73fcf"
+source_sha256 = "63471505a9ca3aee988b4e50caf56ce012934c6ac9755a6f87c62dcdebdc4353"
+translation_sha256 = "2586aa952760fb586d3dd9aef886facd00a790ca7aaa5511f23b00b292f509ca"
 
 [[pages]]
 id = "shared-subs"
