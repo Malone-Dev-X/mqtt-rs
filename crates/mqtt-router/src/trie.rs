@@ -152,9 +152,10 @@ impl Trie {
         filter: &TopicFilter,
         client_id: &str,
         group: Option<&str>,
+        vacated: &mut Vec<(String, String)>,
     ) -> bool {
         let levels: Levels<'_> = filter.segments().collect();
-        let removed = removal::remove(&mut self.root, &levels, client_id, group);
+        let removed = removal::remove(&mut self.root, &levels, client_id, group, vacated);
         if removed {
             let mut empty = false;
             if let Some(entries) = self.clients.get_mut(client_id) {
@@ -173,7 +174,7 @@ impl Trie {
     }
 
     /// Remove all client subscriptions (session cleanup).
-    pub fn unsubscribe_all(&mut self, client_id: &str) {
+    pub fn unsubscribe_all(&mut self, client_id: &str, vacated: &mut Vec<(String, String)>) {
         let Some(entries) = self.clients.remove(client_id) else {
             return;
         };
@@ -184,12 +185,18 @@ impl Trie {
                 &levels,
                 client_id,
                 entry.shared_group.as_deref(),
+                vacated,
             );
         }
     }
 
     /// Remove only subscriptions owned by the given session incarnation.
-    pub fn unsubscribe_generation(&mut self, client_id: &str, generation: u64) {
+    pub fn unsubscribe_generation(
+        &mut self,
+        client_id: &str,
+        generation: u64,
+        vacated: &mut Vec<(String, String)>,
+    ) {
         let Some(entries) = self.clients.remove(client_id) else {
             return;
         };
@@ -202,6 +209,7 @@ impl Trie {
                     &levels,
                     client_id,
                     entry.shared_group.as_deref(),
+                    vacated,
                 );
             } else {
                 kept.push(entry);

@@ -135,3 +135,81 @@ fn shared_matching_handles_empty_wildcard_and_hash_levels() -> Result<(), Box<dy
     }
     Ok(())
 }
+
+#[test]
+fn shared_round_robin_counters_clear_when_group_empties() -> Result<(), Box<dyn std::error::Error>>
+{
+    let router = Router::new(SharedStrategy::RoundRobin);
+    let filter = TopicFilter::new("jobs/+")?;
+    let key = ("workers".to_owned(), filter.as_str().to_owned());
+    for client in ["a", "b"] {
+        router.subscribe(SubscribeEntry {
+            client_id: client.into(),
+            filter: filter.clone(),
+            options: SubscribeOptions::new(QoS::AtLeastOnce),
+            shared_group: Some("workers".into()),
+        });
+    }
+    let topic = TopicName::new("jobs/1")?;
+    assert_eq!(router.recipients(&topic).len(), 1);
+    assert_eq!(router.recipients(&topic).len(), 1);
+    assert_eq!(router.rr_counters.lock().get(&key), Some(&2));
+
+    // Removing one member keeps the group's cursor.
+    assert!(router.unsubscribe(&filter, "a", Some("workers")));
+    assert_eq!(router.rr_counters.lock().get(&key), Some(&2));
+    // Removing the last member releases the cursor entry.
+    assert!(router.unsubscribe(&filter, "b", Some("workers")));
+    assert!(!router.rr_counters.lock().contains_key(&key));
+    Ok(())
+}
+
+#[test]
+fn shared_counters_clear_on_session_cleanup_paths() -> Result<(), Box<dyn std::error::Error>> {
+    let router = Router::new(SharedStrategy::RoundRobin);
+    let filter = TopicFilter::new("jobs/#")?;
+    let key = ("workers".to_owned(), filter.as_str().to_owned());
+    router.subscribe(SubscribeEntry {
+        client_id: "all".into(),
+        filter: filter.clone(),
+        options: SubscribeOptions::new(QoS::AtLeastOnce),
+        shared_group: Some("workers".into()),
+    });
+    router.subscribe_with_generation(
+        SubscribeEntry {
+            client_id: "old".into(),
+            filter: filter.clone(),
+            options: SubscribeOptions::new(QoS::AtLeastOnce),
+            shared_group: Some("workers".into()),
+        },
+        7,
+    );
+    let topic = TopicName::new("jobs/x")?;
+    assert_eq!(router.recipients(&topic).len(), 1);
+    assert!(router.rr_counters.lock().contains_key(&key));
+
+    router.unsubscribe_all("all");
+    assert!(router.rr_counters.lock().contains_key(&key));
+    router.unsubscribe_generation("old", 7);
+    assert!(!router.rr_counters.lock().contains_key(&key));
+    Ok(())
+}
+
+#[test]
+fn sticky_shared_selection_keeps_counters_empty() -> Result<(), Box<dyn std::error::Error>> {
+    let router = Router::new(SharedStrategy::Sticky);
+    for client in ["a", "b"] {
+        router.subscribe(SubscribeEntry {
+            client_id: client.into(),
+            filter: TopicFilter::new("jobs/+")?,
+            options: SubscribeOptions::new(QoS::AtLeastOnce),
+            shared_group: Some("workers".into()),
+        });
+    }
+    let topic = TopicName::new("jobs/1")?;
+    for _ in 0..4 {
+        assert_eq!(router.recipients(&topic).len(), 1);
+    }
+    assert!(router.rr_counters.lock().is_empty());
+    Ok(())
+}

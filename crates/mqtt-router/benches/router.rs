@@ -3,7 +3,7 @@
 use mqtt_proto::QoS;
 use mqtt_proto::packet::SubscribeOptions;
 use mqtt_proto::topic::{TopicFilter, TopicName};
-use mqtt_router::{Router, SharedStrategy, SubscribeEntry};
+use mqtt_router::{RecipientBuffers, Router, SharedStrategy, SubscribeEntry};
 
 fn recipients_fixture() -> Result<(Router, TopicName), Box<dyn std::error::Error>> {
     let router = Router::new(SharedStrategy::RoundRobin);
@@ -41,11 +41,41 @@ fn shared_fixture() -> Result<(Router, TopicName), Box<dyn std::error::Error>> {
 }
 
 #[divan::bench]
+fn fanout_fixture() -> Result<(Router, TopicName), Box<dyn std::error::Error>> {
+    let router = Router::new(SharedStrategy::RoundRobin);
+    for i in 0..64 {
+        router.subscribe(SubscribeEntry {
+            client_id: format!("fanout-{i}"),
+            filter: TopicFilter::new("fanout/+")?,
+            options: SubscribeOptions::new(QoS::AtLeastOnce),
+            shared_group: None,
+        });
+    }
+    Ok((router, TopicName::new("fanout/42")?))
+}
+
+#[divan::bench]
 fn recipients_1000_filters(bencher: divan::Bencher) {
     let Ok((router, target)) = recipients_fixture() else {
         std::process::exit(2);
     };
     bencher.bench(|| divan::black_box(router.recipients(divan::black_box(&target))));
+}
+
+#[divan::bench]
+fn normal_fanout_64(bencher: divan::Bencher) {
+    let Ok((router, target)) = fanout_fixture() else {
+        std::process::exit(2);
+    };
+    bencher
+        .with_inputs(RecipientBuffers::new)
+        .bench_refs(|buf| {
+            let recipients = router.match_into(divan::black_box(&target), buf);
+            if recipients.len() != 64 {
+                std::process::exit(2);
+            }
+            divan::black_box(recipients.len())
+        });
 }
 
 #[divan::bench]
