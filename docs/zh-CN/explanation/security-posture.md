@@ -117,8 +117,9 @@ CLI 对外监听应使用 `--auth-file`、`--acl-file` 和 TLS，并启用 `--pr
 认证与 mTLS 开关及历史测试证据：
 
 - `--auth-file <json>`：保存加盐迭代 SHA-256 凭据（`{"users":[{"user","salt","iterations","hash","groups"?}]}`，
-  由 `mqtt auth-hash` 生成），加载时含明文 `password` 的旧条目与非法/重复组名会被拒绝
-  （`AuthFileLegacyPlaintext`、`AuthFileInvalidGroup`）；
+  由 `mqtt auth-hash` 生成），加载时含明文 `password` 的旧条目，以及为空、带首尾空白、重复或非法的用户名与
+  组名都会被拒绝（`AuthFileLegacyPlaintext`、`AuthFileInvalidUser`、`AuthFileDuplicateUser`、
+  `AuthFileInvalidGroup`）；
   CLI 加载即置 `require_auth=true`（broker 内部 `BrokerShared.auth` = `UserListAuth`）；
   无凭据/错凭据 → v5 `NotAuthorized` / v3 `BadUserNamePassword`。认证档案须 `chmod 600` 并勿入仓库/日志；
   `auth-hash` 以命令行参数接收密码，避免将生产密钥留在 shell 历史中。

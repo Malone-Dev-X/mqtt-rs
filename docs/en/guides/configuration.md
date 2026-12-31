@@ -95,7 +95,7 @@ require_auth = true
 | `tls_cert`, `tls_key` | omitted | Server certificate and private key for `mqtts`/`wss`; provide both together. |
 | `tls_client_ca` | omitted | Client CA PEM for mutual TLS; requires the certificate/key pair. |
 | `require_auth` | `false` | Authentication switch; production-safe configurations require it. |
-| `auth_file` | omitted | Hashed `--auth-file` credentials JSON; a non-empty path enables authentication. Entries may include optional `groups` for group ACL membership. |
+| `auth_file` | omitted | Hashed `--auth-file` credentials JSON; a non-empty path enables authentication. Usernames and optional `groups` must be non-empty, trimmed, and unique. |
 | `acl_file` | omitted | Global ACL JSON with `principals` and/or `groups` rules; supports `allowlist` (default) and `denylist` modes with deny precedence. |
 | `listener_security` | omitted | Per-listener authentication/TLS override map keyed by listener URI (`require_auth`, `auth_file`, `tls_cert`, `tls_key`, `tls_client_ca`); omitted fields inherit global values and ACL remains global. |
 | `expiry_sweep_interval` | `{ secs = 30, nanos = 0 }` | Background session/offline/retained expiry sweep interval; must be positive. |

@@ -105,6 +105,20 @@ fn known_broker_protocol_reasons_are_exhaustively_localized() {
             "--auth-file",
         ),
         (
+            P::AuthFileInvalidUser {
+                user: " alice".into(),
+            },
+            "user name is empty",
+            "用户名不能为空",
+        ),
+        (
+            P::AuthFileDuplicateUser {
+                user: "alice".into(),
+            },
+            "duplicate user name",
+            "重复的用户名",
+        ),
+        (
             P::StoredOutboundMissingPacketId,
             "has no packet ID",
             "缺少报文 ID",

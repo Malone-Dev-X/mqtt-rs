@@ -204,6 +204,9 @@ This is the first release candidate; no public release tag has been created.
 
 ### Reliability and resource contracts
 
+- Reject empty, whitespace-padded, and duplicate usernames when loading an auth
+  file, returning typed `AuthFileInvalidUser` / `AuthFileDuplicateUser` errors with
+  localized CLI diagnostics instead of silently matching the first duplicate entry.
 - Accept bracketed IPv6 literals for direct `mqtts://` TLS by stripping URI brackets
   before constructing the rustls `ServerName`, and bracket unbracketed IPv6 hosts in
   `MqttUri::socket_addr`; WSS and OTLP HTTPS already stripped brackets.

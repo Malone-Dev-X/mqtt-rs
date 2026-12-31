@@ -117,6 +117,18 @@ pub enum BrokerProtocolError {
         /// Invalid group name.
         group: String,
     },
+    /// Auth entry has an empty or whitespace-padded username.
+    #[error("auth file entry has an invalid user name: {user:?}")]
+    AuthFileInvalidUser {
+        /// Invalid username.
+        user: String,
+    },
+    /// Auth file defines the same username more than once.
+    #[error("auth file contains a duplicate user: {user}")]
+    AuthFileDuplicateUser {
+        /// Repeated username.
+        user: String,
+    },
     /// Stored outbound exchange has no packet identifier.
     #[error("stored outbound exchange has no packet ID")]
     StoredOutboundMissingPacketId,

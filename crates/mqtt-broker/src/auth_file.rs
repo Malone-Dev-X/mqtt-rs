@@ -104,16 +104,29 @@ pub fn load_auth_file(path: &Path) -> Result<Arc<dyn Authenticator>, BrokerError
             BrokerProtocolError::AuthFileEmptyUsers,
         ));
     }
-    let users = profile
-        .users
-        .into_iter()
-        .map(|entry| entry.to_auth_entry())
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut users = Vec::with_capacity(profile.users.len());
+    let mut seen = HashSet::with_capacity(profile.users.len());
+    for entry in profile.users {
+        let entry = entry.to_auth_entry()?;
+        if !seen.insert(entry.user.clone()) {
+            return Err(BrokerError::Protocol(
+                BrokerProtocolError::AuthFileDuplicateUser { user: entry.user },
+            ));
+        }
+        users.push(entry);
+    }
     Ok(Arc::new(UserListAuth { users }))
 }
 
 impl ProfileEntry {
     fn to_auth_entry(&self) -> Result<AuthEntry, BrokerError> {
+        if self.user.is_empty() || self.user.trim() != self.user {
+            return Err(BrokerError::Protocol(
+                BrokerProtocolError::AuthFileInvalidUser {
+                    user: self.user.clone(),
+                },
+            ));
+        }
         if self.password.is_some() {
             return Err(BrokerError::Protocol(
                 BrokerProtocolError::AuthFileLegacyPlaintext {
