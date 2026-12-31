@@ -212,9 +212,11 @@ pub(crate) fn load_acl_file(path: &Path) -> Result<FileAcl, BrokerError> {
     let mut seen = HashSet::with_capacity(file.principals.len());
 
     for grants in file.principals {
-        if grants.principal.trim().is_empty() {
+        if grants.principal.is_empty() || grants.principal.trim() != grants.principal {
             return Err(BrokerError::Protocol(BrokerProtocolError::AclFileJson(
-                serde::de::Error::custom("empty ACL principal"),
+                serde::de::Error::custom(
+                    "ACL principal must be non-empty without surrounding whitespace",
+                ),
             )));
         }
         if !seen.insert(grants.principal.clone()) {
