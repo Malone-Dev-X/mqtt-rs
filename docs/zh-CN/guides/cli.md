@@ -173,6 +173,8 @@ mqtt config list | remove <profile> | use <profile>
 `mqtt auth-hash <USER> <PASSWORD> [--iterations N]` 在 stdout 输出一条加盐迭代
 SHA-256 凭据 JSON，可直接放入认证档案的 `users` 数组。`--iterations` 默认 `100000`。
 密码仅用于推导存储哈希；避免将生产密钥留在 shell 历史或进程日志中。
+用户名必须非空且不带首尾空白，与认证档案加载校验一致；无效用户名以退出码 2 结束，
+且不输出条目。
 
 ### `completions`
 

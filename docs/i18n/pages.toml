@@ -103,8 +103,8 @@ title_en = "Command-Line Interface"
 title_zh = "命令行工具"
 section = "guides"
 group = "operations"
-source_sha256 = "dd2b4debe1fe91d1dbfa42834a09a30b2d2fa4d4a5d052971e6b41efa72392f8"
-translation_sha256 = "54bf33ad30a8e68977094e43346495366535d4598dfdcb48256d8fa3a0bc50eb"
+source_sha256 = "9fe67743cb9c755cc1d90905e6e5bfbc67cc7af688d73cb379ad286b40bb50d4"
+translation_sha256 = "ab5ae99e0bef2b754d56c79488c4e88331cf28710bf477bdcb356d7ed8aaee24"
 
 [[pages]]
 id = "releasing"

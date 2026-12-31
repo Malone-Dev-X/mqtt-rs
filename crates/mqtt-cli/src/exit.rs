@@ -70,7 +70,10 @@ pub fn run(cli: Cli) -> ExitCode {
                 Err(e) => e.report(),
             }
         }
-        Command::AuthHash(a) => crate::auth_hash::run(&a),
+        Command::AuthHash(a) => match crate::auth_hash::run(&a) {
+            Ok(()) => OK,
+            Err(e) => e.report(),
+        },
         Command::Completions(a) => {
             crate::completions::run(&a);
             OK

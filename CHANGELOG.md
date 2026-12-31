@@ -217,6 +217,9 @@ This is the first release candidate; no public release tag has been created.
   original send order when CONNACK reports `session_present=false`, clearing stale
   inbound exchanges in one checkpoint so accepted publications beyond the new send
   window remain durable across restarts.
+- `mqtt auth-hash` now rejects empty or whitespace-padded usernames with exit
+  code 2 and no stdout entry, matching the `--auth-file` loader's validation
+  instead of emitting a credential entry that cannot load.
 - Keep draining client events in `mqtt sub` and `mqtt bench` subscribers while SUBACK
   waits are pending so retained/live bursts larger than the bounded event queue do not
   block the client engine or time out subscription setup; reconnect resubscription uses

@@ -253,6 +253,41 @@ fn auth_file_missing_errors() {
 }
 
 #[test]
+fn auth_hash_rejects_invalid_usernames() {
+    for user in ["", " alice", "alice ", " alice "] {
+        let out = mqtt().args(["auth-hash", user, "secret"]).output().unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "user {user:?} must be a usage error"
+        );
+        assert!(
+            out.stdout.is_empty(),
+            "user {user:?} must not print an entry"
+        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("invalid username") || stderr.contains("Invalid username"),
+            "missing diagnostic for {user:?}: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn auth_hash_prints_valid_entry() {
+    let out = mqtt()
+        .args(["auth-hash", "alice", "secret"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stderr.is_empty());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let entry: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(entry["user"], "alice");
+    assert_eq!(entry["iterations"], mqtt_broker::AUTH_HASH_ITERATIONS);
+}
+
+#[test]
 fn auth_file_starts_broker() {
     let f = std::env::temp_dir().join(format!("mqtt-auth-cli-{}.json", std::process::id()));
     let entry = mqtt_broker::new_auth_entry("alice", "s1", mqtt_broker::AUTH_HASH_ITERATIONS);
