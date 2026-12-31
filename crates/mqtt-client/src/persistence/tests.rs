@@ -4,6 +4,89 @@ use super::*;
 use mqtt_proto::packet::SubscribeOptions;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 
+const HELPER_MODE: &str = "MQTT_CLIENT_PERSISTENCE_TEST_MODE";
+const HELPER_PATH: &str = "MQTT_CLIENT_PERSISTENCE_TEST_PATH";
+const HELPER_READY: &str = "MQTT_CLIENT_PERSISTENCE_TEST_READY";
+const HELPER_STOP: &str = "MQTT_CLIENT_PERSISTENCE_TEST_STOP";
+const HELPER_TEST: &str = "persistence::tests::persistence_process_helper";
+
+fn spawn_helper(
+    mode: &str,
+    path: &std::path::Path,
+    extra: &[(&str, &std::path::Path)],
+) -> io::Result<std::process::Child> {
+    let mut command = std::process::Command::new(std::env::current_exe()?);
+    command
+        .args(["--exact", HELPER_TEST, "--nocapture"])
+        .env(HELPER_MODE, mode)
+        .env(HELPER_PATH, path)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+    for (key, value) in extra {
+        command.env(key, value);
+    }
+    command.spawn()
+}
+
+fn temp_files(dir: &std::path::Path, state_name: &str) -> io::Result<Vec<PathBuf>> {
+    let prefix = format!("{state_name}.tmp-");
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.starts_with(&prefix))
+        {
+            files.push(entry.path());
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+#[test]
+fn persistence_process_helper() {
+    let Ok(mode) = std::env::var(HELPER_MODE) else {
+        return;
+    };
+    let path = PathBuf::from(std::env::var(HELPER_PATH).unwrap());
+    let cfg = config(Some(path.clone()));
+    let mut store = Persistence::open(Some(path), &cfg).unwrap();
+    match mode.as_str() {
+        "hold_lock" => {
+            let ready = PathBuf::from(std::env::var(HELPER_READY).unwrap());
+            let stop = PathBuf::from(std::env::var(HELPER_STOP).unwrap());
+            fs::write(&ready, b"ready").unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while !stop.exists() && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            assert!(
+                stop.exists(),
+                "lock helper timed out waiting for stop signal"
+            );
+            drop(store);
+        }
+        "crash_before_sync" => {
+            set_test_abort_point(Some(TestAbortPoint::BeforeSync));
+            store.push_offline(&message(b"after")).unwrap();
+        }
+        "crash_before_rename" => {
+            set_test_abort_point(Some(TestAbortPoint::BeforeRename));
+            store.push_offline(&message(b"after")).unwrap();
+        }
+        "crash_after_rename" => {
+            set_test_abort_point(Some(TestAbortPoint::AfterRename));
+            store.push_offline(&message(b"after")).unwrap();
+        }
+        other => {
+            eprintln!("unknown helper mode {other}");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn config(path: Option<PathBuf>) -> ClientConfig {
     let mut cfg = ClientConfig::new("mqtt://127.0.0.1:1883", "persist-unit");
     cfg.protocol_version = mqtt_proto::ProtocolVersion::V5;
@@ -33,6 +116,105 @@ fn open_enforces_exclusive_use_and_releases_on_drop() -> io::Result<()> {
     assert!(!Persistence::is_busy(&path));
     let reopened = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
     assert!(reopened.is_enabled());
+    Ok(())
+}
+
+#[test]
+fn open_enforces_exclusive_lock_across_processes() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("client.dat");
+    let ready = dir.path().join("ready");
+    let stop = dir.path().join("stop");
+    let cfg = config(Some(path.clone()));
+    let mut child = spawn_helper(
+        "hold_lock",
+        &path,
+        &[(HELPER_READY, &ready), (HELPER_STOP, &stop)],
+    )?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !ready.exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "lock helper did not become ready"
+        );
+        assert!(child.try_wait()?.is_none(), "lock helper exited early");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let err = Persistence::open(Some(path.clone()), &cfg)
+        .expect_err("second process must not acquire the same persistence path");
+    assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+    fs::write(&stop, b"stop")?;
+    let output = child.wait_with_output()?;
+    assert!(
+        output.status.success(),
+        "lock helper failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reopened = Persistence::open(Some(path), &cfg)?;
+    assert!(reopened.is_enabled());
+    Ok(())
+}
+
+#[test]
+fn process_crash_at_write_stages_preserves_atomic_state_and_releases_lock() -> io::Result<()> {
+    for (mode, expected) in [
+        ("crash_before_sync", vec![b"before".to_vec()]),
+        ("crash_before_rename", vec![b"before".to_vec()]),
+        (
+            "crash_after_rename",
+            vec![b"before".to_vec(), b"after".to_vec()],
+        ),
+    ] {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("client.dat");
+        let cfg = config(Some(path.clone()));
+        {
+            let mut store = Persistence::open(Some(path.clone()), &cfg)?;
+            store.push_offline(&message(b"before"))?;
+        }
+        let output = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", HELPER_TEST, "--nocapture"])
+            .env(HELPER_MODE, mode)
+            .env(HELPER_PATH, &path)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .output()?;
+        assert!(
+            !output.status.success(),
+            "{mode} helper must abort the process: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let state_name = path.file_name().and_then(|name| name.to_str()).unwrap();
+        let stale_before = temp_files(dir.path(), state_name)?;
+        if mode != "crash_after_rename" {
+            assert!(
+                !stale_before.is_empty(),
+                "{mode} must leave the uncommitted temp file before reopen"
+            );
+        } else {
+            assert!(
+                stale_before.is_empty(),
+                "committed rename must not leave a temp file"
+            );
+        }
+        let reopened = Persistence::open(Some(path.clone()), &cfg)?;
+        let payloads: Vec<Vec<u8>> = reopened
+            .offline_messages()
+            .into_iter()
+            .map(|message| message.payload.to_vec())
+            .collect();
+        assert_eq!(payloads, expected, "state mismatch for {mode}");
+        assert!(
+            temp_files(dir.path(), state_name)?.is_empty(),
+            "reopen must clean stale temp files for {mode}"
+        );
+        let mut lock_path = path.as_os_str().to_os_string();
+        lock_path.push(".lock");
+        assert!(
+            PathBuf::from(lock_path).exists(),
+            "sibling lock file must persist for {mode}"
+        );
+    }
     Ok(())
 }
 

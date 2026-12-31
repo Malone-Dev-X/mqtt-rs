@@ -151,7 +151,14 @@ The optional client store is independent from broker redb. Configure
 - The file is bound to client ID, broker URI, username, and protocol version. A corrupt
   file, foreign identity, or concurrently active use of the same path fails initialization
   before network access and leaves existing bytes untouched. `clean_start=true` clears
-  saved state; persisted files never contain the password.
+  saved state; persisted files never contain the password. Opening the store holds an OS
+  advisory lock on a sibling `<path>.lock` file for the lifetime of the client, so another
+  process using the same path fails with `WouldBlock`; the lock is released on close or
+  process crash. The lock file remains on disk and is intentionally not deleted.
+- Writes use a same-directory temporary file, `sync_all`, and atomic rename. A process crash
+  before rename preserves the previous committed file; a process crash after rename keeps
+  the new file. The next open removes stale `<path>.tmp-*` files while holding the
+  exclusive lock.
 - A failed local checkpoint returns an I/O error, does not claim acceptance, and does not
   send the publication. Local persistence does not change Python asyncio event delivery or
   control-plane semantics.
@@ -191,7 +198,11 @@ client = pyrs_mqtt.Client(
   cover incremental metadata, lazy legacy migration, single-commit publication, delivery,
   expiry and cleanup batches, unchanged-batch skips, revalidation races and quota refusals.
   `actor::tests::lifecycle_races` covers stale expiry/replacement races;
-  `message_expiry_background_purge` covers sweep metrics.
+  `message_expiry_background_purge` covers sweep metrics. Client persistence tests cover
+  cross-process lock exclusion, process abort before sync/rename preserving the previous
+  file, process abort after rename keeping the new file, stale temp cleanup and crash lock
+  release (`open_enforces_exclusive_lock_across_processes`,
+  `process_crash_at_write_stages_preserves_atomic_state_and_releases_lock`).
 - Compatibility: legacy PUBLISH-only exchanges remain readable but cannot recover missing
   phase/order; legacy single-blob offline queues migrate lazily; sessions without a stored
   principal are not restored, and nonempty legacy `queued_outbound` requires explicit

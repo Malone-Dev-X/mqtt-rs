@@ -231,6 +231,10 @@ This is the first release candidate; no public release tag has been created.
   names, matching auth-file username validation.
 - Reject `--auth-file` entries with zero `iterations` as malformed instead of
   silently verifying them with a single hash application.
+- Client local persistence now holds an OS advisory lock on a sibling `.lock`
+  file for cross-process exclusion, cleans stale temp files after crash recovery,
+  and verifies process abort before sync/rename preserves the previous committed
+  file while abort after rename keeps the new file and releases the lock.
 - Relax redb batch test I/O waits to a shared 10-second budget so loaded Windows
   CI runners do not turn store scheduling delays into spurious timeouts.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth

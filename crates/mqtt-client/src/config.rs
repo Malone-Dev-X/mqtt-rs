@@ -63,7 +63,8 @@ pub struct ClientConfig {
     /// Optional local persistence file for offline publications, session exchanges, and subscriptions.
     ///
     /// `None` keeps state only in memory. A configured path survives client restarts and is bound
-    /// to the client identity and broker URI.
+    /// to the client identity and broker URI. Opening the store holds an OS advisory lock on a
+    /// sibling `.lock` file so another process using the same path fails with `WouldBlock`.
     pub persistence_path: Option<std::path::PathBuf>,
     /// Transport configuration (TLS CA / client certificate+key; Default = no TLS).
     pub transport_config: TransportConfig,

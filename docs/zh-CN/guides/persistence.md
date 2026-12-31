@@ -115,7 +115,11 @@ PUBCOMP。单个接收者队列配额拒绝只丢弃该接收者；必需保留�
   已保存订阅自动重新订阅。broker 保留会话时直接恢复交换，不重复订阅。
 - 文件绑定客户端 ID、broker URI、用户名与协议版本。损坏文件、其他身份配置或同一路径
   并发占用会在网络访问前失败且不改写原文件；`clean_start=true` 清除已保存状态；文件
-  不保存密码。
+  不保存密码。打开存储期间持有同目录 `<path>.lock` 文件的 OS 咨询锁，客户端生命周期内
+  有效，因此其他进程使用同一路径会以 `WouldBlock` 失败；关闭或进程崩溃后锁自动释放。
+  锁文件保留在磁盘上，不会主动删除。
+- 写入使用同目录临时文件、`sync_all` 与原子重命名。进程在重命名前崩溃保留上一份已提交
+  文件，重命名后崩溃保留新文件；下次打开在持有独占锁后清理残留的 `<path>.tmp-*` 文件。
 - 本地检查点失败返回 I/O 错误，不宣称接受成功，也不发送该发布。客户端本地持久化不改变
   Python asyncio 事件投递与控制面语义。
 
@@ -149,6 +153,9 @@ client = pyrs_mqtt.Client(
   `actor::tests::{publish_batch, subscribe_batch, offline_batch, retained_quota, packet_size::redb}`
   覆盖增量元数据、旧数据惰性迁移、发布／投递／过期／清理单提交批次、未变更批次跳过、重检竞态与配额拒绝；
   `actor::tests::lifecycle_races` 覆盖陈旧过期／替换竞态，`message_expiry_background_purge` 覆盖扫描指标。
+  客户端持久化测试覆盖跨进程锁互斥、同步／重命名前进程中止保留旧文件、重命名后中止保留新文件、
+  残留临时文件清理与崩溃后锁释放（`open_enforces_exclusive_lock_across_processes`、
+  `process_crash_at_write_stages_preserves_atomic_state_and_releases_lock`）。
 - 兼容性：旧 PUBLISH-only 交换仍可读取，但无法恢复缺失的阶段／顺序；旧单 blob 离线队列惰性迁移；
   缺少主体的旧会话不恢复，非空旧 `queued_outbound` 需显式迁移；未配置 `persistence_path` 时客户端重连
   状态仅保留在内存。
