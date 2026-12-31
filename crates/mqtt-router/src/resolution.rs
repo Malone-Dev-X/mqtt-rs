@@ -65,22 +65,34 @@ impl Router {
             out.push(recipient);
         }
         // Select one member per group, advancing that group's own cursor.
-        let mut counters = self.rr_counters.lock();
-        for ((group, filter), candidates) in shared.drain() {
-            if candidates.is_empty() {
-                continue;
-            }
-            let idx = match self.strategy {
+        if !shared.is_empty() {
+            match self.strategy {
                 SharedStrategy::RoundRobin => {
-                    let cursor = counters.entry((group, filter)).or_insert(0);
-                    let n = *cursor;
-                    *cursor = cursor.wrapping_add(1);
-                    (n % candidates.len() as u64) as usize
+                    let mut counters = self.rr_counters.lock();
+                    for ((group, filter), candidates) in shared.drain() {
+                        if candidates.is_empty() {
+                            continue;
+                        }
+                        let cursor = counters.entry((group, filter)).or_insert(0);
+                        let n = *cursor;
+                        *cursor = cursor.wrapping_add(1);
+                        let idx = (n % candidates.len() as u64) as usize;
+                        if let Some(r) = candidates.into_iter().nth(idx) {
+                            out.push(r);
+                        }
+                    }
                 }
-                SharedStrategy::Sticky => (sticky_hash % candidates.len() as u64) as usize,
-            };
-            if let Some(r) = candidates.into_iter().nth(idx) {
-                out.push(r);
+                SharedStrategy::Sticky => {
+                    for (_, candidates) in shared.drain() {
+                        if candidates.is_empty() {
+                            continue;
+                        }
+                        let idx = (sticky_hash % candidates.len() as u64) as usize;
+                        if let Some(r) = candidates.into_iter().nth(idx) {
+                            out.push(r);
+                        }
+                    }
+                }
             }
         }
     }

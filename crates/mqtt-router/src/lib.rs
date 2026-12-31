@@ -143,19 +143,39 @@ impl Router {
 
     /// Unsubscribe.
     pub fn unsubscribe(&self, filter: &TopicFilter, client_id: &str, group: Option<&str>) -> bool {
-        self.trie.write().unsubscribe(filter, client_id, group)
+        let mut vacated = Vec::new();
+        let removed = self
+            .trie
+            .write()
+            .unsubscribe(filter, client_id, group, &mut vacated);
+        self.remove_shared_counters(&vacated);
+        removed
     }
 
     /// Clear a client's subscriptions on session end.
     pub fn unsubscribe_all(&self, client_id: &str) {
-        self.trie.write().unsubscribe_all(client_id);
+        let mut vacated = Vec::new();
+        self.trie.write().unsubscribe_all(client_id, &mut vacated);
+        self.remove_shared_counters(&vacated);
     }
 
     /// Remove only routes owned by the discarded session incarnation.
     pub fn unsubscribe_generation(&self, client_id: &str, generation: u64) {
+        let mut vacated = Vec::new();
         self.trie
             .write()
-            .unsubscribe_generation(client_id, generation);
+            .unsubscribe_generation(client_id, generation, &mut vacated);
+        self.remove_shared_counters(&vacated);
+    }
+
+    fn remove_shared_counters(&self, vacated: &[(String, String)]) {
+        if vacated.is_empty() || !matches!(self.strategy, SharedStrategy::RoundRobin) {
+            return;
+        }
+        let mut counters = self.rr_counters.lock();
+        for key in vacated {
+            counters.remove(key);
+        }
     }
 
     /// List a client's current filters (session persistence/restoration).

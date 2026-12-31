@@ -3,10 +3,12 @@ use super::*;
 #[test]
 fn nonexistent_unsubscribes_do_not_allocate_branches() -> Result<(), mqtt_proto::ProtoError> {
     let mut trie = Trie::new();
+    let mut vacated = Vec::new();
     for n in 0..1000 {
         let filter = TopicFilter::new(format!("unknown/{n}/+/#"))?;
-        assert!(!trie.unsubscribe(&filter, "client", None));
+        assert!(!trie.unsubscribe(&filter, "client", None, &mut vacated));
     }
+    assert!(vacated.is_empty());
     assert!(
         trie.root.is_empty(),
         "unsubscribing must not grow retained trie memory"
@@ -29,7 +31,9 @@ fn removing_the_last_subscription_prunes_literal_and_plus_nodes()
                 shared_group: None,
             },
         );
-        assert!(trie.unsubscribe(&filter, "client", None));
+        let mut vacated = Vec::new();
+        assert!(trie.unsubscribe(&filter, "client", None, &mut vacated));
+        assert!(vacated.is_empty());
         assert!(trie.root.is_empty(), "removed filter={raw}");
     }
     Ok(())
