@@ -1,0 +1,99 @@
+use super::*;
+use crate::auth::Identity;
+use crate::config::OverflowPolicy;
+use crate::registry::{ConnectionHandle, DeliveryQueue};
+use mqtt_proto::{Message, TopicFilter, TopicName};
+use mqtt_router::{RecipientBuffers, SubscribeEntry};
+
+fn identity(client_id: &str) -> Identity {
+    Identity {
+        principal: "anonymous".into(),
+        client_id: client_id.into(),
+        groups: Vec::new(),
+    }
+}
+
+#[tokio::test]
+async fn zero_message_expiry_expires_retained_and_offline_immediately()
+-> Result<(), Box<dyn std::error::Error>> {
+    let shared = default_shared(BrokerConfig::default())?;
+    shared
+        .sessions
+        .save_session(&StoredSession::new("offline", false).principal("anonymous"))?;
+    shared.router.subscribe(SubscribeEntry {
+        client_id: "offline".into(),
+        filter: TopicFilter::new("expiry/#")?,
+        options: SubscribeOptions::new(QoS::AtLeastOnce),
+        shared_group: None,
+    });
+    let topic = TopicName::new("expiry/zero")?;
+    let mut properties = Properties::new();
+    properties.insert(Property::MessageExpiryInterval(0))?;
+    let message = Message::new(
+        topic.clone(),
+        Bytes::from_static(b"expired"),
+        QoS::AtLeastOnce,
+    )
+    .retain(true)
+    .properties(properties);
+    super::super::routing::fanout(
+        &shared,
+        "publisher",
+        &identity("publisher"),
+        &message,
+        &mut RecipientBuffers::new(),
+    )
+    .await?;
+
+    let counts = sweep_once(&shared, Instant::now()).await?;
+    assert_eq!(counts.retained_msgs, 1);
+    assert_eq!(counts.offline_msgs, 1);
+    assert!(shared.retained.get(&topic)?.is_none());
+    assert!(shared.messages.next_offline("offline")?.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn queued_live_delivery_carries_and_decrements_message_expiry()
+-> Result<(), Box<dyn std::error::Error>> {
+    let shared = default_shared(BrokerConfig::default())?;
+    let (cmd_tx, _cmd_rx) = tokio::sync::mpsc::channel(1);
+    let (queue, consumer) = DeliveryQueue::new(4, 4096, OverflowPolicy::Disconnect);
+    let handle = ConnectionHandle::new(cmd_tx, "receiver".into(), false).with_delivery_queue(queue);
+    shared.registry.register("receiver", handle);
+    shared.router.subscribe(SubscribeEntry {
+        client_id: "receiver".into(),
+        filter: TopicFilter::new("expiry/live")?,
+        options: SubscribeOptions::new(QoS::AtMostOnce),
+        shared_group: None,
+    });
+    let mut properties = Properties::new();
+    properties.insert(Property::MessageExpiryInterval(30))?;
+    let message = Message::new(
+        TopicName::new("expiry/live")?,
+        Bytes::from_static(b"queued"),
+        QoS::AtMostOnce,
+    )
+    .properties(properties);
+    let started = Instant::now();
+    super::super::routing::fanout(
+        &shared,
+        "publisher",
+        &identity("publisher"),
+        &message,
+        &mut RecipientBuffers::new(),
+    )
+    .await?;
+
+    let queued = consumer.recv().await.ok_or("missing queued delivery")?;
+    assert!(queued.expiry.is_some());
+    let publish = queued.into_publish_at(started + Duration::from_secs(10));
+    assert_eq!(
+        publish
+            .msg
+            .properties
+            .get(mqtt_proto::PropertyId::MessageExpiryInterval),
+        Some(&Property::MessageExpiryInterval(20))
+    );
+    Ok(())
+}

@@ -62,7 +62,8 @@ pub(super) fn deliver_online(
     client_id: &str,
     rp: RoutedPublish,
 ) {
-    if let Err(reason) = handle.try_deliver(rp) {
+    let expiry = super::expiry_from_props(&rp.msg.properties);
+    if let Err(reason) = handle.try_deliver_until(rp, expiry) {
         delivery_refused(handle, shared, client_id, reason);
     }
 }

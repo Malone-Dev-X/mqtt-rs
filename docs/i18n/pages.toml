@@ -184,8 +184,8 @@ zh-CN = "docs/zh-CN/explanation/architecture.md"
 title_en = "Architecture"
 title_zh = "架构"
 section = "explanation"
-source_sha256 = "29156f1217f2d116c367a5e4faa1c20c579cfd67ff58da9a6978fefe8aa3ea6e"
-translation_sha256 = "020d2cc0f8bfc81192d61518949b0a7438220d247be302fa6a1cc2e33009b126"
+source_sha256 = "bf4c2624de2a6ee1d5bacd7c597d00eb83dba823eb74de3fcab65690f9f46534"
+translation_sha256 = "8382abcefbb3da2186016055fec9d554d2f0cccae001af16672dc5e301309567"
 
 [[pages]]
 id = "conformance"
@@ -194,8 +194,8 @@ zh-CN = "docs/zh-CN/explanation/conformance.md"
 title_en = "Protocol Conformance"
 title_zh = "协议合规"
 section = "explanation"
-source_sha256 = "5f2541743ca91491ee604873bc170877fc66091125dfaa0961deb09c1fad0753"
-translation_sha256 = "37694a93f6c91c412d6467f2d5d2fec46b44fd130ff66dbf16786412812ce787"
+source_sha256 = "db83a2634dabda0a922ecd14c982bfe37552da2cfeac82befa0abee440470d75"
+translation_sha256 = "2309c4eb5e3fa8a829b69b53c760461bf913f0ee1fdba39c79e3a9c6c8f78a67"
 
 [[pages]]
 id = "security-posture"
