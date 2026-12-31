@@ -222,7 +222,8 @@ an identity matching neither its principal nor any known group is denied even in
 `denylist` mode. Allowlist needs an explicit matching allow rule; denylist allows
 unmatched operations for a known principal/group unless denied. Subscription filter
 coverage, shared-subscription prefixes, and `$` isolation are evaluated across all
-matched rules. Invalid/duplicate/whitespace group names and unknown fields fail load.
+matched rules. Invalid/duplicate/whitespace principal and group names and unknown
+fields fail load.
 
 For custom authentication in Rust, `BrokerSharedBuilder::auth` and `.acl` inject
 global policy, while `.listener_auth(listener_uri, Arc<dyn Authenticator>)` overrides

@@ -88,7 +88,10 @@ fn explicit_denial_precedes_broad_grants() {
 fn denylist_rejects_missing_principal_and_unknown_fields() {
     for entry in [
         r#"{}"#,
+        r#"{"principal":""}"#,
         r#"{"principal":" "}"#,
+        r#"{"principal":" alice"}"#,
+        r#"{"principal":"alice "}"#,
         r#"{"principal":"alice","publsh":["x"]}"#,
     ] {
         assert!(

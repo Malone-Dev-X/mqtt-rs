@@ -188,7 +188,7 @@ ACL JSON 在 `principals` 外新增 `groups` 数组；两者使用相同的
 主体与所有匹配组的规则合并，任意匹配的拒绝规则优先；既无主体条目也无匹配组的身份即使
 在 `denylist` 模式也拒绝。allowlist 需要显式匹配的允许规则；denylist 对已知主体/组
 允许未命中操作，除非被拒绝规则命中。订阅过滤器覆盖、共享订阅前缀与 `$` 隔离跨全部匹配
-规则判定。无效、重复或带首尾空白的组名及未知字段会导致加载失败。
+规则判定。无效、重复或带首尾空白的主体与组名及未知字段会导致加载失败。
 
 Rust 自定义认证可通过 `BrokerSharedBuilder::auth` 与 `.acl` 注入全局策略，通过
 `.listener_auth(listener_uri, Arc<dyn Authenticator>)` 覆盖该监听器的配置/全局认证器；
