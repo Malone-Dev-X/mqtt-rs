@@ -150,6 +150,10 @@ impl ProfileEntry {
         if hash.is_empty() {
             return Err(self.malformed());
         }
+        let iterations = self.iterations.unwrap_or(AUTH_HASH_ITERATIONS);
+        if iterations == 0 {
+            return Err(self.malformed());
+        }
         let mut seen = HashSet::with_capacity(self.groups.len());
         for group in &self.groups {
             if group.is_empty() || group.trim() != group || !seen.insert(group.as_str()) {
@@ -164,7 +168,7 @@ impl ProfileEntry {
         Ok(AuthEntry {
             user: self.user.clone(),
             salt,
-            iterations: self.iterations.unwrap_or(AUTH_HASH_ITERATIONS),
+            iterations,
             hash,
             groups: self.groups.clone(),
         })

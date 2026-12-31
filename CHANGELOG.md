@@ -229,6 +229,8 @@ This is the first release candidate; no public release tag has been created.
   and capturing unrelated later events.
 - Reject empty or whitespace-padded ACL principal names alongside invalid group
   names, matching auth-file username validation.
+- Reject `--auth-file` entries with zero `iterations` as malformed instead of
+  silently verifying them with a single hash application.
 - Relax redb batch test I/O waits to a shared 10-second budget so loaded Windows
   CI runners do not turn store scheduling delays into spurious timeouts.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth

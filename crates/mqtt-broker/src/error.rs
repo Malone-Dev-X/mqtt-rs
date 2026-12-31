@@ -101,9 +101,9 @@ pub enum BrokerProtocolError {
         /// Affected username.
         user: String,
     },
-    /// Auth entry lacks valid salt, iterations, or hash fields.
+    /// Auth entry lacks valid salt, positive iterations, or hash fields.
     #[error(
-        "auth file entry {user} is malformed; it needs hex `salt`, `iterations` and `hash` fields"
+        "auth file entry {user} is malformed; it needs hex `salt`, positive `iterations` and `hash` fields"
     )]
     AuthFileMalformedEntry {
         /// Affected username.

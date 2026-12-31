@@ -1442,7 +1442,7 @@
       "source": "crates/mqtt-broker/src/error.rs",
       "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources. ACL/auth group validation and reload validation errors identify fail-closed policy problems.",
       "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。ACL/认证组校验与重载校验错误标识 fail-closed 策略问题。",
-      "signature_sha256": "f3088717088701bfe1a5f3e847661d50ea3c9722d3d2178b0b150e684bb5255b",
+      "signature_sha256": "61bbe29e754ac92e7b9fc01a2ebdc06ca81ac4c2717550a52dd2c0feee191274",
       "error": true,
       "variants": {
         "PeerClosedBeforeConnect": {
@@ -1574,8 +1574,8 @@
           "zh-CN": "条目仍含明文口令；档案被拒绝，需用 mqtt auth-hash 重新生成。"
         },
         "AuthFileMalformedEntry": {
-          "en": "An entry is missing a valid hex salt or hash; the file is rejected.",
-          "zh-CN": "条目缺少有效的十六进制 salt 或 hash；档案被拒绝。"
+          "en": "An entry has an invalid hex salt or hash, or zero iterations; the file is rejected.",
+          "zh-CN": "条目缺少有效的十六进制 salt 或 hash，或 iterations 为零；档案被拒绝。"
         },
         "InvalidReloadConfig": {
           "en": "Reload configuration is structurally invalid.",
