@@ -315,6 +315,7 @@ cli-builder-unknown-listener = 注入的监听器认证器不匹配已配置的�
 cli-builder-detail = 消息代理初始化失败：{ $detail }
 
 cli-command-auth-hash = 生成用于 --auth-file 的加盐迭代 SHA-256 凭据条目。
+cli-auth-hash-invalid-user = auth-hash 用户名无效：不能为空且不能带首尾空白。
 cli-arg-user = 生成条目的用户名。
 cli-arg-password = 要哈希的密码；仅用于推导存储的加盐哈希，不会以明文保存。
 cli-arg-iterations = 凭据哈希的密钥调度迭代次数。

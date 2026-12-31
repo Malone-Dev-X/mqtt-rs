@@ -315,6 +315,7 @@ cli-builder-unknown-listener = Injected listener authenticator does not match a 
 cli-builder-detail = Broker initialization failed: { $detail }
 
 cli-command-auth-hash = Generate a salted, iterated SHA-256 credential entry for --auth-file.
+cli-auth-hash-invalid-user = Invalid username for auth-hash: it must be non-empty without surrounding whitespace.
 cli-arg-user = Username for the generated entry.
 cli-arg-password = Password to hash; used only to derive the stored salted hash, never stored in plaintext.
 cli-arg-iterations = Key-schedule iterations for the credential hash.
