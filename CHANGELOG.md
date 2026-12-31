@@ -221,6 +221,9 @@ This is the first release candidate; no public release tag has been created.
 - Clamp `new_auth_entry` iteration counts below 1 to 1 so stored metadata matches
   the applied key schedule, and reject `mqtt auth-hash --iterations 0` with exit
   code 2 and no stdout entry.
+- Start the CLI OTLP capture runtime before listener accept loops spawn, so the
+  first connections after startup retain trace context and export connection spans
+  instead of logs without traces.
 - Relax redb batch test I/O waits to a shared 10-second budget so loaded Windows
   CI runners do not turn store scheduling delays into spurious timeouts.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth
