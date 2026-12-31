@@ -46,8 +46,11 @@ pub(crate) fn generate_salt() -> Vec<u8> {
 /// Compute a credential entry (JSON object) for a user/password pair.
 ///
 /// Returns `{ "user", "salt", "iterations", "hash" }` with `salt` and `hash`
-/// hex-encoded. Use this to build `--auth-file` contents.
+/// hex-encoded. Iteration counts below 1 are clamped to 1 so the stored value
+/// always matches the key schedule actually applied. Use this to build
+/// `--auth-file` contents.
 pub fn new_auth_entry(user: &str, password: &str, iterations: u32) -> serde_json::Value {
+    let iterations = iterations.max(1);
     let salt = generate_salt();
     let hash = iterated_sha256(&salt, password.as_bytes(), iterations);
     serde_json::json!({
@@ -157,6 +160,16 @@ mod tests {
         let salt = hex_decode(entry["salt"].as_str().unwrap()).unwrap();
         let hash = hex_decode(entry["hash"].as_str().unwrap()).unwrap();
         let recompute = iterated_sha256(&salt, b"secret", AUTH_HASH_ITERATIONS);
+        assert!(constant_time_eq(&recompute, &hash));
+    }
+
+    #[test]
+    fn new_auth_entry_clamps_zero_iterations() {
+        let entry = new_auth_entry("alice", "secret", 0);
+        assert_eq!(entry["iterations"], 1);
+        let salt = hex_decode(entry["salt"].as_str().unwrap()).unwrap();
+        let hash = hex_decode(entry["hash"].as_str().unwrap()).unwrap();
+        let recompute = iterated_sha256(&salt, b"secret", 1);
         assert!(constant_time_eq(&recompute, &hash));
     }
 }

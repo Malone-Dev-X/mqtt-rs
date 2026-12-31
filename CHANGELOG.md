@@ -218,6 +218,9 @@ This is the first release candidate; no public release tag has been created.
 - Verify redb offline deadlines survive reopen with downtime counted and live
   deadlines reconstructed, and update stale conformance/ADR notes that claimed
   cross-restart expiry was not restored.
+- Clamp `new_auth_entry` iteration counts below 1 to 1 so stored metadata matches
+  the applied key schedule, and reject `mqtt auth-hash --iterations 0` with exit
+  code 2 and no stdout entry.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth
   file, returning typed `AuthFileInvalidUser` / `AuthFileDuplicateUser` errors with
   localized CLI diagnostics instead of silently matching the first duplicate entry.

@@ -21,11 +21,17 @@ pub struct AuthHashArgs {
 ///
 /// # Errors
 /// Returns a usage error when the username is empty or has surrounding
-/// whitespace, matching the `--auth-file` loader's validation.
+/// whitespace (matching the `--auth-file` loader's validation) or when the
+/// iteration count is zero.
 pub fn run(a: &AuthHashArgs) -> Result<(), CliError> {
     if a.user.is_empty() || a.user.trim() != a.user {
         return Err(CliError::Usage(crate::i18n::t(
             "cli-auth-hash-invalid-user",
+        )));
+    }
+    if a.iterations == 0 {
+        return Err(CliError::Usage(crate::i18n::t(
+            "cli-auth-hash-invalid-iterations",
         )));
     }
     let entry = mqtt_broker::new_auth_entry(&a.user, &a.password, a.iterations);
