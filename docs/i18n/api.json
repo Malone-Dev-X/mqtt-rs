@@ -2001,11 +2001,11 @@
       "id": "mqtt_client::ClientConfig",
       "name": "ClientConfig",
       "source": "crates/mqtt-client/src/config.rs",
-      "en": "URI, credentials, optional MQTT 5 enhanced-authentication factory, Will, capabilities, reconnect/offline bounds and transport. max_packet_size is the independent local receive limit in every version; zero fails before transport. enhanced_auth defaults to None; complete struct literals must add it. Optional `persistence_path` restores local session state and offline publications on restart.",
-      "zh-CN": "URI、凭据、可选 MQTT 5 增强认证工厂、遗嘱、能力、重连／离线边界与传输。max_packet_size 是全部版本独立的本端接收上限，零值在传输前拒绝。enhanced_auth 默认 None，完整结构体字面量须补充它。 可选的 `persistence_path` 在重启后恢复本地会话状态与离线队列。",
+      "en": "URI, credentials, optional MQTT 5 enhanced-authentication factory, Will, capabilities, reconnect/offline bounds and transport. max_packet_size is the independent local receive limit in every version; zero fails before transport. enhanced_auth defaults to None; complete struct literals must add it. Optional `persistence_path` restores local session state and offline publications on restart and holds an OS advisory lock on a sibling `.lock` file.",
+      "zh-CN": "URI、凭据、可选 MQTT 5 增强认证工厂、遗嘱、能力、重连／离线边界与传输。max_packet_size 是全部版本独立的本端接收上限，零值在传输前拒绝。enhanced_auth 默认 None，完整结构体字面量须补充它。 可选的 `persistence_path` 在重启后恢复本地会话状态与离线队列，并在同目录 `.lock` 文件上持有 OS 咨询锁。",
       "signature_sha256": "43f788db806dcc6edde7b2088fb54dc1f9507b6ac68a0a7cf2779f12d4ab8774",
-      "source_sha256": "fcd844da2223641c51675250d70ce9c9661704d91da96fd944fbea82dc9c8864",
-      "translation_sha256": "6e4c453c2ae89ea97ddcefd2e279ccbb5f8a5e4c9b26c9e46ae0db2066863966"
+      "source_sha256": "d2dc386896c28d0e06a5b51434db52c954d6b93d7a007115e16395d852b2aa3a",
+      "translation_sha256": "1dc7f0c9a538c6da9ba34f4c2b0ab97b3857bfe7e44cda3303bc9b577ba9deac"
     },
     {
       "id": "mqtt_client::EventReceiver",

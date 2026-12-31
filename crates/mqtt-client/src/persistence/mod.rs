@@ -10,6 +10,8 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+pub(crate) use file::{TestAbortPoint, set_test_abort_point};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -45,6 +47,7 @@ pub(crate) struct StoredSubscription {
 pub(crate) struct Persistence {
     path: Option<PathBuf>,
     lock_key: Option<PathBuf>,
+    lock_file: Option<std::fs::File>,
     identity: [u8; format::IDENTITY_LEN],
     offline: VecDeque<Message>,
     subscriptions: Vec<StoredSubscription>,

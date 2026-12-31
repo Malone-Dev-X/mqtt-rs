@@ -70,8 +70,8 @@ title_en = "Persistence (redb)"
 title_zh = "持久化（redb）"
 section = "guides"
 group = "core"
-source_sha256 = "cbe97fe13d9cd0795e85a692923254db550d7422c30f74739348bffb87b592ae"
-translation_sha256 = "a3f0485db3ff781ea9a8f16a4eb3c303bc2a00a671bbfb35c345859cbff55d92"
+source_sha256 = "79d8851dd08f638ba5505c4f32facb2b92a3f06fe098ca2d01e5697524e107e9"
+translation_sha256 = "198db99b5ee02097ef7902e308c969ce5cf60607560f7305d21f1dbdd61f2bef"
 
 [[pages]]
 id = "sys-topic"
@@ -134,8 +134,8 @@ zh-CN = "docs/zh-CN/api/python.md"
 title_en = "Python API"
 title_zh = "Python API"
 section = "api"
-source_sha256 = "d1d8fefe24c2dfb255b77cd3556db6616bf155ddc583a4ca00b86c72b545474f"
-translation_sha256 = "6053a0453d870371a1b119bf6055a83b8d3afd9eeaa3c3de7ac12ceb525f36d7"
+source_sha256 = "2de00e224902b26509c5c9f304d21009c2ea1b3e074f5b87e139fdb5a537cdbe"
+translation_sha256 = "c66c890002fce2c7aac4d41e1e0c23640c21fc1365c0bb1fba6e696a34d5fc04"
 
 [[pages]]
 id = "localization"
