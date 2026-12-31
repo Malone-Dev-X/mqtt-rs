@@ -222,6 +222,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mosquitto mosquitto-clients
+          # Ubuntu 26.04's Mosquitto package ships an AppArmor profile that denies
+          # temporary config files under /tmp; tests use ephemeral configs there.
+          sudo systemctl stop mosquitto || true
+          for profile in /etc/apparmor.d/*mosquitto*; do
+            if [ -f "$profile" ] && command -v apparmor_parser >/dev/null; then
+              sudo apparmor_parser -R "$profile" || true
+            fi
+          done
           mosquitto -h 2>&1 | head -2 || true
       - name: cross-connection baseline (broker <-> client engine)
         run: cargo test -p rs-mqtt-broker --test integration
