@@ -118,6 +118,9 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
     } else {
         None
     };
+    // Register OTLP capture before listener accept loops can spawn connection spans, so
+    // startup connections retain trace context and emit spans instead of logs only.
+    let otlp = prepared_otlp.map(|prepared| prepared.start(Arc::clone(&shared), otlp_recorder));
     let listeners = bind_listeners_with_security(
         &listener_addrs,
         &tls,
@@ -125,7 +128,6 @@ pub async fn run(args: &BrokerArgs) -> Result<(), CliError> {
         Arc::clone(&shared),
     )
     .await?;
-    let otlp = prepared_otlp.map(|prepared| prepared.start(Arc::clone(&shared), otlp_recorder));
     let ops = ops_listener.map(|(addr, listener)| {
         let scheme = if ops_tls_enabled { "https" } else { "http" };
         crate::i18n::status(&crate::i18n::detail(
