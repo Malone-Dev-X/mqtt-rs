@@ -217,9 +217,10 @@ This is the first release candidate; no public release tag has been created.
   original send order when CONNACK reports `session_present=false`, clearing stale
   inbound exchanges in one checkpoint so accepted publications beyond the new send
   window remain durable across restarts.
-- Keep draining client events in `mqtt sub` while SUBACK waits are pending so
-  retained bursts larger than the bounded event queue do not block the client
-  engine or time out subscription setup; reconnect resubscription uses the same loop.
+- Keep draining client events in `mqtt sub` and `mqtt bench` subscribers while SUBACK
+  waits are pending so retained/live bursts larger than the bounded event queue do not
+  block the client engine or time out subscription setup; reconnect resubscription uses
+  the same loop and pre-ready bench deliveries are not counted.
 - Recover committed delayed Wills from redb after restart. Downtime counts toward
   the original deadline. Session resume before expiry cancels the pending Will.
 - Enforce negotiated MQTT 5 Maximum Packet Size on complete outbound frames,
