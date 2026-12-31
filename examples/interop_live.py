@@ -210,6 +210,19 @@ def mqtt5_features(port):
             if sorted(received) != [f'm{i}'.encode() for i in range(6)]:
                 raise AssertionError(received)
 
+    # Shared subscriptions serve live traffic only, not retained messages on subscribe.
+    with peer(port, 'mqtt', 'shared-ret-writer', protocol=mqtt.MQTTv5) as (writer, _, _):
+        publish(writer, 'live/shared-ret', b'kept', retain=True)
+    with peer(port, 'mqtt', 'shared-ret-sub', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('$share/workers/live/shared-ret', qos=1)
+        if expect_suback(events) != [1]:
+            raise AssertionError('shared subscription denied')
+        try:
+            item = events.get(timeout=0.4)
+            raise AssertionError(f'shared subscription delivered retained message: {item!r}')
+        except Empty:
+            pass
+
     # Retained Message Expiry is decremented on delivery and expires afterward.
     expiry_seconds = 3
     with peer(port, 'mqtt', 'expwriter', protocol=mqtt.MQTTv5) as (writer, _, _):

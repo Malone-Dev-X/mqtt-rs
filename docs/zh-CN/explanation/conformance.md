@@ -111,6 +111,7 @@ status: new
 | 客户端执行 CONNACK 的 Maximum QoS 及 retain／通配符／共享订阅／订阅标识符可用性，包含缺省值和重连替换 | `mqtt-client/src/engine/tests/capabilities/`；Python `test_server_capabilities.py` 覆盖两种外观和语言、本地拒绝不发包及合法标识符编码 | 已覆盖；Maximum QoS 不限制订阅 QoS，UNSUBSCRIBE 始终可用 |
 | 重连降低能力时保留已接收发布状态，且不发送不兼容 PUBLISH | `mqtt-session/src/session/tests/capabilities.rs`、客户端 `capabilities/recovery.rs`：有界队列、顺序、编号、后续兼容重放及 PUBREL 推进 | 已覆盖；不兼容队首等待并持续占用容量 |
 | 按 (ShareName, 完整过滤器) 择一（round-robin/sticky） | `shared_identity_includes_the_full_filter`；Trie 删除测试覆盖不存在退订不分配节点、删除后剪枝 | 已覆盖 |
+| 共享订阅创建时不投递保留消息 | `shared_subscription_skips_retained_delivery_and_receives_live`、`persistent_shared_subscription_is_snapshotted_for_reconnect` | 已覆盖；活流量路由与持久会话快照保持有效 |
 | 订阅选项 No Local 携带 | `no_local_flag_carried_in_result` | 已覆盖 |
 | 重连 inflight DUP=1 重放 | `reconnect_replays_inflight_dup1`, `offline_queue_respects_bound`, `backoff_grows_and_caps` | 已覆盖 |
 | Topic Alias 双向（0 非法/超上限/未知别名） | `topic_alias_within_max_delivers`, `topic_alias_exceeds_local_max_closes`, `alias_maps_reset_on_reconnect`（session 双向映射 + 超上限 close，A27）；**broker 接入** `connack_broadcasts_topic_alias_maximum`（CONNACK 广播 `TopicAliasMaximum`）+ `topic_alias_resolved_on_publish`（alias 首映射 + 空主题 alias 解析，ADR-0017）+ `topic_alias_unknown_empty_topic_closes`（未知别名 → 0x82 Protocol Error 关闭）+ `topic_alias_exceeds_max_closes`（alias > 广播 TopicAliasMaximum → 关闭）+ client `client_engine_v5_connect_carries_capability_properties`（CONNECT 带 TopicAliasMaximum/ReceiveMaximum/MaximumPacketSize/SessionExpiryInterval） | 已覆盖（broker 全链路接入，ADR-0017） |

@@ -398,6 +398,190 @@ async fn retained_message_delivered_on_new_subscribe() {
     assert!(got_retained, "no retained delivery");
 }
 
+/// Shared subscriptions receive live traffic but no retained messages on subscribe.
+#[tokio::test]
+async fn shared_subscription_skips_retained_delivery_and_receives_live() {
+    let addr = spawn_broker().await;
+
+    let (_p_read, mut p_write) = connect_client_v5(&addr, "shared_ret_pub").await;
+    p_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("shared/retained").unwrap(),
+            packet_id: None,
+            qos: QoS::AtMostOnce,
+            dup: false,
+            retain: true,
+            payload: Bytes::from_static(b"old"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    let (mut s_read, mut s_write) = connect_client_v5(&addr, "shared_ret_sub").await;
+    s_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("$share/workers/shared/retained").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let first = tokio::time::timeout(Duration::from_secs(2), s_read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    match first {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries[0].reason, ReasonCode::GrantedQoS1);
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), s_read.next())
+            .await
+            .is_err(),
+        "shared subscription must not receive a retained message on subscribe"
+    );
+
+    p_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("shared/retained").unwrap(),
+            packet_id: None,
+            qos: QoS::AtMostOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"new"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let live = tokio::time::timeout(Duration::from_secs(2), s_read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    match live {
+        Packet::Publish(publish) => {
+            assert_eq!(publish.payload.as_ref(), b"new");
+        }
+        other => panic!("expected live PUBLISH, got {other:?}"),
+    }
+}
+
+/// A shared subscription still snapshots even though retained delivery is skipped.
+#[tokio::test]
+async fn persistent_shared_subscription_is_snapshotted_for_reconnect() {
+    let addr = spawn_broker().await;
+
+    let stream = TcpStream::connect(&addr).await.unwrap();
+    let (rd, wr) = stream.into_split();
+    let mut write = FramedWrite::new(wr, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    write
+        .send(Packet::Connect(Connect {
+            protocol_version: ProtocolVersion::V5,
+            client_id: "shared_snap".into(),
+            clean_start: false,
+            keep_alive: 60,
+            username: None,
+            password: None,
+            will: None,
+            props: [Property::SessionExpiryInterval(3600)]
+                .into_iter()
+                .collect(),
+        }))
+        .await
+        .unwrap();
+    let mut read = FramedRead::new(rd, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    let _ = read.next().await.unwrap().unwrap();
+    write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("$share/workers/persist/jobs").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let suback = read.next().await.unwrap().unwrap();
+    match suback {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries[0].reason, ReasonCode::GrantedQoS1);
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+    write
+        .send(Packet::Disconnect(mqtt_proto::packet::Disconnect {
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    let stream = TcpStream::connect(&addr).await.unwrap();
+    let (rd, wr) = stream.into_split();
+    let mut write = FramedWrite::new(wr, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    write
+        .send(Packet::Connect(Connect {
+            protocol_version: ProtocolVersion::V5,
+            client_id: "shared_snap".into(),
+            clean_start: false,
+            keep_alive: 60,
+            username: None,
+            password: None,
+            will: None,
+            props: [Property::SessionExpiryInterval(3600)]
+                .into_iter()
+                .collect(),
+        }))
+        .await
+        .unwrap();
+    let mut read = FramedRead::new(rd, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    let connack = read.next().await.unwrap().unwrap();
+    match connack {
+        Packet::Connack(Connack {
+            session_present, ..
+        }) => assert!(
+            session_present,
+            "shared subscription snapshot should restore"
+        ),
+        other => panic!("expected CONNACK, got {other:?}"),
+    }
+
+    let (_p_read, mut p_write) = connect_client_v5(&addr, "shared_snap_pub").await;
+    p_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("persist/jobs").unwrap(),
+            packet_id: None,
+            qos: QoS::AtMostOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"job"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let message = tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    match message {
+        Packet::Publish(publish) => {
+            assert_eq!(publish.topic.as_str(), "persist/jobs");
+            assert_eq!(publish.payload.as_ref(), b"job");
+        }
+        other => panic!("expected restored shared PUBLISH, got {other:?}"),
+    }
+}
+
 /// Topic Alias: after TopicAliasMaximum advertisement, publish with alias + empty topic;
 /// broker resolves the topic and delivers correctly. All connections use v5 (no Topic Alias in v3).
 #[tokio::test]
