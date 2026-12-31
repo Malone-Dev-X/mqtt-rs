@@ -114,7 +114,7 @@ status: new
 | 订阅选项 No Local 携带 | `no_local_flag_carried_in_result` | 已覆盖 |
 | 重连 inflight DUP=1 重放 | `reconnect_replays_inflight_dup1`, `offline_queue_respects_bound`, `backoff_grows_and_caps` | 已覆盖 |
 | Topic Alias 双向（0 非法/超上限/未知别名） | `topic_alias_within_max_delivers`, `topic_alias_exceeds_local_max_closes`, `alias_maps_reset_on_reconnect`（session 双向映射 + 超上限 close，A27）；**broker 接入** `connack_broadcasts_topic_alias_maximum`（CONNACK 广播 `TopicAliasMaximum`）+ `topic_alias_resolved_on_publish`（alias 首映射 + 空主题 alias 解析，ADR-0017）+ `topic_alias_unknown_empty_topic_closes`（未知别名 → 0x82 Protocol Error 关闭）+ `topic_alias_exceeds_max_closes`（alias > 广播 TopicAliasMaximum → 关闭）+ client `client_engine_v5_connect_carries_capability_properties`（CONNECT 带 TopicAliasMaximum/ReceiveMaximum/MaximumPacketSize/SessionExpiryInterval） | 已覆盖（broker 全链路接入，ADR-0017） |
-| Message Expiry 排队耗时计入 | `replay_offline` 跳 `om.expiry`；保留索引 `expiry_from_props`；`queued_live_delivery_carries_and_decrements_message_expiry`、`zero_message_expiry_expires_retained_and_offline_immediately`、`zero_expiry_retained_publish_deletes_without_consuming_quota`、`zero_expiry_retained_publish_deletes_existing_without_quota_rejection`、`zero_expiry_message_does_not_evict_queued_offline_delivery`、`zero_expiry_publish_does_not_evict_redb_offline_queue`；**后台 sweep** `sweep_once`（`purge_expired_offline`+`purge_expired_retained`，`message_expiry_background_purge`） | 已覆盖（后台 sweep 已实现，ADR-0012）；值 0 立即过期，在线排队投递携带并递减期限；零过期发布在保留/离线入队前即丢弃，删除旧保留值且不占配额，也不会驱逐已排队投递 |
+| Message Expiry 排队耗时计入 | `replay_offline` 跳 `om.expiry`；保留索引 `expiry_from_props`；`queued_live_delivery_carries_and_decrements_message_expiry`、`zero_message_expiry_expires_retained_and_offline_immediately`、`zero_expiry_retained_publish_deletes_without_consuming_quota`、`zero_expiry_retained_publish_deletes_existing_without_quota_rejection`、`zero_expiry_message_does_not_evict_queued_offline_delivery`、`zero_expiry_publish_does_not_evict_redb_offline_queue`；**后台 sweep** `sweep_once`（`purge_expired_offline`+`purge_expired_retained`，`message_expiry_background_purge`）；redb 重开 `reopened_session_and_retained_expiry_remain_expired`、`reopened_offline_expiry_counts_downtime_and_preserves_live_deadline` | 已覆盖（后台 sweep 已实现，ADR-0012）；值 0 立即过期，在线排队投递携带并递减期限；零过期发布在保留/离线入队前即丢弃，删除旧保留值且不占配额，也不会驱逐已排队投递；redb 持久化 wall-clock 期限，停机时间计入过期 |
 | UNSUBACK 逐条目报告删除结果 | `unsubscribe_reports_removed_and_missing_filters_per_entry`、`no_op_unsubscribe_reports_missing_without_snapshot_commit`、`unsubscribe_repairs_snapshot_filtered_by_acl_restore` | MQTT 5 对已删除过滤器返回 `Success`、不存在返回 `NoSubscriptionExisted`；陈旧快照会被修复，订阅集合一致时跳过提交；MQTT 3 线格式不变 |
 | Subscription Identifier 多匹配多标识 | `from_publish` 注入 `Recipient.sub_ids`（`Trie::client_filters` 聚合，A27） | 已覆盖 |
 | Retain As Published 活投递 | `from_publish` 按订阅 `retain_as_published` 折 retain（v3 恒 0，A27） | 已覆盖 |
@@ -162,8 +162,10 @@ status: new
 > - **WS 服务端监听**：`transport::Listener::Ws/Wss`、`accept_ws_mqtt`（校验 `mqtt` 子协议）与泛型
 >   `WsByteStream` 接入 CLI broker（`ws_listen_serves` / `ws_broker_roundtrip`，ADR-0010）。
 > - 当时未验证项：跨 broker 互操作、SLO 压测、跨平台 wheel，以及仅接入 CI 的
->   llvm-cov、cargo-deny、fuzz、24h soak。redb 未做真实崩溃注入（kill -9）与 SLO 级持久化吞吐压测；
->   redb 层跨重启 `expiry_at` 不恢复（ADR-0012 限制，v5 可按 `MessageExpiryInterval` 重推导）。
+>   llvm-cov、cargo-deny、fuzz、24h soak。redb 未做真实崩溃注入（kill -9）与 SLO 级持久化吞吐压测。
+>   盘上 wall-clock 期限在重开时恢复会话、离线与保留消息的过期时刻并计入停机时间
+>   （`reopened_session_and_retained_expiry_remain_expired`、
+>   `reopened_offline_expiry_counts_downtime_and_preserves_live_deadline`）；宿主时钟变更会影响重建后的期限。
 
 > **历史实现记录（redb 持久化与过期清理，ADR-0012）**：
 >
