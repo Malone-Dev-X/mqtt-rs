@@ -10,7 +10,7 @@ use mqtt_session::{Action, Event, PersistRecord, Session};
 use tokio_util::codec::FramedWrite;
 
 use super::actions::apply;
-use super::routing::expiry_from_props;
+use super::routing::{expiry_from_props, is_expired};
 use crate::auth::Identity;
 use crate::broker_shared::BrokerShared;
 use crate::config::OverflowPolicy;
@@ -22,6 +22,7 @@ use crate::store::{OfflineLimits, StoreResult};
 pub(super) fn eligible(shared: &BrokerShared, rp: &RoutedPublish) -> StoreResult<bool> {
     let stored = shared.sessions.load_session(&rp.client_id)?;
     if rp.msg.qos == QoS::AtMostOnce
+        || is_expired(expiry_from_props(&rp.msg.properties))
         || stored.is_none_or(|session| session.expiry_at.is_some_and(|at| at <= Instant::now()))
     {
         metrics::incr_counter("mqtt_offline_dropped_total", &[]);

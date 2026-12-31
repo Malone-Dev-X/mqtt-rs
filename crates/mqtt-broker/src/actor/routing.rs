@@ -274,7 +274,8 @@ pub(super) async fn recovered_deliveries(
         let deliverable = delivery.msg.qos != mqtt_proto::QoS::AtMostOnce
             && stored
                 .as_ref()
-                .is_some_and(|s| s.expiry_at.is_none_or(|at| at > now));
+                .is_some_and(|s| s.expiry_at.is_none_or(|at| at > now))
+            && !is_expired(expiry_from_props(&delivery.msg.properties));
         if deliverable {
             deliveries.push(delivery);
         } else {
@@ -292,4 +293,9 @@ pub(super) fn expiry_from_props(props: &Properties) -> Option<Instant> {
         }
         _ => None,
     }
+}
+
+/// Whether an expiry deadline has already been reached.
+pub(super) fn is_expired(expiry_at: Option<Instant>) -> bool {
+    expiry_at.is_some_and(|at| at <= Instant::now())
 }
