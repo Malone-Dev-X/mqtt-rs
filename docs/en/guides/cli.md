@@ -178,6 +178,9 @@ connecting or spawning workers. `--rate 0` holds connected clients without publi
 (`--subscribers 0 --fanout 0` selects a connection-only hold). `--e2e` measures
 receiver-observed QoS 1 end-to-end latency from an embedded payload timestamp and
 requires `--qos 1`, `--processes 1`, and `--payload-size` at least 8.
+Subscriber setup and reconnect waits drain client events concurrently, discarding
+pre-ready retained deliveries from benchmark counts so a large retained burst cannot
+block SUBACK handling.
 
 ### `config`
 

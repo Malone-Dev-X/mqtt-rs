@@ -152,6 +152,8 @@ mqtt bench [--connections N] [--subscribers N] [--fanout N] [--rate N] [--durati
 `--rate 0` 保持客户端连接但不发布（`--subscribers 0 --fanout 0` 表示仅保持连接）；
 `--e2e` 通过载荷内嵌时间戳测量接收端观测到的 QoS 1 端到端延迟，要求 `--qos 1`、
 `--processes 1` 且 `--payload-size` 至少 8 字节。
+订阅者建立与重连等待期间持续消费客户端事件，就绪前的保留消息不计入压测计数，
+避免大量保留消息突发阻塞 SUBACK 处理。
 
 ### `config`
 

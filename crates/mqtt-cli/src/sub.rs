@@ -13,11 +13,31 @@ use crate::format::{Format, encode_payload};
 use crate::style::{color_qos_label, color_retain, color_topic};
 use crate::topic::{parse_filter, parse_qos};
 
-type SubscriptionFuture<'a> = Pin<Box<dyn Future<Output = Result<(), CliError>> + 'a>>;
+pub(crate) type SubscriptionFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<(), CliError>> + Send + 'a>>;
 
-enum Step {
+pub(crate) enum SubscriptionStep {
     Subscribed(Result<(), CliError>),
     Event(Option<ClientEvent>),
+}
+
+/// Poll the active subscription task concurrently with draining client events.
+///
+/// Keeps the bounded event queue moving while SUBACK is pending, including when a
+/// broker sends retained messages before acknowledging the subscription.
+pub(crate) async fn subscription_step<'a>(
+    subscription: &mut Option<SubscriptionFuture<'a>>,
+    events: &mut mqtt_client::EventReceiver,
+) -> SubscriptionStep {
+    tokio::select! {
+        result = async {
+            match subscription.as_mut() {
+                Some(future) => future.await,
+                None => std::future::pending().await,
+            }
+        } => SubscriptionStep::Subscribed(result),
+        event = events.recv() => SubscriptionStep::Event(event),
+    }
 }
 
 /// Subscription arguments.
@@ -86,17 +106,7 @@ pub async fn run(args: &SubArgs, connection: &ClientConnection) -> Result<(), Cl
     let mut subscribed = false;
     let mut received = 0usize;
     loop {
-        let next = async {
-            tokio::select! {
-                result = async {
-                    match subscription.as_mut() {
-                        Some(future) => future.await,
-                        None => std::future::pending().await,
-                    }
-                } => Step::Subscribed(result),
-                event = events.recv() => Step::Event(event),
-            }
-        };
+        let next = subscription_step(&mut subscription, &mut events);
         let step = if let Some(d) = deadline {
             if tokio::time::Instant::now() >= d {
                 break;
@@ -109,7 +119,7 @@ pub async fn run(args: &SubArgs, connection: &ClientConnection) -> Result<(), Cl
             next.await
         };
         match step {
-            Step::Subscribed(result) => {
+            SubscriptionStep::Subscribed(result) => {
                 subscription = None;
                 result?;
                 if !subscribed {
@@ -119,7 +129,7 @@ pub async fn run(args: &SubArgs, connection: &ClientConnection) -> Result<(), Cl
                         .map(|s| tokio::time::Instant::now() + tokio::time::Duration::from_secs(s));
                 }
             }
-            Step::Event(Some(ClientEvent::Message(m))) => {
+            SubscriptionStep::Event(Some(ClientEvent::Message(m))) => {
                 let line = format!(
                     "{} {} {}",
                     color_topic(m.topic.as_str()),
@@ -135,13 +145,13 @@ pub async fn run(args: &SubArgs, connection: &ClientConnection) -> Result<(), Cl
                     break;
                 }
             }
-            Step::Event(Some(ClientEvent::Connected)) => {
+            SubscriptionStep::Event(Some(ClientEvent::Connected)) => {
                 // Clean sessions lose all filters on disconnect; restore them while
                 // continuing to drain events.
                 subscription = Some(Box::pin(subscribe_all(&client, &filters, qos)));
             }
-            Step::Event(Some(_)) => {}
-            Step::Event(None) => {
+            SubscriptionStep::Event(Some(_)) => {}
+            SubscriptionStep::Event(None) => {
                 return Err(CliError::Connect(crate::i18n::t("cli-channel-closed")));
             }
         }
@@ -159,23 +169,6 @@ pub(crate) async fn subscribe_all(
         client.subscribe(filter, qos).await.map_err(from_client)?;
     }
     Ok(())
-}
-
-/// Clean sessions lose all filters on disconnect. Restore them within the caller's deadline.
-pub(crate) async fn next_message(
-    client: &Client,
-    rx: &mut mqtt_client::EventReceiver,
-    filters: &[String],
-    qos: QoS,
-) -> Result<mqtt_proto::Message, CliError> {
-    while let Some(event) = rx.recv().await {
-        match event {
-            ClientEvent::Message(m) => return Ok(m),
-            ClientEvent::Connected => subscribe_all(client, filters, qos).await?,
-            _ => {}
-        }
-    }
-    Err(CliError::Connect(crate::i18n::t("cli-channel-closed")))
 }
 
 /// Render a payload for the stdout data stream.

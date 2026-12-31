@@ -49,7 +49,7 @@ fn spawn_broker(port: u16) -> Broker {
     panic!("broker on port {port} not ready");
 }
 
-fn publish_retained(uri: &str, count: usize) {
+fn publish_retained(uri: &str, prefix: &str, count: usize) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -66,7 +66,7 @@ fn publish_retained(uri: &str, count: usize) {
         for index in 0..count {
             client
                 .publish(
-                    format!("sub-retained/{index}"),
+                    format!("{prefix}/{index}"),
                     format!("payload-{index}"),
                     QoS::AtLeastOnce,
                     true,
@@ -95,7 +95,7 @@ fn sub_drains_more_retained_messages_than_event_queue_capacity() {
     let _broker = spawn_broker(port);
     let uri = format!("mqtt://127.0.0.1:{port}");
     let count = 300;
-    publish_retained(&uri, count);
+    publish_retained(&uri, "sub-retained", count);
 
     let started = Instant::now();
     let output = Command::new(env!("CARGO_BIN_EXE_mqtt"))
@@ -136,6 +136,53 @@ fn sub_drains_more_retained_messages_than_event_queue_capacity() {
     assert!(
         started.elapsed() < Duration::from_secs(5),
         "subscription stalled for {:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn bench_subscriber_drains_retained_burst_before_ready() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let _broker = spawn_broker(port);
+    let uri = format!("mqtt://127.0.0.1:{port}");
+    publish_retained(&uri, "bench/w0", 300);
+
+    let started = Instant::now();
+    let output = Command::new(env!("CARGO_BIN_EXE_mqtt"))
+        .env("MQTT_LANG", "en")
+        .env("NO_COLOR", "1")
+        .args([
+            "bench",
+            "--quiet",
+            "-u",
+            &uri,
+            "--connections",
+            "1",
+            "--subscribers",
+            "1",
+            "--rate",
+            "0",
+            "--duration",
+            "1",
+            "--generate",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("verified_connections: 2"), "{stdout}");
+    assert!(
+        started.elapsed() < Duration::from_secs(8),
+        "bench subscriber stalled for {:?}",
         started.elapsed()
     );
 }

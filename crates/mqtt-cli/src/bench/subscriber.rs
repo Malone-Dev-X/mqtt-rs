@@ -2,10 +2,11 @@ use std::time::{Instant, SystemTime};
 
 use std::sync::Arc;
 
-use mqtt_client::Client;
+use mqtt_client::{Client, ClientEvent};
 
 use super::{CliError, Counters, Duration, JoinSet, QoS};
 use crate::conn::ClientConnection;
+use crate::sub::{SubscriptionFuture, SubscriptionStep, subscribe_all, subscription_step};
 
 pub(super) async fn wait_ready(
     tasks: &mut JoinSet<Result<(), CliError>>,
@@ -69,7 +70,23 @@ pub(super) async fn bench_subscriber(
     let (client, mut events) = Client::connect(cfg).await?;
     crate::conn::wait_connected(&mut events, 10).await?;
     let filters = [filter];
-    crate::sub::subscribe_all(&client, &filters, qos).await?;
+    let mut subscription: Option<SubscriptionFuture<'_>> =
+        Some(Box::pin(subscribe_all(&client, &filters, qos)));
+    // Discard pre-ready deliveries (including retained messages) while draining
+    // events so subscription setup cannot block on a full event queue.
+    loop {
+        match subscription_step(&mut subscription, &mut events).await {
+            SubscriptionStep::Subscribed(result) => {
+                subscription = None;
+                result?;
+                break;
+            }
+            SubscriptionStep::Event(Some(_)) => {}
+            SubscriptionStep::Event(None) => {
+                return Err(CliError::Connect(crate::i18n::t("cli-channel-closed")));
+            }
+        }
+    }
     // subscribe returns only after a successful matching SUBACK.
     counters
         .subscribers_ready
@@ -79,7 +96,24 @@ pub(super) async fn bench_subscriber(
     let start_real = SystemTime::now();
     let mut last = Instant::now();
     loop {
-        let message = crate::sub::next_message(&client, &mut events, &filters, qos).await?;
+        let message = match subscription_step(&mut subscription, &mut events).await {
+            SubscriptionStep::Subscribed(result) => {
+                subscription = None;
+                result?;
+                continue;
+            }
+            SubscriptionStep::Event(Some(ClientEvent::Message(message))) => message,
+            SubscriptionStep::Event(Some(ClientEvent::Connected)) => {
+                // Clean sessions lose all filters on disconnect; resubscribe while
+                // continuing to drain in-flight workload events.
+                subscription = Some(Box::pin(subscribe_all(&client, &filters, qos)));
+                continue;
+            }
+            SubscriptionStep::Event(Some(_)) => continue,
+            SubscriptionStep::Event(None) => {
+                return Err(CliError::Connect(crate::i18n::t("cli-channel-closed")));
+            }
+        };
         let now = Instant::now();
         let gap = now - last;
         last = now;
