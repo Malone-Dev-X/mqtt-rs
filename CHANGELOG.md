@@ -224,6 +224,9 @@ This is the first release candidate; no public release tag has been created.
 - Start the CLI OTLP capture runtime before listener accept loops spawn, so the
   first connections after startup retain trace context and export connection spans
   instead of logs without traces.
+- Clear the OTLP global capture target on runtime shutdown or drop when it still
+  points to that runtime, preventing stopped exporters from retaining the broker
+  and capturing unrelated later events.
 - Relax redb batch test I/O waits to a shared 10-second budget so loaded Windows
   CI runners do not turn store scheduling delays into spurious timeouts.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth

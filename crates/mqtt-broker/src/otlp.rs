@@ -117,14 +117,14 @@ impl OtlpRuntime {
     /// Flush pending telemetry within a bounded timeout and stop the exporter task.
     pub async fn shutdown(mut self) {
         let _ = self.stop.send(true);
-        let Some(mut task) = self.task.take() else {
-            return;
-        };
-        let deadline = self.inner.config.timeout + self.timeout;
-        if tokio::time::timeout(deadline, &mut task).await.is_err() {
-            task.abort();
-            let _ = task.await;
+        if let Some(mut task) = self.task.take() {
+            let deadline = self.inner.config.timeout + self.timeout;
+            if tokio::time::timeout(deadline, &mut task).await.is_err() {
+                task.abort();
+                let _ = task.await;
+            }
         }
+        capture::clear_global(&self.inner);
     }
 }
 
@@ -133,6 +133,7 @@ impl Drop for OtlpRuntime {
         if let Some(task) = self.task.take() {
             task.abort();
         }
+        capture::clear_global(&self.inner);
     }
 }
 
