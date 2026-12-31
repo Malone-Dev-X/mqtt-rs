@@ -231,6 +231,50 @@ async fn immediate_will_commits_retained_and_recipient_once_and_tolerates_quota(
 }
 
 #[tokio::test]
+async fn zero_expiry_retained_publish_deletes_existing_without_quota_rejection() -> TestResult {
+    let path = temp_path("zero-expiry");
+    let shared = redb_shared(&path, |config| config.retained_max_entries = 1)?;
+    let existing = TopicName::new("zero/existing")?;
+    shared.retained.set(
+        &existing,
+        Some(RetainedMessage::new(
+            existing.clone(),
+            Bytes::from_static(b"old"),
+            1,
+        )),
+    )?;
+    let (mut peer, task) =
+        open_checked(&shared, Connect::new(ProtocolVersion::V5, "publisher")).await?;
+    let other = TopicName::new("zero/other")?;
+    let mut expired = publish("zero/other", b"expired", QoS::AtLeastOnce, 1, true)?;
+    expired.props.insert(Property::MessageExpiryInterval(0))?;
+    peer.send(Packet::Publish(expired)).await?;
+    assert!(matches!(
+        timeout(Duration::from_secs(2), peer.next())
+            .await?
+            .ok_or("closed before PUBACK")??,
+        Packet::Puback(ack) if ack.packet_id == PacketId(1) && ack.reason == ReasonCode::Success
+    ));
+    assert!(shared.retained.get(&other)?.is_none());
+    assert!(shared.retained.get(&existing)?.is_some());
+
+    let mut clear = publish("zero/existing", b"gone", QoS::AtLeastOnce, 2, true)?;
+    clear.props.insert(Property::MessageExpiryInterval(0))?;
+    peer.send(Packet::Publish(clear)).await?;
+    assert!(matches!(
+        timeout(Duration::from_secs(2), peer.next())
+            .await?
+            .ok_or("closed before PUBACK")??,
+        Packet::Puback(ack) if ack.packet_id == PacketId(2) && ack.reason == ReasonCode::Success
+    ));
+    assert!(shared.retained.get(&existing)?.is_none());
+    drop(peer);
+    task.await??;
+    release(shared, &path).await;
+    Ok(())
+}
+
+#[tokio::test]
 async fn qos1_retained_publish_to_two_persistent_receivers_commits_once() -> TestResult {
     let path = temp_path("qos1");
     let shared = redb_shared(&path, |_| {})?;

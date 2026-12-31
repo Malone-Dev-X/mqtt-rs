@@ -43,7 +43,10 @@ impl RetainedMessage {
         message: &mqtt_proto::Message,
         expiry_at: Option<Instant>,
     ) -> Option<Self> {
-        (!message.payload.is_empty()).then(|| {
+        // A zero Message Expiry Interval is already expired when stored: retained state
+        // becomes absent (replacing any previous value) instead of occupying quota until sweep.
+        let live = expiry_at.is_none_or(|at| at > Instant::now());
+        (!message.payload.is_empty() && live).then(|| {
             Self::new(
                 message.topic.clone(),
                 message.payload.clone(),

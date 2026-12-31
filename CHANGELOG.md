@@ -207,6 +207,9 @@ This is the first release candidate; no public release tag has been created.
 - Honor MQTT 5 `MessageExpiryInterval=0` as immediate expiry instead of unlimited,
   and attach absolute expiry deadlines to bounded online deliveries so queued
   messages are dropped after expiry and remaining seconds are decremented on dequeue.
+- MQTT 5 retained publications with `MessageExpiryInterval=0` replace any previous
+  retained value by deleting it immediately instead of storing an already-expired
+  entry, so a full retained quota no longer rejects an immediately expiring publish.
 - Reject empty, whitespace-padded, and duplicate usernames when loading an auth
   file, returning typed `AuthFileInvalidUser` / `AuthFileDuplicateUser` errors with
   localized CLI diagnostics instead of silently matching the first duplicate entry.

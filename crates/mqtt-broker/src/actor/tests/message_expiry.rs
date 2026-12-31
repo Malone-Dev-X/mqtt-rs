@@ -46,10 +46,70 @@ async fn zero_message_expiry_expires_retained_and_offline_immediately()
     .await?;
 
     let counts = sweep_once(&shared, Instant::now()).await?;
-    assert_eq!(counts.retained_msgs, 1);
+    assert_eq!(counts.retained_msgs, 0);
     assert_eq!(counts.offline_msgs, 1);
     assert!(shared.retained.get(&topic)?.is_none());
     assert!(shared.messages.next_offline("offline")?.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn zero_expiry_retained_publish_deletes_without_consuming_quota()
+-> Result<(), Box<dyn std::error::Error>> {
+    let shared = default_shared(BrokerConfig {
+        retained_max_entries: 1,
+        retained_max_bytes: 0,
+        ..BrokerConfig::default()
+    })?;
+    let existing = TopicName::new("expiry/existing")?;
+    shared.retained.set(
+        &existing,
+        Some(crate::store::RetainedMessage::new(
+            existing.clone(),
+            Bytes::from_static(b"old"),
+            1,
+        )),
+    )?;
+    let other = TopicName::new("expiry/other")?;
+    let mut properties = Properties::new();
+    properties.insert(Property::MessageExpiryInterval(0))?;
+    let message = Message::new(
+        other.clone(),
+        Bytes::from_static(b"expired"),
+        QoS::AtLeastOnce,
+    )
+    .retain(true)
+    .properties(properties.clone());
+
+    // A full retained budget must not refuse an immediately expiring retained publish.
+    super::super::routing::fanout(
+        &shared,
+        "publisher",
+        &identity("publisher"),
+        &message,
+        &mut RecipientBuffers::new(),
+    )
+    .await?;
+    assert!(shared.retained.get(&other)?.is_none());
+    assert!(shared.retained.get(&existing)?.is_some());
+
+    // Publishing zero-expiry retention on an existing topic clears the retained value.
+    let replacement = Message::new(
+        existing.clone(),
+        Bytes::from_static(b"gone"),
+        QoS::AtLeastOnce,
+    )
+    .retain(true)
+    .properties(properties);
+    super::super::routing::fanout(
+        &shared,
+        "publisher",
+        &identity("publisher"),
+        &replacement,
+        &mut RecipientBuffers::new(),
+    )
+    .await?;
+    assert!(shared.retained.get(&existing)?.is_none());
     Ok(())
 }
 
