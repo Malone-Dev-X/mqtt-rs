@@ -205,8 +205,8 @@ jobs:
   # 目标 P5：端到端负载/SLO 由手工 Rust 工具观测；确定性 CPU 微基准由
   # `.github/workflows/codspeed.yml` 的 CodSpeed Rust/Python 任务接管。
   # 目标 P4：跨 Broker/Client 互操作回归基线（仓库内闭环）——broker↔客户端引擎 QoS 边界、
-  # 混沌（重连/乱序/慢消费者/接管/QoS2 恰好一次）、遗嘱、离线队列、增强认证、保留消息。
-  # 外部工具矩阵（mosquitto/EMQX/paho）归 WSL/手动，见 docs/en/explanation/interop.md（ADR-0016）。
+  # 混沌（重连/乱序/慢消费者/接管/QoS2 恰好一次）、遗嘱、离线队列、增强认证、保留消息；
+  # 同时用真实 Mosquitto 2.x + Paho 运行差分互操作套件（interop_live / interop_matrix）。
   interop-regression:
     runs-on: ubuntu-latest
     steps:
@@ -215,10 +215,35 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.15'
+      - name: install Mosquitto broker/client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto mosquitto-clients
+          # Ubuntu 26.04's Mosquitto package ships an AppArmor profile that denies
+          # temporary config files under /tmp; tests use ephemeral configs there.
+          sudo systemctl stop mosquitto || true
+          for profile in /etc/apparmor.d/*mosquitto*; do
+            if [ -f "$profile" ] && command -v apparmor_parser >/dev/null; then
+              sudo apparmor_parser -R "$profile" || true
+            fi
+          done
+          mosquitto -h 2>&1 | head -2 || true
       - name: cross-connection baseline (broker <-> client engine)
         run: cargo test -p rs-mqtt-broker --test integration
       - name: client engine unit baseline
         run: cargo test -p rs-mqtt-client
+      - name: real Mosquitto differential interoperability
+        run: |
+          set -euo pipefail
+          cargo build --locked -p rs-mqtt-cli --bin mqtt
+          cargo build --locked -p rs-mqtt-client --example interop_peer
+          uv run --no-project --with paho-mqtt python3 examples/interop_live.py \
+            target/debug/mqtt target/debug/examples/interop_peer
+          uv run --no-project --with paho-mqtt python3 examples/interop_matrix.py \
+            target/debug/mqtt
 
   # Single required status check for branch rules; it fails if any PR gate is skipped,
   # cancelled, or unsuccessful. Tag-only release jobs are excluded by design.

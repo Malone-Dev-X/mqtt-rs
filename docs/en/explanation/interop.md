@@ -56,16 +56,22 @@ Cross-connection/edge tests run with `cargo test --workspace`. The configured
 | Takeover closes old connection with 0x8E | `::session_takeover_closes_old_connection` | Same-client-ID contention |
 | Malicious/malformed packets | `fuzz/fuzz_targets/codec_decode.rs`, proptest | Fuzzing and round-trip properties |
 
-The tests and CI job are configured; actual remote runner execution must be checked separately.
+The tests and CI job are configured. The `interop-regression` job also installs Mosquitto 2.x
+and Paho and runs `examples/interop_live.py` and `examples/interop_matrix.py` against both
+brokers, so cross-broker differential coverage executes on every pull request. EMQX/NanoMQ
+and public-broker rows remain manual/local evidence.
 
 ### 2. External tools (local WSL checks)
 
-External brokers/clients need separate setup. These records do not establish remote CI execution.
+Mosquitto 2.x and Paho run automatically in the CI `interop-regression` job. EMQX, NanoMQ,
+and public-broker checks need separate environments; their records below do not establish
+automated CI or public-service execution beyond what is stated.
 
 | Pair | Tool | Evidence | Historical status |
 | --- | --- | --- | --- |
 | Our broker × paho-python TCP | `examples/interop_paho.py::plain_roundtrip` | Subscribe, publish, receive own subscription at QoS 1 | PASS in WSL |
 | Our broker × paho-python mqtts | `::tls_roundtrip` | CA verification with CERT_REQUIRED and pub/sub | PASS in WSL |
+| Mosquitto 2.x × mqtt-rs × Paho (both directions, all transports) | `examples/interop_live.py` and `examples/interop_matrix.py` in `interop-regression` | QoS 0/1/2, MQTT 3.1/3.1.1/5.0, TCP/TLS/WS/WSS, Will, offline replay, retained deletion, Receive Maximum 1, MQTT 5 rejection 0x87 | Automated CI on `ubuntu-latest`; locally passed with Mosquitto 2.0.18 + Paho 2.2.0 |
 | Our broker × mosquitto_pub/sub | `mosquitto_pub` / `_sub` on 18883 | `mosquitto_pub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/hello -m hello-from-mosquitto -q 0`; `mosquitto_sub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/# -q 0 -C 1` received `hello-from-mosquitto` (2026-11-23) | PASS locally, mosquitto 2.1.4 x64 |
 | Rust client and Paho × EMQX Enterprise 6.3.3 / NanoMQ 0.25.7 | `examples/interop_external.py` | Local TCP, 2026-12-14 | EMQX 8/8, NanoMQ 6/8 |
 | Our clients × public brokers | `test_public_broker.py`, `test_public_transport.py` | TCP, TLS, WS, WSS with the Windows wheel | See public matrix |
