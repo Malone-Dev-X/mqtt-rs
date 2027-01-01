@@ -46,8 +46,31 @@ impl Session {
                 })));
             }
             Packet::Pubcomp(comp) => self.handle_pubcomp(comp, now, &mut actions),
-            Packet::Pingreq => actions.push(Action::Send(Packet::Pingresp)),
-            Packet::Pingresp => self.ping_sent = None,
+            Packet::Pingreq => match self.config.role {
+                SessionRole::Server => actions.push(Action::Send(Packet::Pingresp)),
+                _ => actions.push(Action::Close(CloseReason::ProtocolError)),
+            },
+            Packet::Pingresp => match self.config.role {
+                SessionRole::Client => self.ping_sent = None,
+                _ => actions.push(Action::Close(CloseReason::ProtocolError)),
+            },
+            // CONNECT is valid only as the first client packet (handled before the session);
+            // a second CONNECT or a CONNACK after handshake is a protocol error in both roles.
+            Packet::Connect(_) | Packet::Connack(_) => {
+                actions.push(Action::Close(CloseReason::ProtocolError));
+            }
+            // Subscription acknowledgements flow only from server to client.
+            Packet::Suback(_) | Packet::Unsuback(_)
+                if matches!(self.config.role, SessionRole::Server) =>
+            {
+                actions.push(Action::Close(CloseReason::ProtocolError));
+            }
+            // Subscribe requests flow only from client to server.
+            Packet::Subscribe(_) | Packet::Unsubscribe(_)
+                if matches!(self.config.role, SessionRole::Client) =>
+            {
+                actions.push(Action::Close(CloseReason::ProtocolError));
+            }
             _ => { /* Upper layers handle SUBACK/CONNACK, etc. */ }
         }
         actions

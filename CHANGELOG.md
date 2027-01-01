@@ -189,6 +189,10 @@ This is the first release candidate; no public release tag has been created.
 - Send MQTT 5 DISCONNECT before closing on session-level close actions (protocol error,
   keep-alive timeout, receive maximum exceeded, outbound quota full) instead of a silent
   EOF, matching Mosquitto for invalid Topic Alias closes.
+- Close connections when a server receives a second CONNECT or server-only packets
+  (CONNACK, SUBACK, UNSUBACK, PINGRESP), and when a client receives client-only packets
+  (CONNECT, CONNACK, PINGREQ, SUBSCRIBE, UNSUBSCRIBE) instead of silently ignoring them;
+  MQTT 5 sends DISCONNECT `ProtocolError` before closing.
 - Validate MQTT 5 properties in Rust `Client::publish_properties` before enqueueing:
   reject server-only Subscription Identifiers, disallowed property IDs or values, and
   wildcard Response Topics locally with `ClientError::Proto`.

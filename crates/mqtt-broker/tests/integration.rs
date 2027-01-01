@@ -10,6 +10,9 @@ mod websocket;
 #[path = "integration/aliases.rs"]
 mod aliases;
 
+#[path = "integration/protocol.rs"]
+mod protocol;
+
 #[path = "integration/authentication/mod.rs"]
 mod authentication;
 
