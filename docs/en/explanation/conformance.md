@@ -22,6 +22,7 @@ status: new
 | PUBREL/SUBSCRIBE/UNSUBSCRIBE fixed-header low bits must be 0010 | `invalid_flags_rejected` | Covered |
 | Required-zero flags and complete packet-body consumption in all three versions | `zero_required_flags_are_enforced`, `packet_bodies_must_be_completely_consumed_in_every_version` | Independent wire vectors |
 | Malformed MQTT 5 frames receive DISCONNECT reason before close | `malformed_packet_receives_disconnect_before_close` | Covered; uses `CodecError::v5_reason` mapping before closing the connection |
+| Session-level MQTT 5 closes send DISCONNECT reason | `topic_alias_unknown_empty_topic_closes`, `topic_alias_exceeds_max_closes` | Covered; `CloseReason` maps to DISCONNECT `ProtocolError`, `KeepAliveTimeout`, `ReceiveMaximumExceeded`, or `QuotaExceeded` before close |
 | PUBLISH QoS=3 closes; QoS 0 forbids packet ID | `qos_bits` rejects from_bits=3; codec enforces IDs | Covered |
 | Two-byte string length, strict UTF-8, binary exemption | `topic_name_rejects_wildcards`, `properties_duplicate_rejected`, `validate.rs` | Covered |
 | Independent receive and complete outbound Maximum Packet Size enforcement | `packet_too_large_rejected`, `writer_allows_exact_fit_and_rejects_one_byte_over_atomically`, `outbound_default_does_not_inherit_receive_limit` | Inbound and outbound covered |
