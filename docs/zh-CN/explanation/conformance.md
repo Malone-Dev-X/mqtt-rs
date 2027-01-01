@@ -126,6 +126,7 @@ status: new
 | 首次增强认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/enhanced_auth/` 和 `mqtt-client/src/engine/tests/authentication/` 覆盖零轮／多轮数据、最终证明、回调前方法／原因码／顺序拒绝、固定期限、取消、并发交换、重连，以及接管前按客户端上限检查完整 AUTH／CONNACK 长度 | 本地 TCP 及 Rust broker／client 往返已覆盖。失败保留旧连接、Session 和客户端排队发布。`interop_auth` 已通过 Mosquitto 2.0.18 `mirror` 验证。Python 客户端通过 `set_enhanced_auth` 配置回调。 |
 | 已建立连接的重认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/authentication/`：成功 CONNACK 回显 CONNECT 的认证方法，未提供时省略；每轮 AUTH 必须携带原认证方法；客户端 Success、游离 Continue 和重复发起在调用认证器前拒绝；覆盖多轮成功、拒绝、普通报文流转和重连重置 | 仅本地 TCP。Rust 和 Python 客户端通过 `reauthenticate` 发起交换，`auth_challenge` 通过 `AuthReply` 返回挑战或最终数据。协议错误发送 DISCONNECT 0x82，策略拒绝发送 0x87。 |
 | 不允许属性逐消息拒绝（§3.1.5） | `disallowed_property_on_publish_rejected`（PUBLISH 带 SessionExpiryInterval→`PropertyNotAllowed`）+ `validate_packet_properties`（12 组 OASIS 允许集，A27） | 已覆盖 |
+| Response Topic 属性拒绝通配符 | `property_value_ranges_are_validated`、`response_topic_wildcards_rejected_on_decode` | 已覆盖；`+` 与 `#` 按畸形属性拒绝 |
 | 客户端 PUBLISH 携带仅限服务端的 Subscription Identifier | `client_publish_with_subscription_identifier_is_protocol_error` | 已覆盖；MQTT 5 返回 DISCONNECT 0x82、关闭连接且不路由、不保存保留消息 |
 | Payload Format Indicator 值>1 拒绝 | `payload_format_indicator_gt_1_rejected`（decode PFI>1→Malformed，OASIS §3.2.4.4） | 已覆盖 |
 

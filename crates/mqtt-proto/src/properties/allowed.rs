@@ -72,7 +72,8 @@ const WILL_ALLOWED: &[PropertyId] = &[
     PropertyId::UserProperty,
 ];
 
-/// Validate context-free MQTT 5 property value ranges.
+/// Validate context-free MQTT 5 property values, including numeric/boolean
+/// ranges and Response Topic wildcard rejection.
 ///
 /// Packet-specific allowed sets are checked by [`validate_packet_properties`];
 /// these rules hold wherever the property appears.
@@ -84,6 +85,9 @@ pub fn validate_property_values(props: &Properties) -> Result<(), ProtoError> {
             Property::MaximumPacketSize(0) => PropertyId::MaximumPacketSize,
             Property::TopicAlias(0) => PropertyId::TopicAlias,
             Property::SubscriptionIdentifier(0) => PropertyId::SubscriptionIdentifier,
+            Property::ResponseTopic(topic) if topic.contains('+') || topic.contains('#') => {
+                PropertyId::ResponseTopic
+            }
             _ => continue,
         };
         return Err(ProtoError::MalformedProperty(id));

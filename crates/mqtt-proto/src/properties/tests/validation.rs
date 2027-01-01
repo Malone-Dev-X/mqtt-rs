@@ -97,6 +97,14 @@ fn property_value_ranges_are_validated() {
             Property::SubscriptionIdentifier(0),
             PropertyId::SubscriptionIdentifier,
         ),
+        (
+            Property::ResponseTopic("bad/#".into()),
+            PropertyId::ResponseTopic,
+        ),
+        (
+            Property::ResponseTopic("bad/+".into()),
+            PropertyId::ResponseTopic,
+        ),
     ];
     for (property, id) in invalid {
         let mut props = Properties::new();
@@ -113,5 +121,8 @@ fn property_value_ranges_are_validated() {
     valid.insert(Property::MaximumPacketSize(1)).unwrap();
     valid.insert(Property::TopicAlias(1)).unwrap();
     valid.insert(Property::SubscriptionIdentifier(1)).unwrap();
+    valid
+        .insert(Property::ResponseTopic("response/topic".into()))
+        .unwrap();
     assert!(validate_property_values(&valid).is_ok());
 }
