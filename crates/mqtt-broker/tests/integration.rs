@@ -2737,6 +2737,65 @@ async fn reserved_sys_will_is_not_published() {
     );
 }
 
+/// A client PUBLISH carrying server-only Subscription Identifier is a protocol error.
+#[tokio::test]
+async fn client_publish_with_subscription_identifier_is_protocol_error() {
+    let addr = spawn_broker().await;
+    let (mut sub_read, mut sub_write) = connect_client_v5(&addr, "subid_prop_sub").await;
+    sub_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("prop/subid").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match sub_read.next().await.unwrap().unwrap() {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries[0].reason, ReasonCode::GrantedQoS1);
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+
+    let (mut pub_read, mut pub_write) = connect_client_v5(&addr, "subid_prop_pub").await;
+    let mut props = Properties::new();
+    props.insert(Property::SubscriptionIdentifier(99)).unwrap();
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("prop/subid").unwrap(),
+            packet_id: Some(PacketId(2)),
+            qos: QoS::AtLeastOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"spoof"),
+            props,
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Disconnect(disconnect) => {
+            assert_eq!(disconnect.reason, ReasonCode::ProtocolError);
+        }
+        other => panic!("expected DISCONNECT ProtocolError, got {other:?}"),
+    }
+    let eof = tokio::time::timeout(Duration::from_secs(2), pub_read.next())
+        .await
+        .unwrap();
+    assert!(
+        eof.is_none() || matches!(eof, Some(Err(_))),
+        "protocol error must close the publishing connection, got {eof:?}"
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), sub_read.next())
+            .await
+            .is_err(),
+        "protocol-error PUBLISH must not reach subscribers"
+    );
+}
+
 /// v5 client: CONNECT, read CONNACK, return both halves.
 async fn connect_client_v5(
     addr: &str,

@@ -220,6 +220,27 @@ def mqtt5_features(port):
         except Empty:
             pass
 
+    # Client PUBLISH cannot spoof server-only Subscription Identifier properties.
+    with peer(port, 'mqtt', 'subid-prop-sub', protocol=mqtt.MQTTv5) as (subscriber, events, _):
+        subscriber.subscribe('live/subid-prop', qos=1)
+        if expect_suback(events) != [1]:
+            raise AssertionError('subid property subscription denied')
+        with peer(port, 'mqtt', 'subid-prop-pub', protocol=mqtt.MQTTv5) as (publisher, _, _):
+            props = mqtt.Properties(mqtt.PacketTypes.PUBLISH)
+            props.SubscriptionIdentifier = [99]
+            sent = publisher.publish('live/subid-prop', b'spoof', qos=0, properties=props)
+            sent.wait_for_publish(timeout=5)
+        deadline = time.monotonic() + 0.4
+        while time.monotonic() < deadline:
+            try:
+                item = events.get(timeout=0.05)
+            except Empty:
+                continue
+            if isinstance(item, list):
+                continue
+            if getattr(item.properties, 'SubscriptionIdentifier', None) == [99]:
+                raise AssertionError(f'client-supplied Subscription Identifier forwarded: {item!r}')
+
     # Retain Handling 2 suppresses retained delivery on subscribe.
     with peer(port, 'mqtt', 'rhwriter', protocol=mqtt.MQTTv5) as (writer, _, _):
         publish(writer, 'live/rh', b'ret', retain=True)

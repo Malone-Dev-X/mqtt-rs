@@ -175,6 +175,9 @@ This is the first release candidate; no public release tag has been created.
   routing, or retained storage: MQTT 5 returns PUBACK/PUBREC `NotAuthorized`, MQTT 3
   completes the acknowledgement handshake without delivery, and broker `$SYS` metrics
   remain authentic.
+- Reject client PUBLISH packets carrying server-only Subscription Identifier properties
+  as MQTT 5 protocol errors (DISCONNECT 0x82) before session, routing, or retained
+  storage, preventing spoofed subscription identifiers from reaching subscribers.
 - Clear shared-group round-robin cursors when the last member leaves or a session ends,
   preventing unbounded router memory growth under subscription churn; skip the cursor
   lock for normal fanout and sticky routing.
