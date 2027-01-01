@@ -116,39 +116,57 @@ impl ActorState<'_> {
         if crate::sys_topic::is_reserved_topic(publish.topic.as_str()) {
             // `$SYS` is broker-owned: acknowledge rejection without touching session
             // exchanges, retained storage, or routing.
-            let reason = if self.version == ProtocolVersion::V5 {
-                ReasonCode::NotAuthorized
-            } else {
-                ReasonCode::Success
-            };
-            match (publish.qos, publish.packet_id) {
-                (mqtt_proto::QoS::AtLeastOnce, Some(packet_id)) => {
-                    send_packet(
-                        write,
-                        Packet::Puback(mqtt_proto::packet::Puback {
-                            packet_id,
-                            reason,
-                            props: Properties::new(),
-                        }),
-                    )
-                    .await?;
-                }
-                (mqtt_proto::QoS::ExactlyOnce, Some(packet_id)) => {
-                    send_packet(
-                        write,
-                        Packet::Pubrec(mqtt_proto::packet::Pubrec {
-                            packet_id,
-                            reason,
-                            props: Properties::new(),
-                        }),
-                    )
-                    .await?;
-                }
-                _ => {}
-            }
-            return Ok(());
+            return self.reject_publish(&publish, write).await;
+        }
+        if self.acl.allow_publish_topic(&self.identity, &publish.topic)
+            == crate::auth::AclDecision::Deny
+        {
+            debug!(client_id = %self.client_id, topic = %publish.topic, "publish denied by ACL");
+            return self.reject_publish(&publish, write).await;
         }
         self.handle_session_packet(Event::Inbound(Packet::Publish(publish)), now, write)
             .await
+    }
+
+    async fn reject_publish<W>(
+        &self,
+        publish: &mqtt_proto::packet::Publish,
+        write: &mut FramedWrite<W, MqttCodec>,
+    ) -> Result<(), BrokerError>
+    where
+        W: tokio::io::AsyncWrite + Unpin,
+    {
+        // MQTT 5 reports NotAuthorized; MQTT 3 has no negative PUBLISH acknowledgement.
+        let reason = if self.version == ProtocolVersion::V5 {
+            ReasonCode::NotAuthorized
+        } else {
+            ReasonCode::Success
+        };
+        match (publish.qos, publish.packet_id) {
+            (mqtt_proto::QoS::AtLeastOnce, Some(packet_id)) => {
+                send_packet(
+                    write,
+                    Packet::Puback(mqtt_proto::packet::Puback {
+                        packet_id,
+                        reason,
+                        props: Properties::new(),
+                    }),
+                )
+                .await?;
+            }
+            (mqtt_proto::QoS::ExactlyOnce, Some(packet_id)) => {
+                send_packet(
+                    write,
+                    Packet::Pubrec(mqtt_proto::packet::Pubrec {
+                        packet_id,
+                        reason,
+                        props: Properties::new(),
+                    }),
+                )
+                .await?;
+            }
+            _ => {}
+        }
+        Ok(())
     }
 }
