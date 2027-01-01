@@ -2465,6 +2465,278 @@ async fn sys_topic_subscribable_and_delivers_metrics() {
     );
 }
 
+/// Client publications to broker-owned `$SYS` topics are rejected without side effects.
+#[tokio::test]
+async fn reserved_sys_publish_rejected_without_delivery_or_retention() {
+    let addr = spawn_broker().await;
+    let (mut sub_read, mut sub_write) = connect_client_v5(&addr, "sys_guard_sub").await;
+    sub_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("$SYS/guard/#").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match sub_read.next().await.unwrap().unwrap() {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries[0].reason, ReasonCode::GrantedQoS1);
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+
+    let (mut pub_read, mut pub_write) = connect_client_v5(&addr, "sys_guard_pub").await;
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("$SYS/guard/value").unwrap(),
+            packet_id: Some(PacketId(2)),
+            qos: QoS::AtLeastOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"spoof"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Puback(ack) => {
+            assert_eq!(ack.packet_id, PacketId(2));
+            assert_eq!(ack.reason, ReasonCode::NotAuthorized);
+        }
+        other => panic!("expected PUBACK, got {other:?}"),
+    }
+
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("$SYS/guard/retained").unwrap(),
+            packet_id: Some(PacketId(3)),
+            qos: QoS::AtLeastOnce,
+            dup: false,
+            retain: true,
+            payload: Bytes::from_static(b"spoof"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Puback(ack) => {
+            assert_eq!(ack.packet_id, PacketId(3));
+            assert_eq!(ack.reason, ReasonCode::NotAuthorized);
+        }
+        other => panic!("expected PUBACK, got {other:?}"),
+    }
+
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("$SYS/guard/qos2").unwrap(),
+            packet_id: Some(PacketId(4)),
+            qos: QoS::ExactlyOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"spoof"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Pubrec(rec) => {
+            assert_eq!(rec.packet_id, PacketId(4));
+            assert_eq!(rec.reason, ReasonCode::NotAuthorized);
+        }
+        other => panic!("expected PUBREC, got {other:?}"),
+    }
+
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("ordinary/ok").unwrap(),
+            packet_id: Some(PacketId(5)),
+            qos: QoS::AtLeastOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"ok"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Puback(ack) => {
+            assert_eq!(ack.packet_id, PacketId(5));
+            assert_eq!(ack.reason, ReasonCode::Success);
+        }
+        other => panic!("expected PUBACK, got {other:?}"),
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), sub_read.next())
+            .await
+            .is_err(),
+        "reserved $SYS publish must not reach subscribers"
+    );
+
+    let (mut retained_read, mut retained_write) =
+        connect_client_v5(&addr, "sys_guard_retained_sub").await;
+    retained_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("$SYS/guard/retained").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match retained_read.next().await.unwrap().unwrap() {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries[0].reason, ReasonCode::GrantedQoS1);
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), retained_read.next())
+            .await
+            .is_err(),
+        "rejected $SYS retained publish must not be stored"
+    );
+}
+
+/// MQTT 3 clients acknowledge `$SYS` publications without delivery.
+#[tokio::test]
+async fn reserved_sys_publish_v3_acknowledges_without_delivery() {
+    let addr = spawn_broker().await;
+    let (mut sub_read, mut sub_write) = connect_client(&addr, "sys_v3_sub").await;
+    let _ = sub_read.next().await.unwrap().unwrap(); // CONNACK
+    sub_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("$SYS/legacy/#").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let _ = sub_read.next().await.unwrap().unwrap(); // SUBACK
+
+    let (mut pub_read, mut pub_write) = connect_client(&addr, "sys_v3_pub").await;
+    let _ = pub_read.next().await.unwrap().unwrap(); // CONNACK
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("$SYS/legacy/q1").unwrap(),
+            packet_id: Some(PacketId(2)),
+            qos: QoS::AtLeastOnce,
+            dup: false,
+            retain: true,
+            payload: Bytes::from_static(b"spoof"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Puback(ack) => assert_eq!(ack.packet_id, PacketId(2)),
+        other => panic!("expected PUBACK, got {other:?}"),
+    }
+
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("$SYS/legacy/q2").unwrap(),
+            packet_id: Some(PacketId(3)),
+            qos: QoS::ExactlyOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"spoof"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Pubrec(rec) => assert_eq!(rec.packet_id, PacketId(3)),
+        other => panic!("expected PUBREC, got {other:?}"),
+    }
+    pub_write
+        .send(Packet::Pubrel(Pubrel {
+            packet_id: PacketId(3),
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Pubcomp(comp) => assert_eq!(comp.packet_id, PacketId(3)),
+        other => panic!("expected PUBCOMP, got {other:?}"),
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), sub_read.next())
+            .await
+            .is_err(),
+        "MQTT 3 $SYS publish must not reach subscribers"
+    );
+}
+
+/// A Will targeting `$SYS` is suppressed instead of spoofing broker metrics.
+#[tokio::test]
+async fn reserved_sys_will_is_not_published() {
+    let addr = spawn_broker().await;
+    let (mut sub_read, mut sub_write) = connect_client_v5(&addr, "sys_will_sub").await;
+    sub_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("$SYS/will/#").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match sub_read.next().await.unwrap().unwrap() {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries[0].reason, ReasonCode::GrantedQoS1);
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+
+    let stream = TcpStream::connect(&addr).await.unwrap();
+    let (rd, wr) = stream.into_split();
+    let mut write = FramedWrite::new(wr, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    write
+        .send(Packet::Connect(Connect {
+            protocol_version: ProtocolVersion::V5,
+            client_id: "sys_will_client".into(),
+            clean_start: true,
+            keep_alive: 60,
+            username: None,
+            password: None,
+            will: Some(LastWill::new(
+                TopicName::new("$SYS/will/spoof").unwrap(),
+                Bytes::from_static(b"gone"),
+                QoS::AtLeastOnce,
+            )),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let mut read = FramedRead::new(rd, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    match read.next().await.unwrap().unwrap() {
+        Packet::Connack(Connack {
+            reason: ReasonCode::Success,
+            ..
+        }) => {}
+        other => panic!("expected CONNACK Success, got {other:?}"),
+    }
+    drop(write);
+    drop(read);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(300), sub_read.next())
+            .await
+            .is_err(),
+        "Will targeting $SYS must not be delivered"
+    );
+}
+
 /// v5 client: CONNECT, read CONNACK, return both halves.
 async fn connect_client_v5(
     addr: &str,

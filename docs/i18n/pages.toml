@@ -81,8 +81,8 @@ title_en = "$SYS Topics"
 title_zh = "$SYS 系统主题"
 section = "guides"
 group = "core"
-source_sha256 = "e7912685a40ff9002d28fff5370a4601c50940f5dd393569320e502aa8ad4caa"
-translation_sha256 = "bd07b53462b0c5ef9e344d4918900f7b6cd043d8e3954d7c2c6fb307df66001f"
+source_sha256 = "6f92497d8c0f66a9b01b9c9b83a0d7d3037bc72a2c92b7300a8c1bbc0771a483"
+translation_sha256 = "f996c93cc29bbe3eea83df488b78225c7140482d8cfa3f714dd83912842f01ab"
 
 [[pages]]
 id = "configuration"
@@ -194,8 +194,8 @@ zh-CN = "docs/zh-CN/explanation/conformance.md"
 title_en = "Protocol Conformance"
 title_zh = "协议合规"
 section = "explanation"
-source_sha256 = "bfa8c4dcae50910572ea7e2f30d82c693a3bbd87a9c2a1baeac32dded9f12e5e"
-translation_sha256 = "7e69b103bf5bfa5ef90825dffa22cefeff522b9cc523a0e21f649cd181613c45"
+source_sha256 = "c8560787ac9c0b2cd67971e4664137846042574b74b32edaa10fda924c91ee72"
+translation_sha256 = "6f9bc422676b2b365e87c6f1131096d86816245557a1deafa766b75e1da19fa1"
 
 [[pages]]
 id = "security-posture"
@@ -214,8 +214,8 @@ zh-CN = "docs/zh-CN/explanation/interop.md"
 title_en = "Interoperability"
 title_zh = "互操作"
 section = "explanation"
-source_sha256 = "d1f666e05b3d7b90de3ac093d43515180f652159b4f962108f3a153cdb29a57f"
-translation_sha256 = "6daf62744aa306926bfe5066167236aca6ead753f2fa576e5e7ff5e5f66d54fd"
+source_sha256 = "09468be2b72fd9b33d8ec08091e3347985588c7e692f742d4547fff1bb40f5c4"
+translation_sha256 = "53f0e91bce9162615df7d81f01dc19f5db366f1531f65dbc21ef12845270b3ce"
 
 [[pages]]
 id = "comparison"

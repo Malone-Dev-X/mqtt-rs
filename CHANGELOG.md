@@ -171,6 +171,10 @@ This is the first release candidate; no public release tag has been created.
 - Group normal overlapping recipients by client, generation, No Local and Retain As
   Published so conflicting subscriptions no longer inherit another subscription's
   suppression or RAP flag; add router, broker and differential interop regressions.
+- Reject client PUBLISH and Will messages on broker-owned `$SYS` topics before session,
+  routing, or retained storage: MQTT 5 returns PUBACK/PUBREC `NotAuthorized`, MQTT 3
+  completes the acknowledgement handshake without delivery, and broker `$SYS` metrics
+  remain authentic.
 - Clear shared-group round-robin cursors when the last member leaves or a session ends,
   preventing unbounded router memory growth under subscription churn; skip the cursor
   lock for normal fanout and sticky routing.

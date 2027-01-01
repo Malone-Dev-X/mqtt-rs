@@ -15,6 +15,11 @@ use tokio::time;
 use crate::broker_shared::BrokerShared;
 use crate::deliver::RoutedPublish;
 
+/// Whether a topic belongs to the broker-owned `$SYS` namespace.
+pub(crate) fn is_reserved_topic(topic: &str) -> bool {
+    topic.starts_with("$SYS")
+}
+
 /// Broker system-topic path constants.
 mod paths {
     /// Current active connections.

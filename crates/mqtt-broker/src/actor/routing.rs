@@ -213,6 +213,9 @@ pub(super) fn prepare_with_acl(
     acl: &Arc<dyn crate::auth::Acl>,
 ) -> Result<Publish, BrokerError> {
     let topic = &delivery.topic;
+    if crate::sys_topic::is_reserved_topic(topic.as_str()) {
+        return Err(BrokerError::AclDenied("reserved system topic"));
+    }
     if acl.allow_publish_topic(identity, topic) == AclDecision::Deny {
         return Err(BrokerError::AclDenied("publish denied"));
     }
