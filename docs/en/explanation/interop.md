@@ -30,6 +30,7 @@ Results cover the scenarios below on local mqtt-rs and Mosquitto brokers. A dash
 | Retain Handling 2 suppresses retained delivery on subscribe | — | — | Pass | `interop_live.py::mqtt5_features` |
 | Shared subscription fans out each message to one group member | — | — | Pass | `interop_live.py::mqtt5_features`, two members |
 | Shared subscription skips retained messages on subscribe | — | — | Pass | `interop_live.py::mqtt5_features` |
+| Overlapping subscriptions keep per-subscription No Local and RAP | — | — | Pass | `interop_live.py::mqtt5_features` |
 | Retained Message Expiry decrements on delivery and expires | — | — | Pass | `interop_live.py::mqtt5_features` |
 
 Local tests also cover topic aliases (`integration/aliases.rs`), shared subscriptions (`test_shared_sub.py`),
@@ -76,7 +77,7 @@ automated CI or public-service execution beyond what is stated.
 | --- | --- | --- | --- |
 | Our broker × paho-python TCP | `examples/interop_paho.py::plain_roundtrip` | Subscribe, publish, receive own subscription at QoS 1 | PASS in WSL |
 | Our broker × paho-python mqtts | `::tls_roundtrip` | CA verification with CERT_REQUIRED and pub/sub | PASS in WSL |
-| Mosquitto 2.x × mqtt-rs × Paho (both directions, all transports) | `examples/interop_live.py` and `examples/interop_matrix.py` in `interop-regression` | QoS 0/1/2, MQTT 3.1/3.1.1/5.0, TCP/TLS/WS/WSS, Will, offline replay, retained deletion, Receive Maximum 1, MQTT 5 rejection 0x87, No Local, Retain As Published, Subscription Identifier, Retain Handling 2, shared subscriptions (including retained suppression), retained Message Expiry | Automated CI on `ubuntu-latest`; locally passed with Mosquitto 2.0.18 + Paho 2.2.0 |
+| Mosquitto 2.x × mqtt-rs × Paho (both directions, all transports) | `examples/interop_live.py` and `examples/interop_matrix.py` in `interop-regression` | QoS 0/1/2, MQTT 3.1/3.1.1/5.0, TCP/TLS/WS/WSS, Will, offline replay, retained deletion, Receive Maximum 1, MQTT 5 rejection 0x87, No Local, Retain As Published, Subscription Identifier, Retain Handling 2, shared subscriptions (including retained suppression), overlapping No Local/RAP options, retained Message Expiry | Automated CI on `ubuntu-latest`; locally passed with Mosquitto 2.0.18 + Paho 2.2.0 |
 | Our broker × mosquitto_pub/sub | `mosquitto_pub` / `_sub` on 18883 | `mosquitto_pub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/hello -m hello-from-mosquitto -q 0`; `mosquitto_sub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/# -q 0 -C 1` received `hello-from-mosquitto` (2026-11-23) | PASS locally, mosquitto 2.1.4 x64 |
 | Rust client and Paho × EMQX Enterprise 6.3.3 / NanoMQ 0.25.7 | `examples/interop_external.py` | Local TCP, 2026-12-14 | EMQX 8/8, NanoMQ 6/8 |
 | Our clients × public brokers | `test_public_broker.py`, `test_public_transport.py` | TCP, TLS, WS, WSS with the Windows wheel | See public matrix |
@@ -110,8 +111,9 @@ MQTT 5 checks included Content Type, Correlation Data and repeated User Properti
 On each broker, five additional TCP checks covered Will delivery and offline QoS 2 replay for all three
 versions, retained deletion and MQTT 5 Receive Maximum 1. MQTT 5 also checks No Local, Retain As Published
 with a Subscription Identifier, Retain Handling 2, shared subscription distribution across two members
-with retained suppression on subscribe, and retained Message Expiry decrement and expiry. The Paho observer waits for the Will before
-publishing offline. MQTT 5 uses a 60-second session expiry. MQTT 3.1 proves recovery by replay without resubscribing.
+with retained suppression on subscribe, overlapping No Local/RAP option isolation, and retained Message
+Expiry decrement and expiry. The Paho observer waits for the Will before publishing offline.
+MQTT 5 uses a 60-second session expiry. MQTT 3.1 proves recovery by replay without resubscribing.
 
 #### Independent TCP checks
 

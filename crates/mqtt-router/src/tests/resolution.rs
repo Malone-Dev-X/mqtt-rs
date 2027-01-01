@@ -12,7 +12,8 @@ fn equal_qos_keeps_first_options_and_duplicate_identifiers_across_buffer_reuse()
         .no_local()
         .subscription_id(7);
     let later = SubscribeOptions::new(QoS::AtLeastOnce)
-        .retain_as_published()
+        .no_local()
+        .retain_handling(1)
         .subscription_id(7);
     let recipient = |options| Recipient {
         client_id: "same".into(),
@@ -192,6 +193,46 @@ fn shared_counters_clear_on_session_cleanup_paths() -> Result<(), Box<dyn std::e
     assert!(router.rr_counters.lock().contains_key(&key));
     router.unsubscribe_generation("old", 7);
     assert!(!router.rr_counters.lock().contains_key(&key));
+    Ok(())
+}
+
+#[test]
+fn conflicting_delivery_options_split_recipients() -> Result<(), Box<dyn std::error::Error>> {
+    let router = Router::new(SharedStrategy::RoundRobin);
+    for (filter, options) in [
+        ("nl/#", SubscribeOptions::new(QoS::AtLeastOnce).no_local()),
+        ("nl/+", SubscribeOptions::new(QoS::AtLeastOnce)),
+        (
+            "rap/#",
+            SubscribeOptions::new(QoS::AtLeastOnce).retain_as_published(),
+        ),
+        ("rap/+", SubscribeOptions::new(QoS::AtLeastOnce)),
+    ] {
+        router.subscribe(SubscribeEntry {
+            client_id: "same".into(),
+            filter: TopicFilter::new(filter)?,
+            options,
+            shared_group: None,
+        });
+    }
+    let no_local = router.recipients(&TopicName::new("nl/x")?);
+    assert_eq!(no_local.len(), 2);
+    assert_eq!(
+        no_local
+            .iter()
+            .filter(|recipient| recipient.options.no_local)
+            .count(),
+        1
+    );
+    let retain_as_published = router.recipients(&TopicName::new("rap/x")?);
+    assert_eq!(retain_as_published.len(), 2);
+    assert_eq!(
+        retain_as_published
+            .iter()
+            .filter(|recipient| recipient.options.retain_as_published)
+            .count(),
+        1
+    );
     Ok(())
 }
 

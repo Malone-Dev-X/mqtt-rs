@@ -1196,7 +1196,7 @@
       "source": "crates/mqtt-router/src/buffers.rs",
       "en": "Reusable matching/recipient buffers for routing without repeated hot-path allocation.",
       "zh-CN": "可复用匹配／接收者缓冲，避免热路径反复分配。",
-      "signature_sha256": "c9b9e9f119e87dc8cd60cdabd737544ea9c89a72e5744c1e264d9b343837f86c",
+      "signature_sha256": "515cf0897d0d783a359ac49c3cc55dee5985054c54ef3aac86fd9185c46cf1e1",
       "source_sha256": "9ec95a3be49a0e7f73062963d37575eaba3f9a260a358ef1b7a8b60d9ec097ba",
       "translation_sha256": "a395bcb124c82c6cc69516c44e85f586244d3d8d29a90993a53d76946e4f8c69"
     },

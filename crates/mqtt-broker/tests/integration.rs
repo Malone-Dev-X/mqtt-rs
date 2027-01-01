@@ -582,6 +582,133 @@ async fn persistent_shared_subscription_is_snapshotted_for_reconnect() {
     }
 }
 
+/// Overlapping subscriptions keep per-subscription No Local semantics.
+#[tokio::test]
+async fn overlapping_no_local_delivers_when_another_subscription_allows_it() {
+    let addr = spawn_broker().await;
+    let (mut read, mut write) = connect_client_v5(&addr, "overlap_nl").await;
+    write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![
+                SubRequest {
+                    filter: TopicFilter::new("overlap/nl/#").unwrap(),
+                    options: SubscribeOptions::new(QoS::AtLeastOnce).no_local(),
+                },
+                SubRequest {
+                    filter: TopicFilter::new("overlap/nl/+").unwrap(),
+                    options: SubscribeOptions::new(QoS::AtLeastOnce),
+                },
+            ],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match read.next().await.unwrap().unwrap() {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries.len(), 2);
+            assert!(
+                entries
+                    .iter()
+                    .all(|entry| entry.reason == ReasonCode::GrantedQoS1)
+            );
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+    write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("overlap/nl/x").unwrap(),
+            packet_id: None,
+            qos: QoS::AtMostOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"self"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let message = tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    match message {
+        Packet::Publish(publish) => assert_eq!(publish.payload.as_ref(), b"self"),
+        other => panic!("expected PUBLISH, got {other:?}"),
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(200), read.next())
+            .await
+            .is_err(),
+        "overlapping No Local subscriptions must not duplicate or suppress the allowed delivery"
+    );
+}
+
+/// Overlapping subscriptions with conflicting RAP deliver each subscription's flag.
+#[tokio::test]
+async fn overlapping_retain_as_published_preserves_both_flags() {
+    let addr = spawn_broker().await;
+    let (mut read, mut write) = connect_client_v5(&addr, "overlap_rap").await;
+    write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![
+                SubRequest {
+                    filter: TopicFilter::new("overlap/rap/#").unwrap(),
+                    options: SubscribeOptions::new(QoS::AtLeastOnce).retain_as_published(),
+                },
+                SubRequest {
+                    filter: TopicFilter::new("overlap/rap/+").unwrap(),
+                    options: SubscribeOptions::new(QoS::AtLeastOnce),
+                },
+            ],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match read.next().await.unwrap().unwrap() {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries.len(), 2);
+            assert!(
+                entries
+                    .iter()
+                    .all(|entry| entry.reason == ReasonCode::GrantedQoS1)
+            );
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+    let (_publisher_read, mut publisher) = connect_client_v5(&addr, "overlap_rap_pub").await;
+    publisher
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("overlap/rap/x").unwrap(),
+            packet_id: None,
+            qos: QoS::AtMostOnce,
+            dup: false,
+            retain: true,
+            payload: Bytes::from_static(b"value"),
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    let mut retains = Vec::new();
+    for _ in 0..2 {
+        let packet = tokio::time::timeout(Duration::from_secs(2), read.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        match packet {
+            Packet::Publish(publish) => {
+                assert_eq!(publish.payload.as_ref(), b"value");
+                retains.push(publish.retain);
+            }
+            other => panic!("expected PUBLISH, got {other:?}"),
+        }
+    }
+    retains.sort_unstable();
+    assert_eq!(retains, [false, true]);
+}
+
 /// Topic Alias: after TopicAliasMaximum advertisement, publish with alias + empty topic;
 /// broker resolves the topic and delivers correctly. All connections use v5 (no Topic Alias in v3).
 #[tokio::test]
