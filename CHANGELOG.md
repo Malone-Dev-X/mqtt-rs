@@ -178,6 +178,9 @@ This is the first release candidate; no public release tag has been created.
 - Reject client PUBLISH packets carrying server-only Subscription Identifier properties
   as MQTT 5 protocol errors (DISCONNECT 0x82) before session, routing, or retained
   storage, preventing spoofed subscription identifiers from reaching subscribers.
+- Discard pre-existing Subscription Identifier properties when constructing live and
+  retained `RoutedPublish` deliveries so stale persisted retained/outbound records
+  cannot forward spoofed identifiers.
 - Reject `ResponseTopic` properties containing `+` or `#` wildcard characters during
   MQTT 5 property validation, matching the Response Topic wire contract on decode.
 - Report ACL-denied PUBLISH packets with MQTT 5 PUBACK/PUBREC `NotAuthorized` while
