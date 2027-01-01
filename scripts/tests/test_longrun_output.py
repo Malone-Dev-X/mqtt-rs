@@ -16,6 +16,13 @@ from longrun_support.common import output
 from process_test_support import running
 
 
+def read_pid(path):
+    try:
+        return int(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
 @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux process groups')
 class MetadataCleanup(unittest.TestCase):
     def test_success_reclaims_metadata_descendants(self):
@@ -49,7 +56,7 @@ class MetadataCleanup(unittest.TestCase):
             def capture(child, *args, **kwargs):
                 if mode == 'interrupted':
                     deadline = time.monotonic() + 5
-                    while not pidfile.exists():
+                    while read_pid(pidfile) is None:
                         self.assertLess(time.monotonic(), deadline)
                         time.sleep(0.01)
                     raise KeyboardInterrupt
@@ -64,15 +71,16 @@ class MetadataCleanup(unittest.TestCase):
                         error = KeyboardInterrupt if mode == 'interrupted' else subprocess.TimeoutExpired
                         with self.assertRaises(error):
                             output(command, Path(folder))
-                pid = int(pidfile.read_text())
+                pid = read_pid(pidfile)
+                self.assertIsNotNone(pid)
                 deadline = time.monotonic() + 1
                 while running(pid) and time.monotonic() < deadline:
                     time.sleep(0.01)
                 self.assertFalse(running(pid), 'metadata descendant is still running')
             finally:
                 if pidfile.exists():
-                    pid = int(pidfile.read_text())
-                    if running(pid):
+                    pid = read_pid(pidfile)
+                    if pid is not None and running(pid):
                         os.kill(pid, signal.SIGKILL)
 
 
