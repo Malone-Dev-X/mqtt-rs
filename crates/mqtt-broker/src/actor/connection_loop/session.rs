@@ -39,6 +39,18 @@ impl ActorState<'_> {
         )
         .await?
         {
+            if self.version == ProtocolVersion::V5
+                && let Some(code) = close_reason_code(reason)
+            {
+                let _ = send_packet(
+                    write,
+                    Packet::Disconnect(mqtt_proto::Disconnect {
+                        reason: code,
+                        props: Properties::new(),
+                    }),
+                )
+                .await;
+            }
             self.end = reason.into();
             self.closed = true;
         }
@@ -79,5 +91,16 @@ impl ActorState<'_> {
     {
         let now = Instant::now();
         self.handle_session_packet(Event::Tick, now, write).await
+    }
+}
+
+fn close_reason_code(reason: CloseReason) -> Option<ReasonCode> {
+    match reason {
+        CloseReason::Normal => None,
+        CloseReason::KeepAliveTimeout => Some(ReasonCode::KeepAliveTimeout),
+        CloseReason::ProtocolError => Some(ReasonCode::ProtocolError),
+        CloseReason::ReceiveMaximumExceeded => Some(ReasonCode::ReceiveMaximumExceeded),
+        CloseReason::OutboundQueueFull => Some(ReasonCode::QuotaExceeded),
+        _ => Some(ReasonCode::UnspecifiedError),
     }
 }

@@ -186,6 +186,9 @@ This is the first release candidate; no public release tag has been created.
   sub-second processing delays and match Mosquitto's preserved intervals.
 - Send MQTT 5 DISCONNECT with the mapped `CodecError::v5_reason()` before closing on
   malformed inbound frames instead of closing silently; PacketTooLarge retains 0x95.
+- Send MQTT 5 DISCONNECT before closing on session-level close actions (protocol error,
+  keep-alive timeout, receive maximum exceeded, outbound quota full) instead of a silent
+  EOF, matching Mosquitto for invalid Topic Alias closes.
 - Validate MQTT 5 properties in Rust `Client::publish_properties` before enqueueing:
   reject server-only Subscription Identifiers, disallowed property IDs or values, and
   wildcard Response Topics locally with `ClientError::Proto`.

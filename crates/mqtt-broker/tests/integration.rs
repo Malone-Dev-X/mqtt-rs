@@ -835,7 +835,18 @@ async fn topic_alias_unknown_empty_topic_closes() {
         }))
         .await
         .unwrap();
-    // Expect broker to close (read EOF).
+    // Expect DISCONNECT ProtocolError then close.
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Disconnect(disconnect) => {
+            assert_eq!(disconnect.reason, ReasonCode::ProtocolError);
+        }
+        other => panic!("expected DISCONNECT ProtocolError, got {other:?}"),
+    }
     let eof = tokio::time::timeout(Duration::from_secs(2), read.next())
         .await
         .unwrap();
@@ -872,6 +883,17 @@ async fn topic_alias_exceeds_max_closes() {
         }))
         .await
         .unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Disconnect(disconnect) => {
+            assert_eq!(disconnect.reason, ReasonCode::ProtocolError);
+        }
+        other => panic!("expected DISCONNECT ProtocolError, got {other:?}"),
+    }
     let eof = tokio::time::timeout(Duration::from_secs(2), read.next())
         .await
         .unwrap();
