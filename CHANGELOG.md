@@ -186,6 +186,9 @@ This is the first release candidate; no public release tag has been created.
   sub-second processing delays and match Mosquitto's preserved intervals.
 - Send MQTT 5 DISCONNECT with the mapped `CodecError::v5_reason()` before closing on
   malformed inbound frames instead of closing silently; PacketTooLarge retains 0x95.
+- Validate MQTT 5 properties in Rust `Client::publish_properties` before enqueueing:
+  reject server-only Subscription Identifiers, disallowed property IDs or values, and
+  wildcard Response Topics locally with `ClientError::Proto`.
 - Reject `ResponseTopic` properties containing `+` or `#` wildcard characters during
   MQTT 5 property validation, matching the Response Topic wire contract on decode.
 - Report ACL-denied PUBLISH packets with MQTT 5 PUBACK/PUBREC `NotAuthorized` while
