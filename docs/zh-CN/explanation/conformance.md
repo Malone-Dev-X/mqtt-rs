@@ -130,6 +130,7 @@ status: new
 | 已建立连接的重认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/authentication/`：成功 CONNACK 回显 CONNECT 的认证方法，未提供时省略；每轮 AUTH 必须携带原认证方法；客户端 Success、游离 Continue 和重复发起在调用认证器前拒绝；覆盖多轮成功、拒绝、普通报文流转和重连重置 | 仅本地 TCP。Rust 和 Python 客户端通过 `reauthenticate` 发起交换，`auth_challenge` 通过 `AuthReply` 返回挑战或最终数据。协议错误发送 DISCONNECT 0x82，策略拒绝发送 0x87。 |
 | 不允许属性逐消息拒绝（§3.1.5） | `disallowed_property_on_publish_rejected`（PUBLISH 带 SessionExpiryInterval→`PropertyNotAllowed`）+ `validate_packet_properties`（12 组 OASIS 允许集，A27） | 已覆盖 |
 | Response Topic 属性拒绝通配符 | `property_value_ranges_are_validated`、`response_topic_wildcards_rejected_on_decode` | 已覆盖；`+` 与 `#` 按畸形属性拒绝 |
+| 客户端本地校验出站 PUBLISH 属性 | `invalid_publish_properties_never_reach_peer` | 已覆盖；仅限服务端的 Subscription Identifier、非法属性 ID／值及通配 Response Topic 在发包前拒绝 |
 | 客户端 PUBLISH 携带仅限服务端的 Subscription Identifier | `client_publish_with_subscription_identifier_is_protocol_error` | 已覆盖；MQTT 5 返回 DISCONNECT 0x82、关闭连接且不路由、不保存保留消息 |
 | Payload Format Indicator 值>1 拒绝 | `payload_format_indicator_gt_1_rejected`（decode PFI>1→Malformed，OASIS §3.2.4.4） | 已覆盖 |
 

@@ -27,6 +27,37 @@ async fn v5_disconnect_preserves_reason_before_eof() {
 }
 
 #[tokio::test]
+async fn invalid_publish_properties_never_reach_peer() {
+    let (client, mut peer, _events) = connected_peer(ProtocolVersion::V5).await;
+    for property in [
+        Property::SubscriptionIdentifier(9),
+        Property::SessionExpiryInterval(60),
+        Property::TopicAlias(0),
+        Property::ResponseTopic("bad/#".into()),
+        Property::MaximumQoS(2),
+    ] {
+        let mut props = Properties::new();
+        props.insert(property).unwrap();
+        let result = timeout(
+            Duration::from_secs(1),
+            client.publish_properties(
+                "events/outbound",
+                b"payload",
+                QoS::AtLeastOnce,
+                false,
+                props,
+            ),
+        )
+        .await;
+        assert!(
+            matches!(result, Ok(Err(ClientError::Proto(_)))),
+            "invalid publish property must fail locally: {result:?}"
+        );
+    }
+    publish(&client, &mut peer, QoS::AtLeastOnce).await;
+}
+
+#[tokio::test]
 async fn v5_invalid_subscription_options_never_reach_peer() {
     let (client, mut peer, _events) = connected_peer(ProtocolVersion::V5).await;
     let options = mqtt_proto::SubscribeOptions::new(QoS::AtMostOnce);

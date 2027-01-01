@@ -17,6 +17,38 @@ use crate::config::ClientConfig;
 use crate::error::ClientError;
 use crate::event::PublishResult;
 
+fn validate_publish_properties(
+    topic: &TopicName,
+    payload: &bytes::Bytes,
+    qos: QoS,
+    retain: bool,
+    props: &Properties,
+) -> Result<(), ClientError> {
+    if props.is_empty() {
+        return Ok(());
+    }
+    if props
+        .get(mqtt_proto::PropertyId::SubscriptionIdentifier)
+        .is_some()
+    {
+        return Err(ClientError::Proto(
+            mqtt_proto::ProtoError::PropertyNotAllowed(
+                mqtt_proto::PropertyId::SubscriptionIdentifier,
+            ),
+        ));
+    }
+    let packet = mqtt_proto::Packet::Publish(mqtt_proto::packet::Publish {
+        topic: topic.clone(),
+        packet_id: None,
+        qos,
+        dup: false,
+        retain,
+        payload: payload.clone(),
+        props: props.clone(),
+    });
+    mqtt_proto::properties::validate_packet_properties(&packet).map_err(ClientError::Proto)
+}
+
 /// Client handle (Clone); communicates with the engine over a bounded channel.
 #[derive(Clone)]
 pub struct Client {
@@ -107,7 +139,9 @@ impl Client {
     /// Publish a message with MQTT 5 properties.
     ///
     /// # Errors
-    /// See [`Self::publish`]; topic, payload and properties all count toward byte capacity.
+    /// Returns [`ClientError::Proto`] for invalid MQTT 5 properties (including server-only
+    /// Subscription Identifiers, disallowed property IDs, invalid values, or wildcard Response Topics)
+    /// before enqueueing. See [`Self::publish`] for other failure conditions.
     pub async fn publish_properties(
         &self,
         topic: impl Into<String>,
@@ -118,6 +152,7 @@ impl Client {
     ) -> Result<PublishResult, ClientError> {
         let topic = TopicName::new(topic.into()).map_err(ClientError::Proto)?;
         let payload = bytes::Bytes::from(payload.into());
+        validate_publish_properties(&topic, &payload, qos, retain, &props)?;
         let (tx, rx) = oneshot::channel();
         self.send_command(Command::Publish {
             message: Message::new(topic, payload, qos)
