@@ -339,6 +339,39 @@ fn disallowed_property_on_publish_rejected() {
     );
 }
 
+/// Reject wildcard characters in Response Topic properties (MQTT-3.3.2-14).
+#[test]
+fn response_topic_wildcards_rejected_on_decode() {
+    for value in ["bad/#", "bad/+"] {
+        let mut props = Properties::new();
+        props.insert(Property::ResponseTopic(value.into())).unwrap();
+        let p = Packet::Publish(Publish {
+            packet_id: None,
+            dup: false,
+            topic: TopicName::new("t").unwrap(),
+            payload: Bytes::from_static(b"x"),
+            qos: QoS::AtMostOnce,
+            retain: false,
+            props,
+        });
+        let mut buf = BytesMut::new();
+        encode_packet(&p, ProtocolVersion::V5, &mut buf).expect("encode");
+        let mut codec = MqttCodec::with_default_limit(ProtocolVersion::V5);
+        let res = codec.decode(&mut buf);
+        assert!(
+            matches!(
+                res,
+                Err(CodecError::Proto(
+                    mqtt_proto::error::ProtoError::MalformedProperty(
+                        mqtt_proto::properties::PropertyId::ResponseTopic
+                    )
+                ))
+            ),
+            "expected MalformedProperty(ResponseTopic) for {value:?}, got {res:?}"
+        );
+    }
+}
+
 /// Reject Payload Format Indicator > 1 on decode.
 #[test]
 fn payload_format_indicator_gt_1_rejected() {
