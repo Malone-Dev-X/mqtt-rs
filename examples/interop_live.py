@@ -174,6 +174,38 @@ def mqtt5_features(port):
         if not message.retain or getattr(message.properties, 'SubscriptionIdentifier', None) != [42]:
             raise AssertionError((message.retain, message.properties))
 
+    # Overlapping subscriptions keep per-subscription No Local and RAP options.
+    with peer(port, 'mqtt', 'overlap-nl', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('live/overlap-nl/#', options=SubscribeOptions(qos=1, noLocal=True))
+        if expect_suback(events) != [1]:
+            raise AssertionError('overlapping No Local subscription denied')
+        client.subscribe('live/overlap-nl/+', options=SubscribeOptions(qos=1))
+        if expect_suback(events) != [1]:
+            raise AssertionError('overlapping allowed subscription denied')
+        sent = client.publish('live/overlap-nl/x', b'self', qos=1)
+        sent.wait_for_publish(timeout=5)
+        message = events.get(timeout=5)
+        if message.payload != b'self':
+            raise AssertionError(message)
+        try:
+            item = events.get(timeout=0.4)
+            raise AssertionError(f'overlapping No Local delivered unexpected copy: {item!r}')
+        except Empty:
+            pass
+
+    with peer(port, 'mqtt', 'overlap-rap', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('live/overlap-rap/#', options=SubscribeOptions(qos=1, retainAsPublished=True))
+        if expect_suback(events) != [1]:
+            raise AssertionError('RAP overlap subscription denied')
+        client.subscribe('live/overlap-rap/+', options=SubscribeOptions(qos=1))
+        if expect_suback(events) != [1]:
+            raise AssertionError('default overlap subscription denied')
+        with peer(port, 'mqtt', 'overlap-rap-writer', protocol=mqtt.MQTTv5) as (writer, _, _):
+            publish(writer, 'live/overlap-rap/x', b'value', retain=True)
+        messages = [events.get(timeout=5), events.get(timeout=5)]
+        if sorted(message.retain for message in messages) != [False, True]:
+            raise AssertionError([message.retain for message in messages])
+
     # Retain Handling 2 suppresses retained delivery on subscribe.
     with peer(port, 'mqtt', 'rhwriter', protocol=mqtt.MQTTv5) as (writer, _, _):
         publish(writer, 'live/rh', b'ret', retain=True)

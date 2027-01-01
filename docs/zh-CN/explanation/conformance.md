@@ -119,6 +119,7 @@ status: new
 | UNSUBACK 逐条目报告删除结果 | `unsubscribe_reports_removed_and_missing_filters_per_entry`、`no_op_unsubscribe_reports_missing_without_snapshot_commit`、`unsubscribe_repairs_snapshot_filtered_by_acl_restore` | MQTT 5 对已删除过滤器返回 `Success`、不存在返回 `NoSubscriptionExisted`；陈旧快照会被修复，订阅集合一致时跳过提交；MQTT 3 线格式不变 |
 | Subscription Identifier 多匹配多标识 | `from_publish` 注入 `Recipient.sub_ids`（`Trie::client_filters` 聚合，A27） | 已覆盖 |
 | Retain As Published 活投递 | `from_publish` 按订阅 `retain_as_published` 折 retain（v3 恒 0，A27） | 已覆盖 |
+| 重叠订阅 No Local／RAP 选项冲突 | `conflicting_delivery_options_split_recipients`、`overlapping_no_local_delivers_when_another_subscription_allows_it`、`overlapping_retain_as_published_preserves_both_flags` | 已覆盖；冲突选项拆分投递，不再继承其他订阅选项 |
 | Request/Response（Response Topic 透传） | `publish_roundtrip_prop`（Properties 透传 ResponseTopic/CorrelationData，非特殊路径，A27） | 已覆盖 |
 | AUTH 编码 | `auth_data_uses_the_authentication_data_property_without_a_payload`；codec 仅允许 0x00/0x18/0x19 | Authentication Data 为属性而非载荷；角色和顺序由连接 Actor 校验 |
 | 首次增强认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/enhanced_auth/` 和 `mqtt-client/src/engine/tests/authentication/` 覆盖零轮／多轮数据、最终证明、回调前方法／原因码／顺序拒绝、固定期限、取消、并发交换、重连，以及接管前按客户端上限检查完整 AUTH／CONNACK 长度 | 本地 TCP 及 Rust broker／client 往返已覆盖。失败保留旧连接、Session 和客户端排队发布。`interop_auth` 已通过 Mosquitto 2.0.18 `mirror` 验证。Python 客户端通过 `set_enhanced_auth` 配置回调。 |

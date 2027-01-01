@@ -31,10 +31,16 @@ impl Router {
             normal,
             shared,
         } = buf;
-        // Select per shared group; aggregate normal matches by client_id (one delivery, all sub_ids, max QoS).
+        // Select per shared group; aggregate normal matches by client, generation, and
+        // delivery-affecting flags (one delivery, all sub_ids, max QoS within each group).
         for m in matches.drain(..) {
             match m {
-                Match::Normal(r) => match normal.entry((r.client_id.clone(), r.generation)) {
+                Match::Normal(r) => match normal.entry((
+                    r.client_id.clone(),
+                    r.generation,
+                    r.options.no_local,
+                    r.options.retain_as_published,
+                )) {
                     Entry::Occupied(mut entry) => {
                         let existing = entry.get_mut();
                         if r.options.qos > existing.options.qos {

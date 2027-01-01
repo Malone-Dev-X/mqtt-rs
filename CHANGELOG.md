@@ -168,6 +168,9 @@ This is the first release candidate; no public release tag has been created.
 - Skip retained-message delivery when a shared subscription is created while still
   registering the route and snapshotting persistent sessions, matching MQTT 5 and
   Mosquitto; add broker integration and differential interop regressions.
+- Group normal overlapping recipients by client, generation, No Local and Retain As
+  Published so conflicting subscriptions no longer inherit another subscription's
+  suppression or RAP flag; add router, broker and differential interop regressions.
 - Clear shared-group round-robin cursors when the last member leaves or a session ends,
   preventing unbounded router memory growth under subscription churn; skip the cursor
   lock for normal fanout and sticky routing.
