@@ -58,6 +58,30 @@ async fn invalid_publish_properties_never_reach_peer() {
 }
 
 #[tokio::test]
+async fn invalid_will_properties_fail_before_network() {
+    for property in [
+        Property::SubscriptionIdentifier(9),
+        Property::SessionExpiryInterval(60),
+        Property::ResponseTopic("bad/#".into()),
+    ] {
+        let mut will = mqtt_proto::packet::LastWill::new(
+            TopicName::new("events/will").unwrap(),
+            bytes::Bytes::from_static(b"gone"),
+            QoS::AtLeastOnce,
+        );
+        will.props.insert(property).unwrap();
+        let cfg = ClientConfig::new("mqtt://127.0.0.1:1", "invalid-will")
+            .protocol_version(ProtocolVersion::V5)
+            .set_will(will);
+        let result = Client::connect(cfg).await;
+        assert!(
+            matches!(result, Err(ClientError::Proto(_))),
+            "invalid Will property must fail locally"
+        );
+    }
+}
+
+#[tokio::test]
 async fn v5_invalid_subscription_options_never_reach_peer() {
     let (client, mut peer, _events) = connected_peer(ProtocolVersion::V5).await;
     let options = mqtt_proto::SubscribeOptions::new(QoS::AtMostOnce);

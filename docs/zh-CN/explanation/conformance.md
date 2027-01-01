@@ -131,6 +131,7 @@ status: new
 | 不允许属性逐消息拒绝（§3.1.5） | `disallowed_property_on_publish_rejected`（PUBLISH 带 SessionExpiryInterval→`PropertyNotAllowed`）+ `validate_packet_properties`（12 组 OASIS 允许集，A27） | 已覆盖 |
 | Response Topic 属性拒绝通配符 | `property_value_ranges_are_validated`、`response_topic_wildcards_rejected_on_decode` | 已覆盖；`+` 与 `#` 按畸形属性拒绝 |
 | 客户端本地校验出站 PUBLISH 属性 | `invalid_publish_properties_never_reach_peer` | 已覆盖；仅限服务端的 Subscription Identifier、非法属性 ID／值及通配 Response Topic 在发包前拒绝 |
+| 客户端本地校验出站 Will 属性 | `invalid_will_properties_fail_before_network` | 已覆盖；非法 Will 属性 ID／值在连接网络前拒绝 |
 | 客户端 PUBLISH 携带仅限服务端的 Subscription Identifier | `client_publish_with_subscription_identifier_is_protocol_error` | 已覆盖；MQTT 5 返回 DISCONNECT 0x82、关闭连接且不路由、不保存保留消息 |
 | Payload Format Indicator 值>1 拒绝 | `payload_format_indicator_gt_1_rejected`（decode PFI>1→Malformed，OASIS §3.2.4.4） | 已覆盖 |
 
