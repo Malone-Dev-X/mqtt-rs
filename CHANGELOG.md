@@ -181,6 +181,9 @@ This is the first release candidate; no public release tag has been created.
 - Discard pre-existing Subscription Identifier properties when constructing live and
   retained `RoutedPublish` deliveries so stale persisted retained/outbound records
   cannot forward spoofed identifiers.
+- Round remaining MQTT 5 Message Expiry intervals up while the deadline is still in
+  the future, so live and immediate retained deliveries do not report expiry 0 after
+  sub-second processing delays and match Mosquitto's preserved intervals.
 - Reject `ResponseTopic` properties containing `+` or `#` wildcard characters during
   MQTT 5 property validation, matching the Response Topic wire contract on decode.
 - Report ACL-denied PUBLISH packets with MQTT 5 PUBACK/PUBREC `NotAuthorized` while

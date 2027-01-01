@@ -192,7 +192,6 @@ async fn queued_live_delivery_carries_and_decrements_message_expiry()
         QoS::AtMostOnce,
     )
     .properties(properties);
-    let started = Instant::now();
     super::super::routing::fanout(
         &shared,
         "publisher",
@@ -203,14 +202,49 @@ async fn queued_live_delivery_carries_and_decrements_message_expiry()
     .await?;
 
     let queued = consumer.recv().await.ok_or("missing queued delivery")?;
-    assert!(queued.expiry.is_some());
-    let publish = queued.into_publish_at(started + Duration::from_secs(10));
+    let expiry = queued.expiry.ok_or("missing queued expiry")?;
+    let publish = queued.into_publish_at(expiry - Duration::from_secs(20));
     assert_eq!(
         publish
             .msg
             .properties
             .get(mqtt_proto::PropertyId::MessageExpiryInterval),
         Some(&Property::MessageExpiryInterval(20))
+    );
+    Ok(())
+}
+
+#[test]
+fn remaining_expiry_rounds_partial_seconds_up() -> Result<(), Box<dyn std::error::Error>> {
+    let mut properties = Properties::new();
+    properties.insert(Property::MessageExpiryInterval(30))?;
+    let now = Instant::now();
+    let remaining = super::super::offline::remaining_properties(
+        &properties,
+        Some(now + Duration::from_millis(1500)),
+        now + Duration::from_millis(1000),
+    );
+    assert_eq!(
+        remaining.get(mqtt_proto::PropertyId::MessageExpiryInterval),
+        Some(&Property::MessageExpiryInterval(1))
+    );
+    let immediate = super::super::offline::remaining_properties(
+        &properties,
+        Some(now + Duration::from_secs(30)),
+        now,
+    );
+    assert_eq!(
+        immediate.get(mqtt_proto::PropertyId::MessageExpiryInterval),
+        Some(&Property::MessageExpiryInterval(30))
+    );
+    let expired = super::super::offline::remaining_properties(
+        &properties,
+        Some(now),
+        now + Duration::from_secs(1),
+    );
+    assert_eq!(
+        expired.get(mqtt_proto::PropertyId::MessageExpiryInterval),
+        Some(&Property::MessageExpiryInterval(0))
     );
     Ok(())
 }
