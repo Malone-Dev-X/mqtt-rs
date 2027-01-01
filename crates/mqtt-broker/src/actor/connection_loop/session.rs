@@ -52,13 +52,12 @@ impl ActorState<'_> {
     ) where
         W: tokio::io::AsyncWrite + Unpin,
     {
-        if matches!(error, mqtt_codec::CodecError::PacketTooLarge { .. })
-            && self.version == ProtocolVersion::V5
-        {
+        if self.version == ProtocolVersion::V5 && !matches!(error, mqtt_codec::CodecError::Io(_)) {
+            let reason = error.v5_reason();
             let _ = send_packet(
                 write,
                 Packet::Disconnect(mqtt_proto::Disconnect {
-                    reason: ReasonCode::PacketTooLarge,
+                    reason,
                     props: Properties::new(),
                 }),
             )

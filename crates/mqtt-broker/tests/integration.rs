@@ -37,6 +37,7 @@ use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::topic::{TopicFilter, TopicName};
 use mqtt_proto::{Packet, ProtocolVersion};
 use mqtt_router::{Router, SharedStrategy};
+use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_util::codec::{FramedRead, FramedWrite};
 
@@ -2793,6 +2794,32 @@ async fn client_publish_with_subscription_identifier_is_protocol_error() {
             .await
             .is_err(),
         "protocol-error PUBLISH must not reach subscribers"
+    );
+}
+
+/// Malformed MQTT 5 frames receive a DISCONNECT reason before the connection closes.
+#[tokio::test]
+async fn malformed_packet_receives_disconnect_before_close() {
+    let addr = spawn_broker().await;
+    let (mut read, mut write) = connect_client_v5(&addr, "malformed-disconnect").await;
+    write.get_mut().write_all(&[0x00, 0x00]).await.unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Disconnect(disconnect) => {
+            assert_eq!(disconnect.reason, ReasonCode::MalformedPacket);
+        }
+        other => panic!("expected DISCONNECT MalformedPacket, got {other:?}"),
+    }
+    let eof = tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap();
+    assert!(
+        eof.is_none() || matches!(eof, Some(Err(_))),
+        "malformed packet connection must close, got {eof:?}"
     );
 }
 

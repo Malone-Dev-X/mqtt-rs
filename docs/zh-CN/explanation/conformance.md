@@ -21,6 +21,7 @@ status: new
 | Remaining Length 4 字节上限、半包、非法序列拒绝 | `malformed_remaining_length_no_panic`（codec 半包/非法 Remaining Length 不 panic）、`invalid_flags_rejected`、`packet_too_large_rejected` | 已覆盖 |
 | 固定头低四位 PUBREL/SUBSCRIBE/UNSUBSCRIBE=0010，违者畸形帧 | `invalid_flags_rejected` | 已覆盖 |
 | 三种版本的固定头零标志与报文体完整消费 | `zero_required_flags_are_enforced`、`packet_bodies_must_be_completely_consumed_in_every_version` | 独立报文向量 |
+| 畸形 MQTT 5 报文关闭前发送 DISCONNECT 原因码 | `malformed_packet_receives_disconnect_before_close` | 已覆盖；关闭连接前按 `CodecError::v5_reason` 映射发送 |
 | PUBLISH QoS=3 → 关闭连接；QoS0 禁 Packet Id | `qos_bits`(proto from_bits=3 拒绝)；QoS0 无 id 由 codec 强制 | 已覆盖 |
 | 字符串双字节长度前缀；UTF-8 严格校验；二进制豁免 | `topic_name_rejects_wildcards`, `properties_duplicate_rejected`；UTF-8 校验于 `validate.rs` | 已覆盖 |
 | 接收与完整出站报文的独立 Maximum Packet Size 上限 | `packet_too_large_rejected`、`writer_allows_exact_fit_and_rejects_one_byte_over_atomically`、`outbound_default_does_not_inherit_receive_limit` | 入站与出站均覆盖 |
