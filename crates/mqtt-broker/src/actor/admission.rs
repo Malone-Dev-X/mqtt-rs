@@ -65,9 +65,9 @@ async fn authorize<'a>(
     }
     // The exchange must finish before acquiring a lease or disturbing an old connection.
     let auth_data = authenticate(shared, connect, read, write, auth).await?;
-    connect
-        .validate_client_id()
-        .map_err(|_| BrokerError::Protocol(BrokerProtocolError::InvalidClientId))?;
+    if connect.validate_client_id().is_err() {
+        return reject(connect, write, ReasonCode::ClientIdNotValid).await;
+    }
     let assigned_client_id = connect.client_id.is_empty();
     let mut identity = Identity {
         principal: connect

@@ -110,7 +110,8 @@ and `delete_will` for durable recovery.
 | Requirement | Test / implementation | Status |
 | --- | --- | --- |
 | Takeover closes old connection (v5 0x8E / v3 close) | `session_takeover_closes_old_connection` | Covered |
-| Server allocates unique IDs for empty client_id (§3.1.3.1, mosquitto anonymous case) | `anonymous_clients_get_unique_ids`: two anonymous clients coexist and route independently | Covered; v3 empty ID + cleanSession=0 still rejected |
+| Empty client_id semantics and server-assigned IDs (§3.1.3.1) | `anonymous_clients_get_unique_ids`, `invalid_connect_client_ids_receive_connack_before_close`, `connect_validate_client_id_paths` | Covered; MQTT 3.1 rejects empty IDs, MQTT 3.1.1 rejects empty IDs without Clean Session with CONNACK `ClientIdNotValid`, and MQTT 5 assigns an Assigned Client Identifier |
+| Unsupported CONNECT protocol levels return CONNACK before close | `unsupported_connect_protocol_level_receives_connack_before_close` | Covered; recognized names (`MQTT`/`MQIsdp`) get the pre-v5 CONNACK `UnsupportedProtocolVersion` (return code 0x01), matching Mosquitto; unknown names close without CONNACK |
 | Server keepalive timeout at 1.5× interval | `server_keepalive_150x_timeout_closes` | Covered |
 | CONNECT starts the server clock; subscription traffic refreshes it; client uses outbound activity and an independent PINGRESP deadline | `silent_connection_expires_without_any_post_connect_packet`, `subscription_traffic_refreshes_the_server_keep_alive_clock`, `engine::tests::heartbeat`, `session::tests::timers` | Covered; missing PINGRESP closes after one Keep Alive interval |
 | All Clean Start / Session Expiry combinations | `check_session_expiry_combo`; `clean_start_and_session_expiry_matrix_matches_registry_state`, `clean_start_and_session_expiry_matrix_matches_redb_state` cover clean_start true/false × expiry absent/0/60/`u32::MAX` | Covered; redb restart retention has separate regression |

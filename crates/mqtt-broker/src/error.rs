@@ -21,6 +21,9 @@ pub enum BrokerProtocolError {
     /// Cannot determine the protocol level of the first frame.
     #[error("unprobeable CONNECT")]
     UnprobeableConnect,
+    /// Recognized CONNECT protocol name with an unsupported protocol level.
+    #[error("unsupported CONNECT protocol version")]
+    UnsupportedProtocolVersion,
     /// First frame is malformed or is not CONNECT.
     #[error("malformed or non-CONNECT first frame")]
     MalformedConnectFrame,

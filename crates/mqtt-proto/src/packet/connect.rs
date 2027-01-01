@@ -152,7 +152,8 @@ impl Connect {
         self
     }
 
-    /// Validate empty client_id semantics (reject empty v3 IDs with cleanSession=0; assign v5 IDs server-side).
+    /// Validate empty client_id semantics (reject empty MQTT 3.1 IDs and empty MQTT 3.1.1 IDs
+    /// without Clean Session; MQTT 5 assigns client IDs server-side).
     /// Called by the server during handshake; the proto layer only exposes constructed packets.
     pub fn validate_client_id(&self) -> Result<(), ProtoError> {
         if self.client_id.is_empty() {
@@ -162,9 +163,7 @@ impl Connect {
                         return Err(ProtoError::ClientIdNotValid);
                     }
                 }
-                crate::ProtocolVersion::V31 => {
-                    // Empty v3.1 client_id: server-generated, as in the 3.1.1 empty-ID path.
-                }
+                crate::ProtocolVersion::V31 => return Err(ProtoError::ClientIdNotValid),
                 crate::ProtocolVersion::V5 => {
                     // v5 permits empty IDs; the server supplies Assigned Client Identifier.
                 }
