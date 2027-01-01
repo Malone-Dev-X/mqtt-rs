@@ -193,6 +193,10 @@ This is the first release candidate; no public release tag has been created.
   (CONNACK, SUBACK, UNSUBACK, PINGRESP), and when a client receives client-only packets
   (CONNECT, CONNACK, PINGREQ, SUBSCRIBE, UNSUBSCRIBE) instead of silently ignoring them;
   MQTT 5 sends DISCONNECT `ProtocolError` before closing.
+- Return CONNACK `ClientIdNotValid` (MQTT 3.1.1 return code 0x02) for empty MQTT 3.1
+  client IDs and empty MQTT 3.1.1 IDs without Clean Session instead of closing during
+  CONNECT decoding; recognized CONNECT protocol names with unsupported levels return
+  the pre-v5 CONNACK `UnsupportedProtocolVersion` (return code 0x01), matching Mosquitto.
 - Validate MQTT 5 properties in Rust `Client::publish_properties` before enqueueing:
   reject server-only Subscription Identifiers, disallowed property IDs or values, and
   wildcard Response Topics locally with `ClientError::Proto`.

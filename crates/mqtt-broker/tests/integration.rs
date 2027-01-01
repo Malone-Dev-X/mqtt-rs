@@ -13,6 +13,9 @@ mod aliases;
 #[path = "integration/protocol.rs"]
 mod protocol;
 
+#[path = "integration/handshake.rs"]
+mod handshake;
+
 #[path = "integration/authentication/mod.rs"]
 mod authentication;
 

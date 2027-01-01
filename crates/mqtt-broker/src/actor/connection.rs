@@ -1,10 +1,13 @@
 //! Connection setup, session recovery, and disconnect orchestration.
 
 use mqtt_codec::MqttCodec;
+use mqtt_proto::packet::Connack;
+use mqtt_proto::properties::Properties;
 use mqtt_proto::reason::ReasonCode;
 use mqtt_proto::{Packet, ProtocolVersion};
 use mqtt_router::RecipientBuffers;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::mpsc;
 use tokio_util::codec::FramedWrite;
 use tracing::{info, instrument};
@@ -19,7 +22,7 @@ use super::persistence::restore_exchanges;
 use super::will::{publish_will, resolve_pending_will, will_delay_interval};
 use crate::auth::{Acl, Authenticator};
 use crate::broker_shared::BrokerShared;
-use crate::error::BrokerError;
+use crate::error::{BrokerError, BrokerProtocolError};
 use crate::metrics;
 use crate::registry::{ConnCmd, ConnectionClose, ConnectionHandle, DeliveryQueue};
 
@@ -44,7 +47,7 @@ pub(super) async fn run_pending(
     acl: Arc<dyn Acl>,
 ) -> Result<(), BrokerError> {
     let (rd, wr) = tokio::io::split(stream);
-    let (mut read, connect) = tokio::select! {
+    let connect_result = tokio::select! {
         biased;
         _ = shared.stopping() => return Ok(()),
         result = read_connect(
@@ -52,7 +55,36 @@ pub(super) async fn run_pending(
             shared.config.connect_timeout,
             &remote,
             shared.config.max_packet_size,
-        ) => result?,
+        ) => result,
+    };
+    let (mut read, connect) = match connect_result {
+        Ok(connected) => connected,
+        Err(error) => {
+            if matches!(
+                error,
+                BrokerError::Protocol(BrokerProtocolError::UnsupportedProtocolVersion)
+            ) {
+                // Protocol level could not select a dialect, so use the pre-v5 CONNACK
+                // wire shape (return code 0x01), matching Mosquitto for unknown levels.
+                let mut write = FramedWrite::new(
+                    wr,
+                    MqttCodec::new(ProtocolVersion::V311, shared.config.max_packet_size),
+                );
+                let _ = tokio::time::timeout(
+                    Duration::from_millis(100),
+                    send_packet(
+                        &mut write,
+                        Packet::Connack(Connack {
+                            session_present: false,
+                            reason: ReasonCode::UnsupportedProtocolVersion,
+                            props: Properties::new(),
+                        }),
+                    ),
+                )
+                .await;
+            }
+            return Err(error);
+        }
     };
     let version = connect.protocol_version;
     let mut write = FramedWrite::new(wr, MqttCodec::new(version, shared.config.max_packet_size));

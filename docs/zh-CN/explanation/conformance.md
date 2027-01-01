@@ -98,10 +98,10 @@ status: new
 | 条目 | 测试 | 状态 |
 |---|---|---|
 | 会话接管（v5 0x8E / v3 关闭） | `session_takeover_closes_old_connection` | 已覆盖 |
-| 空 client_id 由服务端分配唯一 id（mosquitto 匿名场景，§3.1.3.1） | `anonymous_clients_get_unique_ids` | 已覆盖 |
+| 空 client_id 语义与服务端分配唯一 ID（§3.1.3.1） | `anonymous_clients_get_unique_ids`、`invalid_connect_client_ids_receive_connack_before_close`、`connect_validate_client_id_paths` | 已覆盖；MQTT 3.1 拒绝空 ID，MQTT 3.1.1 无 Clean Session 时以 CONNACK `ClientIdNotValid` 拒绝，MQTT 5 返回 Assigned Client Identifier |
+| 不支持的 CONNECT 协议级别返回 CONNACK 后关闭 | `unsupported_connect_protocol_level_receives_connack_before_close` | 已覆盖；可识别协议名（`MQTT`/`MQIsdp`）返回 v5 前格式的 CONNACK `UnsupportedProtocolVersion`（返回码 0x01），与 Mosquitto 一致；未知协议名无 CONNACK 直接关闭 |
 | KeepAlive 服务端 1.5× 超时断开 | `server_keepalive_150x_timeout_closes` | 已覆盖 |
 | CONNECT 启动服务端计时，订阅流量刷新；客户端按出站活动计时并独立等待 PINGRESP | `silent_connection_expires_without_any_post_connect_packet`、`subscription_traffic_refreshes_the_server_keep_alive_clock`、`engine::tests::heartbeat`、`session::tests::timers` | 已覆盖；PINGRESP 超过一个 Keep Alive 周期未返回即断开 |
-| 空 client_id 由服务端分配**唯一** id | `anonymous_clients_get_unique_ids`（两匿名连接独立存活+路由） | 已覆盖（§3.1.3.1；v3 empty+cleanSession=0 仍拒绝） |
 | Clean Start / Session Expiry 全组合 | `check_session_expiry_combo`；`clean_start_and_session_expiry_matrix_matches_registry_state`、`clean_start_and_session_expiry_matrix_matches_redb_state` 覆盖 clean_start true/false × 过期缺省/0/60/`u32::MAX` | 已覆盖；redb 重启保留另有专门回归 |
 
 ### MQTT 5.0 专项

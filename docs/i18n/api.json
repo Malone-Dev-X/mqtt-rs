@@ -1442,7 +1442,7 @@
       "source": "crates/mqtt-broker/src/error.rs",
       "en": "Typed broker protocol and profile configuration reasons; file and JSON failures retain sources. ACL/auth group validation and reload validation errors identify fail-closed policy problems.",
       "zh-CN": "类型化 broker 协议及配置文件错误原因；文件和 JSON 失败保留来源。ACL/认证组校验与重载校验错误标识 fail-closed 策略问题。",
-      "signature_sha256": "61bbe29e754ac92e7b9fc01a2ebdc06ca81ac4c2717550a52dd2c0feee191274",
+      "signature_sha256": "aa8a8c87d2fef04b36ac6a5d0d257cef77b9e134890202a317b2fca9ac5290b1",
       "error": true,
       "variants": {
         "PeerClosedBeforeConnect": {
@@ -1464,6 +1464,10 @@
         "UnprobeableConnect": {
           "en": "CONNECT protocol version could not be detected.",
           "zh-CN": "无法探测 CONNECT 协议版本。"
+        },
+        "UnsupportedProtocolVersion": {
+          "en": "Recognized CONNECT protocol name with an unsupported protocol level.",
+          "zh-CN": "CONNECT 协议名可识别但协议级别不受支持。"
         },
         "MalformedConnectFrame": {
           "en": "First frame was malformed or not CONNECT.",

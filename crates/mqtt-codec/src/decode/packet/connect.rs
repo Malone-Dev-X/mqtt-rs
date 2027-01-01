@@ -66,7 +66,7 @@ pub(super) fn decode_connect(r: &mut Reader) -> Result<Connect, CodecError> {
         None
     };
 
-    let connect = Connect {
+    Ok(Connect {
         protocol_version: version,
         client_id,
         clean_start,
@@ -75,9 +75,7 @@ pub(super) fn decode_connect(r: &mut Reader) -> Result<Connect, CodecError> {
         password,
         will,
         props,
-    };
-    connect.validate_client_id().map_err(CodecError::Proto)?;
-    Ok(connect)
+    })
 }
 
 pub(super) fn decode_connack<D: ProtocolDialect>(r: &mut Reader) -> Result<Connack, CodecError> {

@@ -29,6 +29,22 @@ fn connect_validate_client_id_paths() {
         bad_v3_empty.validate_client_id(),
         Err(ProtoError::ClientIdNotValid)
     ));
+    // MQTT 3.1 has no server-assigned zero-byte ID path: reject regardless of Clean Session.
+    for clean_start in [false, true] {
+        let empty_v31 = Connect {
+            protocol_version: crate::ProtocolVersion::V31,
+            client_id: String::new(),
+            clean_start,
+            ..bad_v3_empty.clone()
+        };
+        assert!(
+            matches!(
+                empty_v31.validate_client_id(),
+                Err(ProtoError::ClientIdNotValid)
+            ),
+            "clean_start={clean_start}"
+        );
+    }
     // Empty v5 ID: allowed (server supplies Assigned Client Identifier).
     let ok_v5_empty = Connect {
         protocol_version: crate::ProtocolVersion::V5,

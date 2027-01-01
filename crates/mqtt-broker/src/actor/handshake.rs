@@ -76,10 +76,13 @@ pub(super) async fn read_connect<R: AsyncRead + Unpin>(
     };
 
     // Decode the first CONNECT packet after detecting its version (v5 CONNECT includes Properties; v3 does not).
-    let Some(version) = probe_connect_version(&buf) else {
-        return Err(BrokerError::Protocol(
-            BrokerProtocolError::UnprobeableConnect,
-        ));
+    let Some(version) = probe_connect_version(&buf[..total]) else {
+        let error = if recognized_connect_protocol_name(&buf[..total]) {
+            BrokerProtocolError::UnsupportedProtocolVersion
+        } else {
+            BrokerProtocolError::UnprobeableConnect
+        };
+        return Err(BrokerError::Protocol(error));
     };
     let mut first_bytes: Bytes = buf.split_to(total).freeze();
     let connect = match mqtt_codec::decode_bytes(&mut first_bytes, version) {
@@ -100,6 +103,43 @@ pub(super) async fn read_connect<R: AsyncRead + Unpin>(
         read.read_buffer_mut().unsplit(buf);
     }
     Ok((read, connect))
+}
+
+/// Whether a complete CONNECT frame names a protocol family whose level is unsupported.
+/// `probe_connect_version` already failed, so a recognized name with a different level gets
+/// an UnsupportedProtocolVersion CONNACK instead of a silent close.
+fn recognized_connect_protocol_name(frame: &[u8]) -> bool {
+    if frame.first().map(|byte| byte >> 4) != Some(mqtt_proto::PacketKind::Connect as u8) {
+        return false;
+    }
+    let mut pos = 1;
+    let mut varint_complete = false;
+    for _ in 0..4 {
+        let Some(&byte) = frame.get(pos) else {
+            return false;
+        };
+        pos += 1;
+        if byte & 0x80 == 0 {
+            varint_complete = true;
+            break;
+        }
+    }
+    if !varint_complete {
+        return false;
+    }
+    let Some(length) = frame.get(pos..pos + 2) else {
+        return false;
+    };
+    let name_len = usize::from(u16::from_be_bytes([length[0], length[1]]));
+    pos += 2;
+    let Some(name_end) = pos.checked_add(name_len) else {
+        return false;
+    };
+    // Require the level byte after the name so truncated frames stay unprobeable.
+    if name_end >= frame.len() {
+        return false;
+    }
+    matches!(&frame[pos..name_end], b"MQTT" | b"MQIsdp")
 }
 
 pub(super) fn connack_properties(
