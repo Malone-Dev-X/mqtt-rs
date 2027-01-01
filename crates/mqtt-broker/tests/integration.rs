@@ -2951,8 +2951,7 @@ async fn deny_all_acl_denies_subscribe() {
     }
 }
 
-/// DenyAllAcl rejects a PUBLISH at fanout (`allow_publish == AclDecision::Deny → AclDenied`)
-/// and closes the publishing connection.
+/// DenyAllAcl rejects PUBLISH packets with negative acknowledgements but keeps the connection.
 #[tokio::test]
 async fn deny_all_acl_denies_publish() {
     let addr = spawn_broker_with_auth_acls(
@@ -2974,15 +2973,139 @@ async fn deny_all_acl_denies_publish() {
         }))
         .await
         .unwrap();
-    // Publish denial → `AclDenied("publish denied")` → actor_loop closes:
-    // subsequent EOF (None), no PUBACK (denied QoS1 publish has no response).
-    let eof = tokio::time::timeout(Duration::from_secs(2), read.next())
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Puback(ack) => {
+            assert_eq!(ack.packet_id, PacketId(1));
+            assert_eq!(ack.reason, ReasonCode::NotAuthorized);
+        }
+        other => panic!("expected PUBACK NotAuthorized, got {other:?}"),
+    }
+
+    write
+        .send(Packet::Publish(Publish {
+            packet_id: Some(PacketId::new(2).unwrap()),
+            topic: TopicName::new("acl/pub/denied").unwrap(),
+            qos: QoS::ExactlyOnce,
+            payload: Bytes::from_static(b"payload"),
+            props: Properties::new(),
+            dup: false,
+            retain: false,
+        }))
         .await
         .unwrap();
-    assert!(
-        eof.is_none(),
-        "ACL-denied publish should close the connection, got {eof:?}"
-    );
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Pubrec(rec) => {
+            assert_eq!(rec.packet_id, PacketId(2));
+            assert_eq!(rec.reason, ReasonCode::NotAuthorized);
+        }
+        other => panic!("expected PUBREC NotAuthorized, got {other:?}"),
+    }
+
+    write.send(Packet::Pingreq).await.unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Pingresp => {}
+        other => panic!("expected PINGRESP, got {other:?}"),
+    }
+}
+
+/// MQTT 3 ACL-denied publishes complete their acknowledgement handshake without delivery.
+#[tokio::test]
+async fn deny_all_acl_denies_v3_publish_without_disconnect() {
+    let addr = spawn_broker_with_auth_acls(
+        BrokerConfig::default(),
+        Arc::new(mqtt_broker::AllowAllAuth),
+        Arc::new(mqtt_broker::DenyAllAcl),
+    )
+    .await;
+    let (mut read, mut write) = connect_client(&addr, "acl-v3-pub-denied").await;
+    let _ = read.next().await.unwrap().unwrap(); // CONNACK
+
+    write
+        .send(Packet::Publish(Publish {
+            packet_id: Some(PacketId(1)),
+            topic: TopicName::new("acl/pub/denied").unwrap(),
+            qos: QoS::AtLeastOnce,
+            payload: Bytes::from_static(b"payload"),
+            props: Properties::new(),
+            dup: false,
+            retain: false,
+        }))
+        .await
+        .unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Puback(ack) => assert_eq!(ack.packet_id, PacketId(1)),
+        other => panic!("expected PUBACK, got {other:?}"),
+    }
+
+    write
+        .send(Packet::Publish(Publish {
+            packet_id: Some(PacketId(2)),
+            topic: TopicName::new("acl/pub/denied").unwrap(),
+            qos: QoS::ExactlyOnce,
+            payload: Bytes::from_static(b"payload"),
+            props: Properties::new(),
+            dup: false,
+            retain: false,
+        }))
+        .await
+        .unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Pubrec(rec) => assert_eq!(rec.packet_id, PacketId(2)),
+        other => panic!("expected PUBREC, got {other:?}"),
+    }
+    write
+        .send(Packet::Pubrel(Pubrel {
+            packet_id: PacketId(2),
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Pubcomp(comp) => assert_eq!(comp.packet_id, PacketId(2)),
+        other => panic!("expected PUBCOMP, got {other:?}"),
+    }
+
+    write.send(Packet::Pingreq).await.unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Pingresp => {}
+        other => panic!("expected PINGRESP, got {other:?}"),
+    }
 }
 
 /// Configured ACL files are loaded by both shared-state constructors and enforced in the broker loop.
@@ -3114,13 +3237,28 @@ async fn acl_file_grants_configured_operations_and_denies_others() {
         }))
         .await
         .unwrap();
-    let eof = tokio::time::timeout(Duration::from_secs(2), read.next())
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
         .await
-        .unwrap();
-    assert!(
-        eof.is_none(),
-        "unconfigured publish must close the connection, got {eof:?}"
-    );
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Puback(ack) => {
+            assert_eq!(ack.packet_id, PacketId(14));
+            assert_eq!(ack.reason, ReasonCode::NotAuthorized);
+        }
+        other => panic!("expected PUBACK NotAuthorized, got {other:?}"),
+    }
+    write.send(Packet::Pingreq).await.unwrap();
+    match tokio::time::timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Pingresp => {}
+        other => panic!("expected PINGRESP, got {other:?}"),
+    }
 }
 
 /// Per-session `max_subscriptions`: reject new filters at the limit (SUBACK `UnspecifiedError`);

@@ -113,6 +113,8 @@ fn publish_auth(uri: &str, user: &str, password: &str, topic: &str) -> bool {
             "-q",
             "-u",
             &authenticated,
+            "--protocol-version",
+            "5.0",
             "--connect-timeout",
             "2",
             "--qos",

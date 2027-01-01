@@ -180,6 +180,9 @@ This is the first release candidate; no public release tag has been created.
   storage, preventing spoofed subscription identifiers from reaching subscribers.
 - Reject `ResponseTopic` properties containing `+` or `#` wildcard characters during
   MQTT 5 property validation, matching the Response Topic wire contract on decode.
+- Report ACL-denied PUBLISH packets with MQTT 5 PUBACK/PUBREC `NotAuthorized` while
+  keeping the connection usable; MQTT 3 completes its acknowledgement handshake without
+  delivery, matching Mosquitto instead of disconnecting the client.
 - Clear shared-group round-robin cursors when the last member leaves or a session ends,
   preventing unbounded router memory growth under subscription churn; skip the cursor
   lock for normal fanout and sticky routing.

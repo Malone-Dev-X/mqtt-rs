@@ -312,11 +312,12 @@ async fn injected_listener_auth_resolves_groups_and_enforces_group_acl() {
         .unwrap();
     let denied = tokio::time::timeout(Duration::from_secs(2), read.next())
         .await
+        .unwrap()
+        .unwrap()
         .unwrap();
     match denied {
-        Some(Ok(Packet::Puback(ack))) => assert_eq!(ack.reason, ReasonCode::NotAuthorized),
-        None | Some(Err(_)) => {}
-        other => panic!("unexpected denied publish response: {other:?}"),
+        Packet::Puback(ack) => assert_eq!(ack.reason, ReasonCode::NotAuthorized),
+        other => panic!("expected PUBACK NotAuthorized, got {other:?}"),
     }
 }
 
