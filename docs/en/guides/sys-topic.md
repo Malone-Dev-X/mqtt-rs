@@ -55,6 +55,10 @@ periodic system-topic interval. The operations endpoint is disabled by default; 
 
 - Leading wildcards do not match `$` topics: `#` and `+/...` exclude `$SYS/...`.
   This follows the OASIS system-topic isolation rule.
+- `$SYS` is reserved for the broker: client PUBLISH and Will messages whose topic
+  starts with `$SYS` are rejected. MQTT 5 returns PUBACK/PUBREC `NotAuthorized`;
+  MQTT 3 completes the acknowledgement handshake without delivery. Rejected
+  publications are not routed, queued, or retained.
 - `system_topic_loop` samples/publishes on the configured interval associated with
   `expiry_sweep_interval`; it delivers online and does not queue offline metrics.
 

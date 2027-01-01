@@ -206,6 +206,20 @@ def mqtt5_features(port):
         if sorted(message.retain for message in messages) != [False, True]:
             raise AssertionError([message.retain for message in messages])
 
+    # Client publications to broker-owned $SYS topics are rejected.
+    with peer(port, 'mqtt', 'sys-guard-sub', protocol=mqtt.MQTTv5) as (client, events, _):
+        client.subscribe('$SYS/interop/#', qos=1)
+        if expect_suback(events) != [1]:
+            raise AssertionError('reserved $SYS subscription denied')
+        with peer(port, 'mqtt', 'sys-guard-pub', protocol=mqtt.MQTTv5) as (writer, _, _):
+            sent = writer.publish('$SYS/interop/spoof', b'forged', qos=1)
+            sent.wait_for_publish(timeout=5)
+        try:
+            item = events.get(timeout=0.4)
+            raise AssertionError(f'client $SYS publication delivered: {item!r}')
+        except Empty:
+            pass
+
     # Retain Handling 2 suppresses retained delivery on subscribe.
     with peer(port, 'mqtt', 'rhwriter', protocol=mqtt.MQTTv5) as (writer, _, _):
         publish(writer, 'live/rh', b'ret', retain=True)

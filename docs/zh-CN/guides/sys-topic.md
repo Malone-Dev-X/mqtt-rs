@@ -53,6 +53,9 @@ broker 周期采集并发布系统指标到 `$SYS/#`（MQTT 3.1/3.1.1/5.0；A4�
 
 - `$` 前缀主题对首层通配符免疫：`#` 或 `+/...` 不会命中 `$SYS/...`（须显式 `$SYS/#`），
   符合 OASIS 系统主题隔离。
+- `$SYS` 为 broker 保留命名空间：客户端发布或 Will 主题以 `$SYS` 开头时将被拒绝。
+  MQTT 5 返回 PUBACK／PUBREC `NotAuthorized`；MQTT 3 完成确认握手但不投递。
+  被拒绝的发布不会路由、入队或保存为保留消息。
 - 采集/发布循环：`system_topic_loop`（可配 `expiry_sweep_interval` 同款周期）；在线投递，离线不队列。
 
 ### 实现

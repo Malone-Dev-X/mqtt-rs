@@ -31,6 +31,7 @@ status: new
 | 共享订阅每条消息仅投递给组内一个成员 | — | — | 通过 | `interop_live.py::mqtt5_features`，两个成员 |
 | 共享订阅创建时不投递保留消息 | — | — | 通过 | `interop_live.py::mqtt5_features` |
 | 重叠订阅保留各自的 No Local 与 RAP 选项 | — | — | 通过 | `interop_live.py::mqtt5_features` |
+| 客户端 `$SYS` 发布被拒绝 | — | — | 通过 | `interop_live.py::mqtt5_features` |
 | 保留消息过期时间在投递时递减并到期删除 | — | — | 通过 | `interop_live.py::mqtt5_features` |
 
 本地另测主题别名（`integration/aliases.rs`）、共享订阅（`test_shared_sub.py`）、ACL（`acl_file_grants_configured_operations_and_denies_others`）和双向 TLS（`test_tls.py`）。
@@ -71,7 +72,7 @@ broker 需要单独环境；下表对应记录不表示除已注明范围外的�
 |---|---|---|---|
 | 我方 broker × paho-python（TCP） | `examples/interop_paho.py::plain_roundtrip` | paho 订阅 + 发布 + 收自订阅，QoS1 往返 | ✅ WSL 实测 PASS |
 | 我方 broker × paho-python（mqtts） | `examples/interop_paho.py::tls_roundtrip` | paho 用 CA 校验我方 server cert（CERT_REQUIRED）+ 发布订阅 | ✅ WSL 实测 PASS |
-| Mosquitto 2.x × mqtt-rs × Paho（双向、全传输） | `interop-regression` 中的 `examples/interop_live.py` 与 `examples/interop_matrix.py` | QoS 0/1/2、MQTT 3.1/3.1.1/5.0、TCP/TLS/WS/WSS、Will、离线重放、保留删除、Receive Maximum 1、MQTT 5 拒绝 0x87、No Local、Retain As Published、Subscription Identifier、Retain Handling 2、共享订阅（含保留消息抑制）、重叠订阅 No Local／RAP 选项、保留消息过期 | CI `ubuntu-latest` 自动执行；本地 Mosquitto 2.0.18 + Paho 2.2.0 通过 |
+| Mosquitto 2.x × mqtt-rs × Paho（双向、全传输） | `interop-regression` 中的 `examples/interop_live.py` 与 `examples/interop_matrix.py` | QoS 0/1/2、MQTT 3.1/3.1.1/5.0、TCP/TLS/WS/WSS、Will、离线重放、保留删除、Receive Maximum 1、MQTT 5 拒绝 0x87、No Local、Retain As Published、Subscription Identifier、Retain Handling 2、共享订阅（含保留消息抑制）、重叠订阅 No Local／RAP 选项、保留 `$SYS` 发布拒绝、保留消息过期 | CI `ubuntu-latest` 自动执行；本地 Mosquitto 2.0.18 + Paho 2.2.0 通过 |
 | 我方 broker × mosquitto_pub/sub | `mosquitto_pub`/`_sub` 对 18883 | 本机实测：`mosquitto_pub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/hello -m hello-from-mosquitto -q 0` + `mosquitto_sub -h 127.0.0.1 -p 18883 -t mqtt-rs/test/# -q 0 -C 1`，sub 收到 `hello-from-mosquitto`（2026-11-23） | ✅ 本机实测 PASS（mosquitto 2.1.4 x64） |
 | Rust 客户端及 Paho × EMQX Enterprise 6.3.3 / NanoMQ 0.25.7 | `examples/interop_external.py` | 2026-12-14 本地 TCP | EMQX 8/8，NanoMQ 6/8 |
 | 我方客户端 × 公网 broker | `test_public_broker.py`、`test_public_transport.py` | Windows wheel，TCP、TLS、WS、WSS | 见公网矩阵 |
@@ -100,7 +101,7 @@ Rust 客户端与 Paho 分别经 Mosquitto 和 mqtt-rs 交换请求与响应。�
 在 TCP、TLS、WS、WSS 上的 QoS 0、1、2 验证，共 72 次往返。双方核对主题、二进制载荷、QoS 和保留标志。
 MQTT 5 另核对内容类型、关联数据和重复用户属性。每个 broker 还通过五组 TCP 检查，覆盖三个版本的遗嘱与离线 QoS 2 重放、保留消息清除和 MQTT 5 Receive Maximum 1。
 MQTT 5 另验证 No Local、带 Subscription Identifier 的 Retain As Published、Retain Handling 2、
-两个成员间的共享订阅分发及创建时不投递保留消息、重叠订阅 No Local／RAP 选项隔离，以及保留消息过期时间递减与到期删除。
+两个成员间的共享订阅分发及创建时不投递保留消息、重叠订阅 No Local／RAP 选项隔离、保留 `$SYS` 发布拒绝，以及保留消息过期时间递减与到期删除。
 Paho 观察端收到遗嘱后才发布离线消息。MQTT 5 将会话过期间隔设为 60 秒，MQTT 3.1 通过免订阅重放验证会话恢复。
 
 #### 独立 TCP 验证
