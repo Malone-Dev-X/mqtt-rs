@@ -319,10 +319,9 @@ pub(crate) fn remaining_properties(
         .iter()
         .map(|property| match (property, expiry) {
             (Property::MessageExpiryInterval(original), Some(at)) => {
-                let seconds = at
-                    .saturating_duration_since(now)
-                    .as_secs()
-                    .min(u64::from(*original));
+                let remaining = at.saturating_duration_since(now);
+                let seconds = remaining.as_secs() + u64::from(remaining.subsec_nanos() > 0);
+                let seconds = seconds.min(u64::from(*original));
                 Property::MessageExpiryInterval(seconds as u32)
             }
             _ => property.clone(),
