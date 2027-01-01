@@ -38,6 +38,7 @@ impl Presenter<'_> {
                     M::UnknownPropertyId => "cli-proto-unknown-property-id",
                     M::PayloadFormatIndicatorOutOfRange => "cli-proto-payload-format",
                     M::ConnectReservedFlag => "cli-proto-connect-reserved",
+                    M::ConnectPasswordWithoutUsername => "cli-proto-connect-password",
                     M::ConnectWillFlagsWithoutWill => "cli-proto-connect-will-flags",
                     M::ConnackReservedFlags => "cli-proto-connack-reserved",
                     M::ConnackSessionPresentWithError => "cli-proto-connack-session-present",

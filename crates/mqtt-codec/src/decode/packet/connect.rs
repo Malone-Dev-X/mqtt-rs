@@ -33,6 +33,13 @@ pub(super) fn decode_connect(r: &mut Reader) -> Result<Connect, CodecError> {
     }
     let password_flag = flags & 0x40 != 0;
     let username_flag = flags & 0x80 != 0;
+    // MQTT 3.1/3.1.1 require the User Name Flag when the Password Flag is set;
+    // MQTT 5 explicitly allows a password without a user name.
+    if password_flag && !username_flag && version != ProtocolVersion::V5 {
+        return Err(CodecError::Proto(ProtoError::Malformed(
+            MalformedErrorDetail::ConnectPasswordWithoutUsername,
+        )));
+    }
     let keep_alive = r.u16()?;
 
     // CONNECT carries its own protocol level: decode its properties with that

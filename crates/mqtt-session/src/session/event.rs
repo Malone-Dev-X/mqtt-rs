@@ -34,6 +34,8 @@ pub enum CloseReason {
     ProtocolError,
     /// Peer exceeded the local Receive Maximum.
     ReceiveMaximumExceeded,
+    /// Inbound Topic Alias was zero or above the advertised maximum.
+    TopicAliasInvalid,
     /// Outbound queue budget exhausted.
     OutboundQueueFull,
 }

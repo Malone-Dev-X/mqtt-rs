@@ -1,4 +1,5 @@
 use bytes::BytesMut;
+use mqtt_proto::packet::Connect;
 use mqtt_proto::{Packet, ProtocolVersion};
 
 fn frame(first: u8, body: &[u8], version: ProtocolVersion) -> Result<Packet, crate::CodecError> {
@@ -165,6 +166,39 @@ fn auth_data_uses_the_authentication_data_property_without_a_payload()
     };
     assert_eq!(packet.data.as_ref(), &[0xaa, 0xbb]);
     Ok(())
+}
+
+#[test]
+fn password_without_username_is_rejected_before_mqtt5() {
+    use tokio_util::codec::Decoder;
+    for version in [ProtocolVersion::V31, ProtocolVersion::V311] {
+        let mut connect = Connect::new(version, "c");
+        connect.password = Some(bytes::Bytes::from_static(b"pw"));
+        let mut wire = BytesMut::new();
+        crate::encode_packet(&Packet::Connect(connect), version, &mut wire).unwrap();
+        let mut codec = crate::MqttCodec::with_default_limit(version);
+        let result = codec.decode(&mut wire);
+        assert!(
+            matches!(
+                result,
+                Err(crate::CodecError::Proto(
+                    mqtt_proto::error::ProtoError::Malformed(
+                        mqtt_proto::error::MalformedErrorDetail::ConnectPasswordWithoutUsername
+                    )
+                ))
+            ),
+            "version={version:?}, result={result:?}"
+        );
+    }
+    let mut connect = Connect::new(ProtocolVersion::V5, "c");
+    connect.password = Some(bytes::Bytes::from_static(b"pw"));
+    let mut wire = BytesMut::new();
+    crate::encode_packet(&Packet::Connect(connect), ProtocolVersion::V5, &mut wire).unwrap();
+    let mut codec = crate::MqttCodec::with_default_limit(ProtocolVersion::V5);
+    assert!(matches!(
+        codec.decode(&mut wire).unwrap(),
+        Some(Packet::Connect(c)) if c.username.is_none() && c.password.is_some()
+    ));
 }
 
 #[test]

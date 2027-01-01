@@ -34,6 +34,7 @@ fn every_protocol_error_variant_is_localized() {
         ProtoError::Malformed(M::UnknownPropertyId),
         ProtoError::Malformed(M::PayloadFormatIndicatorOutOfRange),
         ProtoError::Malformed(M::ConnectReservedFlag),
+        ProtoError::Malformed(M::ConnectPasswordWithoutUsername),
         ProtoError::Malformed(M::ConnectWillFlagsWithoutWill),
         ProtoError::Malformed(M::ConnackReservedFlags),
         ProtoError::Malformed(M::ConnackSessionPresentWithError),

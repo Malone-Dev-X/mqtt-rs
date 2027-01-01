@@ -48,6 +48,9 @@ pub enum MalformedErrorDetail {
     /// CONNECT reserved fixed-header flag is set.
     #[error("CONNECT reserved flag is set")]
     ConnectReservedFlag,
+    /// MQTT 3 sets the Password Flag without the User Name Flag.
+    #[error("CONNECT sets Password Flag without User Name Flag")]
+    ConnectPasswordWithoutUsername,
     /// Will QoS or Will Retain is set without the Will flag.
     #[error("CONNECT Will QoS/Retain set without the Will flag")]
     ConnectWillFlagsWithoutWill,

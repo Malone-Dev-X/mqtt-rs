@@ -183,6 +183,7 @@ cli-proto-unknown-packet-type = Unknown MQTT packet type.
 cli-proto-unknown-property-id = Unknown MQTT property identifier.
 cli-proto-payload-format = Payload format indicator must be 0 or 1.
 cli-proto-connect-reserved = CONNECT reserved flag is set.
+cli-proto-connect-password = CONNECT sets the Password flag without the User Name flag.
 cli-proto-connect-will-flags = CONNECT sets Will QoS or Retain without the Will flag.
 cli-proto-connack-reserved = CONNACK reserved flags are set.
 cli-proto-connack-session-present = CONNACK sets Session Present with a failure reason code.

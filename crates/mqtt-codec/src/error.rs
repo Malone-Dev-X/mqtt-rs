@@ -1,7 +1,8 @@
 //! Codec errors (typed errors for malformed frames, no panic).
 
 use mqtt_proto::PacketKind;
-use mqtt_proto::error::ProtoError;
+use mqtt_proto::error::{MalformedErrorDetail, ProtoError};
+use mqtt_proto::properties::PropertyId;
 use mqtt_proto::reason::ReasonCode;
 
 /// Codec errors mapped to v5 Reason Codes for upper-layer connection closure.
@@ -40,15 +41,45 @@ pub enum CodecError {
 
 impl CodecError {
     /// Map to a v5 DISCONNECT/CONNACK Reason Code.
+    ///
+    /// Structural decoding failures are Malformed Packet; semantic property, option, packet-ID
+    /// and reason-code violations are Protocol Error. Invalid Topic Alias values use the specific
+    /// Topic Alias invalid code, and oversized frames retain Packet too large.
     #[must_use]
     pub const fn v5_reason(&self) -> ReasonCode {
         match self {
-            Self::MalformedRemainingLength
-            | Self::InvalidFlags { .. }
-            | Self::Truncated
-            | Self::Proto(_) => ReasonCode::MalformedPacket,
+            Self::MalformedRemainingLength | Self::InvalidFlags { .. } | Self::Truncated => {
+                ReasonCode::MalformedPacket
+            }
             Self::PacketTooLarge { .. } => ReasonCode::PacketTooLarge,
             Self::Io(_) => ReasonCode::UnspecifiedError,
+            Self::Proto(error) => match error {
+                ProtoError::ZeroPacketId
+                | ProtoError::ReasonNotAllowed { .. }
+                | ProtoError::PropertyNotAllowed(_)
+                | ProtoError::DuplicateProperty(_)
+                | ProtoError::ProtocolError(_) => ReasonCode::ProtocolError,
+                ProtoError::MalformedProperty(PropertyId::TopicAlias) => {
+                    ReasonCode::TopicAliasInvalid
+                }
+                ProtoError::MalformedProperty(_) => ReasonCode::ProtocolError,
+                ProtoError::Malformed(
+                    MalformedErrorDetail::InvalidSubscriptionOptions
+                    | MalformedErrorDetail::PayloadFormatIndicatorOutOfRange,
+                ) => ReasonCode::ProtocolError,
+                ProtoError::UnsupportedProtocol { .. } | ProtoError::LegacyMqtt31Rejected => {
+                    ReasonCode::UnsupportedProtocolVersion
+                }
+                ProtoError::ClientIdNotValid => ReasonCode::ClientIdNotValid,
+                ProtoError::WildcardInTopicName(_)
+                | ProtoError::InvalidTopicLayer(_)
+                | ProtoError::InvalidHashPosition(_)
+                | ProtoError::InvalidUtf8
+                | ProtoError::StringTooLong
+                | ProtoError::MalformedVarint
+                | ProtoError::Malformed(_) => ReasonCode::MalformedPacket,
+                _ => ReasonCode::MalformedPacket,
+            },
         }
     }
 }

@@ -1,7 +1,6 @@
 //! Connection-scoped inbound and outbound topic aliases.
 
 use super::*;
-use crate::error::SessionError;
 
 impl Session {
     /// Resolve inbound Topic Alias: reject alias 0, aliases above the local maximum,
@@ -9,22 +8,20 @@ impl Session {
     pub(super) fn resolve_inbound_alias(
         &mut self,
         publish: &mut Publish,
-    ) -> Result<(), SessionError> {
+    ) -> Result<(), CloseReason> {
         let Some(alias) = self.inbound_topic_alias(publish) else {
             if publish.topic.as_str().is_empty() {
-                return Err(SessionError::ProtocolError("empty topic without alias"));
+                return Err(CloseReason::ProtocolError);
             }
             return Ok(());
         };
         if alias == 0 || alias > self.config.inbound_topic_alias_max {
-            return Err(SessionError::ProtocolError(
-                "topic alias exceeds local maximum",
-            ));
+            return Err(CloseReason::TopicAliasInvalid);
         }
         if publish.topic.as_str().is_empty() {
             match self.alias_in.get(&alias) {
                 Some(t) => publish.topic = t.clone(),
-                None => return Err(SessionError::ProtocolError("unknown topic alias")),
+                None => return Err(CloseReason::ProtocolError),
             }
         } else {
             self.alias_in.insert(alias, publish.topic.clone());

@@ -100,6 +100,7 @@ fn close_reason_code(reason: CloseReason) -> Option<ReasonCode> {
         CloseReason::KeepAliveTimeout => Some(ReasonCode::KeepAliveTimeout),
         CloseReason::ProtocolError => Some(ReasonCode::ProtocolError),
         CloseReason::ReceiveMaximumExceeded => Some(ReasonCode::ReceiveMaximumExceeded),
+        CloseReason::TopicAliasInvalid => Some(ReasonCode::TopicAliasInvalid),
         CloseReason::OutboundQueueFull => Some(ReasonCode::QuotaExceeded),
         _ => Some(ReasonCode::UnspecifiedError),
     }

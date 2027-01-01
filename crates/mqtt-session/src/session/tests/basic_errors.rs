@@ -244,13 +244,13 @@ fn topic_alias_within_max_delivers() {
 
 #[test]
 fn topic_alias_exceeds_local_max_closes() {
-    // Default inbound_topic_alias_max=0: any alias>0 is a protocol error.
+    // Default inbound_topic_alias_max=0: any alias>0 uses Topic Alias invalid.
     let mut s = Session::new(SessionConfig::new(SessionRole::Server));
     let now = base();
     let a = s.handle(Event::Inbound(alias_publish("a", Some(1))), now);
     assert!(
         a.iter()
-            .any(|a| matches!(a, Action::Close(CloseReason::ProtocolError)))
+            .any(|a| matches!(a, Action::Close(CloseReason::TopicAliasInvalid)))
     );
 }
 
@@ -357,12 +357,12 @@ fn outbound_alias_reuse_and_insert_slots() {
     assert_eq!(s.alias_out.len(), 2); // New slot 2.
 }
 
-/// Ignore and count unknown PUBREC / PUBCOMP (352, 381).
+/// Unknown PUBREC releases an MQTT 5 exchange with Packet Identifier not found; unknown PUBCOMP is counted.
 #[test]
 fn unknown_pubrec_pubcomp_counted() {
     let mut s = Session::new(SessionConfig::new(SessionRole::Client));
     let now = base();
-    let _ = s.handle(
+    let actions = s.handle(
         Event::Inbound(Packet::Pubrec(mqtt_proto::packet::Pubrec {
             packet_id: PacketId(777),
             reason: ReasonCode::Success,
@@ -370,8 +370,13 @@ fn unknown_pubrec_pubcomp_counted() {
         })),
         now,
     );
+    assert!(matches!(
+        actions.as_slice(),
+        [Action::Send(Packet::Pubrel(rel))]
+            if rel.packet_id == PacketId(777) && rel.reason == ReasonCode::PacketIdNotFound
+    ));
     assert_eq!(s.unknown_ack_count(), 1);
-    let _ = s.handle(
+    let actions = s.handle(
         Event::Inbound(Packet::Pubcomp(mqtt_proto::packet::Pubcomp {
             packet_id: PacketId(778),
             reason: ReasonCode::Success,
@@ -379,5 +384,24 @@ fn unknown_pubrec_pubcomp_counted() {
         })),
         now,
     );
+    assert!(actions.is_empty());
     assert_eq!(s.unknown_ack_count(), 2);
+
+    let mut v3 = Session::new(SessionConfig {
+        protocol_version: ProtocolVersion::V311,
+        ..SessionConfig::new(SessionRole::Server)
+    });
+    let actions = v3.handle(
+        Event::Inbound(Packet::Pubrec(mqtt_proto::packet::Pubrec {
+            packet_id: PacketId(779),
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        })),
+        now,
+    );
+    assert!(matches!(
+        actions.as_slice(),
+        [Action::Send(Packet::Pubrel(rel))]
+            if rel.packet_id == PacketId(779) && rel.reason == ReasonCode::Success
+    ));
 }
