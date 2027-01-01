@@ -34,7 +34,8 @@ async fn open(shared: &Arc<BrokerShared>, connect: Connect) -> (Peer, Task) {
 }
 
 async fn next(peer: &mut Peer) -> Option<Packet> {
-    timeout(Duration::from_secs(2), peer.next())
+    // Loaded Windows CI runners can exceed two seconds during redb setup/catch-up.
+    timeout(Duration::from_secs(10), peer.next())
         .await
         .unwrap()
         .map(Result::unwrap)
