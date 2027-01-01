@@ -5,13 +5,18 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicU64, Ordering},
+};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[path = "persistence/offline.rs"]
 mod offline;
 #[path = "persistence/will.rs"]
 mod will;
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     config: PathBuf,
@@ -25,9 +30,11 @@ impl Fixture {
     }
 
     fn new() -> Self {
+        let ordinal = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
         let suffix = format!(
-            "{}-{}",
+            "{}-{}-{}",
             std::process::id(),
+            ordinal,
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()

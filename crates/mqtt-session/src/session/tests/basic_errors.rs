@@ -1,5 +1,6 @@
 //! Inbound protocol-error boundaries, keep-alive timeout and unknown-ack counting.
 use super::*;
+use mqtt_proto::ProtocolVersion;
 
 /// QoS>0 PUBLISH without Packet Id → close (405-406 QoS1 / 429-430 QoS2).
 #[test]
@@ -133,6 +134,76 @@ fn server_keepalive_150x_timeout_closes() {
     assert!(
         b.iter()
             .any(|a| matches!(a, Action::Close(CloseReason::KeepAliveTimeout)))
+    );
+}
+
+#[test]
+fn inbound_packet_direction_is_enforced_for_both_roles() {
+    use mqtt_proto::packet::{Connack, Connect, Suback, Unsuback};
+    let now = base();
+    let invalid_for_server = [
+        Packet::Connect(Connect::new(ProtocolVersion::V5, "second-connect")),
+        Packet::Connack(Connack {
+            session_present: false,
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        }),
+        Packet::Suback(Suback {
+            packet_id: PacketId(1),
+            entries: vec![],
+            props: Properties::new(),
+        }),
+        Packet::Unsuback(Unsuback {
+            packet_id: PacketId(1),
+            entries: vec![],
+            props: Properties::new(),
+        }),
+        Packet::Pingresp,
+    ];
+    for packet in invalid_for_server {
+        let mut s = Session::new(SessionConfig::new(SessionRole::Server));
+        let actions = s.handle(Event::Inbound(packet), now);
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::Close(CloseReason::ProtocolError))),
+            "server must close on invalid inbound packet"
+        );
+    }
+    let invalid_for_client = [
+        Packet::Connect(Connect::new(ProtocolVersion::V5, "unexpected-connect")),
+        Packet::Connack(Connack {
+            session_present: false,
+            reason: ReasonCode::Success,
+            props: Properties::new(),
+        }),
+        Packet::Pingreq,
+        Packet::Subscribe(mqtt_proto::packet::Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![],
+            props: Properties::new(),
+        }),
+        Packet::Unsubscribe(mqtt_proto::packet::Unsubscribe {
+            packet_id: PacketId(1),
+            filters: vec![],
+            props: Properties::new(),
+        }),
+    ];
+    for packet in invalid_for_client {
+        let mut s = Session::new(SessionConfig::new(SessionRole::Client));
+        let actions = s.handle(Event::Inbound(packet), now);
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::Close(CloseReason::ProtocolError))),
+            "client must close on invalid inbound packet"
+        );
+    }
+    let mut client = Session::new(SessionConfig::new(SessionRole::Client));
+    assert!(
+        client
+            .handle(Event::Inbound(Packet::Pingresp), now)
+            .is_empty()
     );
 }
 

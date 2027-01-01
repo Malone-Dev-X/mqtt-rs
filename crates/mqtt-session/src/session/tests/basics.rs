@@ -377,7 +377,7 @@ fn subscribe_unsubscribe_events_noop() {
     assert!(s.handle(Event::Unsubscribe(vec![]), now).is_empty());
 }
 
-/// PINGREQ→PINGRESP; PINGRESP / SUBACK are passive (384, 385, 386).
+/// PINGREQ→PINGRESP on a server session; invalid server-role directions close.
 #[test]
 fn pingreq_pingresp_inbound() {
     let mut s = Session::new(SessionConfig::new(SessionRole::Server));
@@ -387,16 +387,21 @@ fn pingreq_pingresp_inbound() {
         a.iter()
             .any(|a| matches!(a, Action::Send(Packet::Pingresp)))
     );
-    assert!(s.handle(Event::Inbound(Packet::Pingresp), now).is_empty());
-    let c = s.handle(
-        Event::Inbound(Packet::Suback(mqtt_proto::packet::Suback {
+    for packet in [
+        Packet::Pingresp,
+        Packet::Suback(mqtt_proto::packet::Suback {
             packet_id: PacketId(3),
             entries: vec![],
             props: Properties::new(),
-        })),
-        now,
-    );
-    assert!(c.is_empty());
+        }),
+    ] {
+        let actions = s.handle(Event::Inbound(packet), now);
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a, Action::Close(CloseReason::ProtocolError)))
+        );
+    }
 }
 
 /// Drain the outbound queue after PUBACK releases quota (331, 484).
