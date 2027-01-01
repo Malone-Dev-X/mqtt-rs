@@ -189,6 +189,8 @@ This is the first release candidate; no public release tag has been created.
 - Validate MQTT 5 properties in Rust `Client::publish_properties` before enqueueing:
   reject server-only Subscription Identifiers, disallowed property IDs or values, and
   wildcard Response Topics locally with `ClientError::Proto`.
+- Validate MQTT 5 Will properties in `ClientConfig` before opening a connection so invalid
+  Will property IDs or values fail locally instead of sending a rejected CONNECT.
 - Reject `ResponseTopic` properties containing `+` or `#` wildcard characters during
   MQTT 5 property validation, matching the Response Topic wire contract on decode.
 - Report ACL-denied PUBLISH packets with MQTT 5 PUBACK/PUBREC `NotAuthorized` while

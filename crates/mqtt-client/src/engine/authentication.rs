@@ -1,9 +1,9 @@
 //! Validate handshake and reauthentication packets before invoking callbacks.
 
 use bytes::Bytes;
-use mqtt_proto::packet::{Auth, Connack};
+use mqtt_proto::packet::{Auth, Connack, Connect};
 use mqtt_proto::properties::{Properties, Property, PropertyId};
-use mqtt_proto::{ProtocolVersion, ReasonCode};
+use mqtt_proto::{Packet, ProtocolVersion, ReasonCode};
 
 use crate::auth::{AuthSession, EnhancedAuth};
 use crate::{ClientConfig, ClientConnectError, ClientError};
@@ -31,6 +31,21 @@ pub(super) fn validate_config(config: &ClientConfig) -> Result<(), ClientError> 
     }
     if let Some(auth) = &config.enhanced_auth {
         mqtt_proto::validate::validate_utf8_string(auth.method().as_bytes())?;
+    }
+    if config.protocol_version == ProtocolVersion::V5
+        && let Some(will) = &config.will
+    {
+        let connect = Connect {
+            protocol_version: ProtocolVersion::V5,
+            client_id: String::new(),
+            clean_start: true,
+            keep_alive: 0,
+            username: None,
+            password: None,
+            will: Some(will.clone()),
+            props: Properties::new(),
+        };
+        mqtt_proto::properties::validate_packet_properties(&Packet::Connect(connect))?;
     }
     Ok(())
 }

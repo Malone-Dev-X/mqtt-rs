@@ -142,6 +142,7 @@ and `delete_will` for durable recovery.
 | Reject disallowed packet properties (§3.1.5) | `disallowed_property_on_publish_rejected`: SessionExpiryInterval on PUBLISH → `PropertyNotAllowed`; `validate_packet_properties` has 12 OASIS allowed sets (A27) | Covered |
 | Response Topic property rejects wildcard characters | `property_value_ranges_are_validated`, `response_topic_wildcards_rejected_on_decode` | Covered; `+` and `#` rejected as malformed properties |
 | Client validates outgoing PUBLISH properties | `invalid_publish_properties_never_reach_peer` | Covered; server-only Subscription Identifier, disallowed IDs/values and wildcard Response Topics fail locally before wire |
+| Client validates outgoing Will properties | `invalid_will_properties_fail_before_network` | Covered; invalid Will property IDs/values fail locally before network access |
 | Client PUBLISH containing server-only Subscription Identifier | `client_publish_with_subscription_identifier_is_protocol_error` | Covered; MQTT 5 DISCONNECT 0x82, connection closed, no routing or retention |
 | Reject Payload Format Indicator >1 | `payload_format_indicator_gt_1_rejected` → Malformed (§3.2.4.4) | Covered |
 
