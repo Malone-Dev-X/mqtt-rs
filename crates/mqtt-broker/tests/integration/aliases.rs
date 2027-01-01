@@ -3,6 +3,99 @@ use tokio::time::timeout;
 use tokio_util::codec::Framed;
 
 #[tokio::test]
+async fn aliased_publish_passes_acl_after_alias_resolution() {
+    let id = NEXT_ACL_FILE_ID.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "mqtt-rs-alias-acl-{}-{id}.json",
+        std::process::id()
+    ));
+    std::fs::write(
+        &path,
+        r#"{"principals":[{"principal":"anonymous","publish":["alias/allowed/#"],"subscribe":["alias/allowed/#"]}]}"#,
+    )
+    .unwrap();
+    let addr = spawn_broker_with_cfg(BrokerConfig {
+        topic_alias_max: 4,
+        acl_file: Some(path.to_string_lossy().into_owned()),
+        ..BrokerConfig::default()
+    })
+    .await;
+    let _ = std::fs::remove_file(&path);
+
+    let (mut sub_read, mut sub_write) = connect_client_v5(&addr, "alias-acl-sub").await;
+    sub_write
+        .send(Packet::Subscribe(Subscribe {
+            packet_id: PacketId(1),
+            requests: vec![SubRequest {
+                filter: TopicFilter::new("alias/allowed/#").unwrap(),
+                options: SubscribeOptions::new(QoS::AtLeastOnce),
+            }],
+            props: Properties::new(),
+        }))
+        .await
+        .unwrap();
+    match sub_read.next().await.unwrap().unwrap() {
+        Packet::Suback(Suback { entries, .. }) => {
+            assert_eq!(entries[0].reason, ReasonCode::GrantedQoS1);
+        }
+        other => panic!("expected SUBACK, got {other:?}"),
+    }
+
+    let (mut pub_read, mut pub_write) = connect_client_v5(&addr, "alias-acl-pub").await;
+    let mut alias = Properties::new();
+    alias.insert(Property::TopicAlias(1)).unwrap();
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::new("alias/allowed/topic").unwrap(),
+            packet_id: Some(PacketId(2)),
+            qos: QoS::AtLeastOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"first"),
+            props: alias.clone(),
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Puback(ack) => {
+            assert_eq!(ack.packet_id, PacketId(2));
+            assert_eq!(ack.reason, ReasonCode::Success);
+        }
+        other => panic!("expected PUBACK, got {other:?}"),
+    }
+    let first = sub_read.next().await.unwrap().unwrap();
+    assert!(matches!(
+        first,
+        Packet::Publish(p) if p.topic.as_str() == "alias/allowed/topic" && p.payload.as_ref() == b"first"
+    ));
+
+    pub_write
+        .send(Packet::Publish(Publish {
+            topic: TopicName::from_utf8_unchecked(""),
+            packet_id: Some(PacketId(3)),
+            qos: QoS::AtLeastOnce,
+            dup: false,
+            retain: false,
+            payload: Bytes::from_static(b"second"),
+            props: alias,
+        }))
+        .await
+        .unwrap();
+    match pub_read.next().await.unwrap().unwrap() {
+        Packet::Puback(ack) => {
+            assert_eq!(ack.packet_id, PacketId(3));
+            assert_eq!(ack.reason, ReasonCode::Success);
+        }
+        other => panic!("expected PUBACK, got {other:?}"),
+    }
+    let second = sub_read.next().await.unwrap().unwrap();
+    assert!(matches!(
+        second,
+        Packet::Publish(p) if p.topic.as_str() == "alias/allowed/topic" && p.payload.as_ref() == b"second"
+    ));
+}
+
+#[tokio::test]
 async fn broker_outbound_aliases_follow_the_clients_advertised_limit() {
     for (server_limit, client_limit) in [(0, Some(2)), (4, None), (4, Some(1))] {
         let addr = spawn_broker_with_cfg(BrokerConfig {

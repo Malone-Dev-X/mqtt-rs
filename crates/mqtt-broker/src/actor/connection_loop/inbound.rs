@@ -113,17 +113,21 @@ impl ActorState<'_> {
             // simply loses the message (QoS0).
             return Ok(());
         }
-        if crate::sys_topic::is_reserved_topic(publish.topic.as_str()) {
-            // `$SYS` is broker-owned: acknowledge rejection without touching session
-            // exchanges, retained storage, or routing.
-            return self.reject_publish(&publish, write).await;
+        if !publish.topic.as_str().is_empty() {
+            if crate::sys_topic::is_reserved_topic(publish.topic.as_str()) {
+                // `$SYS` is broker-owned: acknowledge rejection without touching session
+                // exchanges, retained storage, or routing.
+                return self.reject_publish(&publish, write).await;
+            }
+            if self.acl.allow_publish_topic(&self.identity, &publish.topic)
+                == crate::auth::AclDecision::Deny
+            {
+                debug!(client_id = %self.client_id, topic = %publish.topic, "publish denied by ACL");
+                return self.reject_publish(&publish, write).await;
+            }
         }
-        if self.acl.allow_publish_topic(&self.identity, &publish.topic)
-            == crate::auth::AclDecision::Deny
-        {
-            debug!(client_id = %self.client_id, topic = %publish.topic, "publish denied by ACL");
-            return self.reject_publish(&publish, write).await;
-        }
+        // Empty topics are Topic Alias placeholders; authorization runs after the session
+        // resolves the alias to the real topic in `prepare_with_acl`.
         self.handle_session_packet(Event::Inbound(Packet::Publish(publish)), now, write)
             .await
     }

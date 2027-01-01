@@ -191,6 +191,9 @@ This is the first release candidate; no public release tag has been created.
   wildcard Response Topics locally with `ClientError::Proto`.
 - Validate MQTT 5 Will properties in `ClientConfig` before opening a connection so invalid
   Will property IDs or values fail locally instead of sending a rejected CONNECT.
+- Defer early publish `$SYS`/ACL authorization for Topic-Alias-only PUBLISH packets
+  until after session alias resolution, so authenticated ACL clients are not denied on
+  the empty placeholder topic.
 - Reject `ResponseTopic` properties containing `+` or `#` wildcard characters during
   MQTT 5 property validation, matching the Response Topic wire contract on decode.
 - Report ACL-denied PUBLISH packets with MQTT 5 PUBACK/PUBREC `NotAuthorized` while
