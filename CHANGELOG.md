@@ -185,7 +185,16 @@ This is the first release candidate; no public release tag has been created.
   the future, so live and immediate retained deliveries do not report expiry 0 after
   sub-second processing delays and match Mosquitto's preserved intervals.
 - Send MQTT 5 DISCONNECT with the mapped `CodecError::v5_reason()` before closing on
-  malformed inbound frames instead of closing silently; PacketTooLarge retains 0x95.
+  malformed inbound frames instead of closing silently; structural failures remain
+  Malformed Packet (0x81), protocol-semantic violations map to Protocol Error (0x82),
+  invalid Topic Alias values map to Topic Alias invalid (0x94), and PacketTooLarge retains 0x95.
+- Reject invalid subscription option combinations (shared No Local, QoS 3, Retain Handling 3,
+  zero/duplicate Subscription Identifier) and invalid ACK reason codes as Protocol Errors
+  with DISCONNECT 0x82 instead of misclassifying them as Malformed Packet.
+- Reject MQTT 3.1/3.1.1 CONNECT packets that set the Password Flag without the User Name
+  Flag while continuing to allow MQTT 5 password-only credentials.
+- Release unknown PUBREC acknowledgements with PUBREL Packet Identifier not found (0x92)
+  in MQTT 5 and with a reason-less PUBREL in MQTT 3 instead of silently ignoring them.
 - Send MQTT 5 DISCONNECT before closing on session-level close actions (protocol error,
   keep-alive timeout, receive maximum exceeded, outbound quota full) instead of a silent
   EOF, matching Mosquitto for invalid Topic Alias closes.

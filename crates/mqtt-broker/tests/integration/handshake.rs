@@ -61,6 +61,44 @@ fn raw_connect(name: &[u8], level: u8) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn password_without_username_is_rejected_only_before_mqtt5() {
+    let addr = spawn_broker().await;
+    for version in [ProtocolVersion::V31, ProtocolVersion::V311] {
+        let stream = TcpStream::connect(&addr).await.unwrap();
+        let (rd, wr) = stream.into_split();
+        let mut write = FramedWrite::new(wr, MqttCodec::with_default_limit(version));
+        let mut connect = Connect::new(version, "password-only-v3");
+        connect.password = Some(Bytes::from_static(b"pw"));
+        write.send(Packet::Connect(connect)).await.unwrap();
+        let mut read = FramedRead::new(rd, MqttCodec::with_default_limit(version));
+        let end = timeout(Duration::from_secs(2), read.next())
+            .await
+            .unwrap_or_else(|_| panic!("{version:?}: connection stayed open"));
+        assert!(
+            end.is_none() || matches!(end, Some(Err(_))),
+            "{version:?}: expected close without CONNACK, got {end:?}"
+        );
+    }
+
+    let stream = TcpStream::connect(&addr).await.unwrap();
+    let (rd, wr) = stream.into_split();
+    let mut write = FramedWrite::new(wr, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    let mut connect = Connect::new(ProtocolVersion::V5, "password-only-v5");
+    connect.password = Some(Bytes::from_static(b"pw"));
+    write.send(Packet::Connect(connect)).await.unwrap();
+    let mut read = FramedRead::new(rd, MqttCodec::with_default_limit(ProtocolVersion::V5));
+    match timeout(Duration::from_secs(2), read.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+    {
+        Packet::Connack(ack) => assert_eq!(ack.reason, ReasonCode::Success),
+        other => panic!("expected v5 CONNACK Success, got {other:?}"),
+    }
+}
+
+#[tokio::test]
 async fn unsupported_connect_protocol_level_receives_connack_before_close() {
     let addr = spawn_broker().await;
     for (name, level) in [

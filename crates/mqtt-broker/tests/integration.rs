@@ -16,6 +16,9 @@ mod protocol;
 #[path = "integration/handshake.rs"]
 mod handshake;
 
+#[path = "integration/reason_codes.rs"]
+mod reason_codes;
+
 #[path = "integration/authentication/mod.rs"]
 mod authentication;
 
@@ -863,7 +866,7 @@ async fn topic_alias_unknown_empty_topic_closes() {
 }
 
 /// TopicAlias exceeds advertised TopicAliasMaximum (advertise 4, send 9)
-/// → broker closes with Topic Alias Invalid (EOF; CloseReason handles the connection).
+/// → broker closes with Topic Alias Invalid before EOF.
 #[tokio::test]
 async fn topic_alias_exceeds_max_closes() {
     let cfg = BrokerConfig {
@@ -896,9 +899,9 @@ async fn topic_alias_exceeds_max_closes() {
         .unwrap()
     {
         Packet::Disconnect(disconnect) => {
-            assert_eq!(disconnect.reason, ReasonCode::ProtocolError);
+            assert_eq!(disconnect.reason, ReasonCode::TopicAliasInvalid);
         }
-        other => panic!("expected DISCONNECT ProtocolError, got {other:?}"),
+        other => panic!("expected DISCONNECT TopicAliasInvalid, got {other:?}"),
     }
     let eof = tokio::time::timeout(Duration::from_secs(2), read.next())
         .await

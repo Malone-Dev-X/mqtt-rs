@@ -63,6 +63,21 @@ impl Session {
             None => {
                 // Stale or duplicate acknowledgements are counted but do not close the connection.
                 self.unknown_acks = self.unknown_acks.wrapping_add(1);
+                // A successful PUBREC for an unknown packet identifier is released with
+                // Packet Identifier not found in MQTT 5; MQTT 3 has no reason code.
+                if (rec.reason as u8) < 0x80 {
+                    let reason = if self.config.protocol_version == mqtt_proto::ProtocolVersion::V5
+                    {
+                        mqtt_proto::reason::ReasonCode::PacketIdNotFound
+                    } else {
+                        mqtt_proto::reason::ReasonCode::Success
+                    };
+                    actions.push(Action::Send(Packet::Pubrel(mqtt_proto::packet::Pubrel {
+                        packet_id: pid,
+                        reason,
+                        props: Properties::new(),
+                    })));
+                }
             }
         }
     }

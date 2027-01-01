@@ -183,6 +183,7 @@ cli-proto-unknown-packet-type = 未知的 MQTT 报文类型。
 cli-proto-unknown-property-id = 未知的 MQTT 属性标识符。
 cli-proto-payload-format = 载荷格式指示符必须为 0 或 1。
 cli-proto-connect-reserved = CONNECT 的保留标志位被设置。
+cli-proto-connect-password = CONNECT 未设置用户名标志，却设置了密码标志。
 cli-proto-connect-will-flags = CONNECT 未设置遗嘱标志，却设置了遗嘱 QoS 或保留位。
 cli-proto-connack-reserved = CONNACK 的保留标志位被设置。
 cli-proto-connack-session-present = CONNACK 在失败原因码下设置了会话保留标志。

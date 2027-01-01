@@ -133,7 +133,9 @@ where
             Action::Close(reason) => {
                 if matches!(
                     reason,
-                    CloseReason::ProtocolError | CloseReason::ReceiveMaximumExceeded
+                    CloseReason::ProtocolError
+                        | CloseReason::ReceiveMaximumExceeded
+                        | CloseReason::TopicAliasInvalid
                 ) {
                     metrics::incr_counter("mqtt_protocol_errors_total", &[]);
                 }

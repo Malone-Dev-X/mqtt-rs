@@ -78,8 +78,8 @@ impl Session {
 
     fn handle_inbound_publish(&mut self, mut publish: Publish) -> Vec<Action> {
         // Resolve v5 Topic Alias: invalid alias is a protocol error (pure state machine, no I/O logs).
-        if self.resolve_inbound_alias(&mut publish).is_err() {
-            return vec![Action::Close(CloseReason::ProtocolError)];
+        if let Err(reason) = self.resolve_inbound_alias(&mut publish) {
+            return vec![Action::Close(reason)];
         }
         qos::handler(publish.qos).handle(self, publish)
     }

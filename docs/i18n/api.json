@@ -934,7 +934,7 @@
       "source": "crates/mqtt-proto/src/error.rs",
       "en": "Typed detail for structurally malformed packets returned by ProtoError::Malformed.",
       "zh-CN": "ProtoError::Malformed 返回的报文结构畸形详情。",
-      "signature_sha256": "be6adfffcba85641cd8d32e433a6e19c4659360dbd42cdce7aaad5c0a591a73d",
+      "signature_sha256": "c42e4f57737e42403867e530a7096bee4970d15fb098fd82e79883f9873838c3",
       "source_sha256": "f2b5e444797b67abfde66eeb238b6cb745af35ec011d061e74c7d39bc80d53d2",
       "translation_sha256": "ff93bd8e5e3a16473505fb3423990fa708e2820a282d926d35d7f478dfe7b5e3"
     },
@@ -1111,7 +1111,7 @@
       "source": "crates/mqtt-session/src/session/event.rs",
       "en": "Typed reason for closing a connection, including protocol, quota, and keepalive conditions.",
       "zh-CN": "类型化连接关闭原因，包括协议、配额与心跳条件。",
-      "signature_sha256": "dfbc9aab3c26f7fe80f4cfdf5b3da17e69916ba4ee0bb155d197072f3db39e93",
+      "signature_sha256": "a04c36876c5b481b577d6998caaf10841874bce2236a97b4ef6e0cc3e418a28d",
       "source_sha256": "e2c1e8ec7d4bcecefeec06ae5f3e4ad0b4ebdf8a9db4a056ff524687b7b4c9c0",
       "translation_sha256": "75dd63385d5d8a5037d796dbf6d018f4563cb7107b00faadac35f6e7d4421ea4"
     },

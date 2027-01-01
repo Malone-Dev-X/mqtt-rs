@@ -484,10 +484,12 @@ fn publish_qos0_with_packet_id_still_encodes() {
 }
 
 /// `CodecError` maps to v5 DISCONNECT/CONNACK Reason Codes for upper-layer closure.
-/// Check each variant's `v5_reason` (malformed/truncated/flags → MalformedPacket,
-/// oversized → PacketTooLarge, IO → UnspecifiedError).
+/// Structural failures are MalformedPacket; protocol-semantic violations are ProtocolError;
+/// invalid Topic Alias values map to TopicAliasInvalid.
 #[test]
 fn codec_error_maps_to_v5_reason() {
+    use mqtt_proto::error::{MalformedErrorDetail, ProtoError, ProtocolErrorDetail};
+    use mqtt_proto::properties::PropertyId;
     use mqtt_proto::reason::ReasonCode;
     assert_eq!(
         CodecError::MalformedRemainingLength.v5_reason(),
@@ -506,8 +508,8 @@ fn codec_error_maps_to_v5_reason() {
         ReasonCode::MalformedPacket
     );
     assert_eq!(
-        CodecError::Proto(mqtt_proto::error::ProtoError::Malformed(
-            mqtt_proto::MalformedErrorDetail::UnknownPacketType,
+        CodecError::Proto(ProtoError::Malformed(
+            MalformedErrorDetail::UnknownPacketType,
         ))
         .v5_reason(),
         ReasonCode::MalformedPacket
@@ -520,6 +522,50 @@ fn codec_error_maps_to_v5_reason() {
         CodecError::Io(std::io::Error::other("io")).v5_reason(),
         ReasonCode::UnspecifiedError
     );
+    for (error, expected) in [
+        (ProtoError::ZeroPacketId, ReasonCode::ProtocolError),
+        (
+            ProtoError::PropertyNotAllowed(PropertyId::SessionExpiryInterval),
+            ReasonCode::ProtocolError,
+        ),
+        (
+            ProtoError::DuplicateProperty(PropertyId::TopicAlias),
+            ReasonCode::ProtocolError,
+        ),
+        (
+            ProtoError::MalformedProperty(PropertyId::ReceiveMaximum),
+            ReasonCode::ProtocolError,
+        ),
+        (
+            ProtoError::MalformedProperty(PropertyId::TopicAlias),
+            ReasonCode::TopicAliasInvalid,
+        ),
+        (
+            ProtoError::Malformed(MalformedErrorDetail::PayloadFormatIndicatorOutOfRange),
+            ReasonCode::ProtocolError,
+        ),
+        (
+            ProtoError::Malformed(MalformedErrorDetail::InvalidSubscriptionOptions),
+            ReasonCode::ProtocolError,
+        ),
+        (
+            ProtoError::ReasonNotAllowed {
+                code: 0x01,
+                kind: "PUBACK",
+            },
+            ReasonCode::ProtocolError,
+        ),
+        (
+            ProtoError::ProtocolError(ProtocolErrorDetail::TopicLayerLimitExceeded),
+            ReasonCode::ProtocolError,
+        ),
+        (
+            ProtoError::Malformed(MalformedErrorDetail::SubscribeReservedBits),
+            ReasonCode::MalformedPacket,
+        ),
+    ] {
+        assert_eq!(CodecError::Proto(error).v5_reason(), expected);
+    }
 }
 
 /// Equivalent constructors: `MqttCodec::new` (explicit limit) and `with_default_limit` (1 MiB).

@@ -10,7 +10,7 @@ fn zero_alias_is_rejected_even_with_a_nonempty_topic() {
     assert!(
         actions
             .iter()
-            .any(|action| matches!(action, Action::Close(CloseReason::ProtocolError)))
+            .any(|action| matches!(action, Action::Close(CloseReason::TopicAliasInvalid)))
     );
 }
 

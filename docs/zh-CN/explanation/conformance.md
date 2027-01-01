@@ -21,9 +21,9 @@ status: new
 | Remaining Length 4 字节上限、半包、非法序列拒绝 | `malformed_remaining_length_no_panic`（codec 半包/非法 Remaining Length 不 panic）、`invalid_flags_rejected`、`packet_too_large_rejected` | 已覆盖 |
 | 固定头低四位 PUBREL/SUBSCRIBE/UNSUBSCRIBE=0010，违者畸形帧 | `invalid_flags_rejected` | 已覆盖 |
 | 三种版本的固定头零标志与报文体完整消费 | `zero_required_flags_are_enforced`、`packet_bodies_must_be_completely_consumed_in_every_version` | 独立报文向量 |
-| 畸形 MQTT 5 报文关闭前发送 DISCONNECT 原因码 | `malformed_packet_receives_disconnect_before_close` | 已覆盖；关闭连接前按 `CodecError::v5_reason` 映射发送 |
+| 畸形与协议错误 MQTT 5 报文关闭前发送 DISCONNECT 原因码 | `malformed_packet_receives_disconnect_before_close`、`codec_error_maps_to_v5_reason`、`protocol_violations_send_specific_disconnect_reasons` | 已覆盖；结构错误映射 0x81 Malformed Packet，协议语义错误映射 0x82 Protocol Error，非法 Topic Alias 映射 0x94 Topic Alias invalid，超长帧映射 0x95 |
 | 客户端再次发送 CONNECT 或发送服务端专用包时关闭连接 | `second_connect_and_server_only_packets_close_connection`、`inbound_packet_direction_is_enforced_for_both_roles` | 已覆盖；会话按角色拒绝服务端的 CONNECT/CONNACK/SUBACK/UNSUBACK/PINGRESP 与客户端的 CONNECT/CONNACK/PINGREQ/SUBSCRIBE/UNSUBSCRIBE；MQTT 5 先发送 DISCONNECT `ProtocolError`，MQTT 3 直接关闭 |
-| 会话层 MQTT 5 关闭发送 DISCONNECT 原因码 | `topic_alias_unknown_empty_topic_closes`、`topic_alias_exceeds_max_closes` | 已覆盖；`CloseReason` 映射 `ProtocolError`、`KeepAliveTimeout`、`ReceiveMaximumExceeded` 或 `QuotaExceeded` 后关闭 |
+| 会话层 MQTT 5 关闭发送 DISCONNECT 原因码 | `topic_alias_unknown_empty_topic_closes`、`topic_alias_exceeds_max_closes`、`protocol_violations_send_specific_disconnect_reasons` | 已覆盖；`CloseReason` 映射 `ProtocolError`、`TopicAliasInvalid`、`KeepAliveTimeout`、`ReceiveMaximumExceeded` 或 `QuotaExceeded` 后关闭 |
 | PUBLISH QoS=3 → 关闭连接；QoS0 禁 Packet Id | `qos_bits`(proto from_bits=3 拒绝)；QoS0 无 id 由 codec 强制 | 已覆盖 |
 | 字符串双字节长度前缀；UTF-8 严格校验；二进制豁免 | `topic_name_rejects_wildcards`, `properties_duplicate_rejected`；UTF-8 校验于 `validate.rs` | 已覆盖 |
 | 接收与完整出站报文的独立 Maximum Packet Size 上限 | `packet_too_large_rejected`、`writer_allows_exact_fit_and_rejects_one_byte_over_atomically`、`outbound_default_does_not_inherit_receive_limit` | 入站与出站均覆盖 |
@@ -62,6 +62,7 @@ status: new
 | QoS1/2 会话重连重放；在线 Tick 不重发（MQTT 5 §4.4） | `online_ticks_never_retransmit_exchanges_but_reconnect_does` | 已覆盖 |
 | QoS2 恰好一次：四步握手、接收侧幂等 | `qos2_full_handshake_idempotent`, `qos2_outbound_two_phase`, `publish_roundtrip_all_qos` | 已覆盖 |
 | 未知 PUBREL 仍回 PUBCOMP | `unknown_pubrel_still_pubcomp` | 已覆盖 |
+| 未知 PUBREC 触发 PUBREL；未知 PUBREL 触发 PUBCOMP | `unknown_pubrec_releases_with_packet_id_not_found`、`unknown_pubrec_pubcomp_counted` | 已覆盖；MQTT 5 返回 Packet Identifier not found（0x92），MQTT 3 省略原因码 |
 | 投递 QoS = min(发布, 订阅) | `qos_bits`(proto `QoS::min`)；`send_quota_backpressure_queues` | 已覆盖 |
 | QoS0 立即投递不占 inflight | `qos0_immediate_deliver_no_inflight` | 已覆盖 |
 | QoS1 出站落盘→PUBACK | `qos1_inbound_persist_deliver_puback` | 已覆盖 |
@@ -100,6 +101,7 @@ status: new
 | 会话接管（v5 0x8E / v3 关闭） | `session_takeover_closes_old_connection` | 已覆盖 |
 | 空 client_id 语义与服务端分配唯一 ID（§3.1.3.1） | `anonymous_clients_get_unique_ids`、`invalid_connect_client_ids_receive_connack_before_close`、`connect_validate_client_id_paths` | 已覆盖；MQTT 3.1 拒绝空 ID，MQTT 3.1.1 无 Clean Session 时以 CONNACK `ClientIdNotValid` 拒绝，MQTT 5 返回 Assigned Client Identifier |
 | 不支持的 CONNECT 协议级别返回 CONNACK 后关闭 | `unsupported_connect_protocol_level_receives_connack_before_close` | 已覆盖；可识别协议名（`MQTT`/`MQIsdp`）返回 v5 前格式的 CONNACK `UnsupportedProtocolVersion`（返回码 0x01），与 Mosquitto 一致；未知协议名无 CONNACK 直接关闭 |
+| MQTT 3 CONNECT 设置 Password Flag 时必须设置 User Name Flag；MQTT 5 允许仅密码凭据 | `password_without_username_is_rejected_only_before_mqtt5`、`password_without_username_is_rejected_before_mqtt5` | 已覆盖；MQTT 3 无 CONNACK 直接关闭；MQTT 5 连接成功 |
 | KeepAlive 服务端 1.5× 超时断开 | `server_keepalive_150x_timeout_closes` | 已覆盖 |
 | CONNECT 启动服务端计时，订阅流量刷新；客户端按出站活动计时并独立等待 PINGRESP | `silent_connection_expires_without_any_post_connect_packet`、`subscription_traffic_refreshes_the_server_keep_alive_clock`、`engine::tests::heartbeat`、`session::tests::timers` | 已覆盖；PINGRESP 超过一个 Keep Alive 周期未返回即断开 |
 | Clean Start / Session Expiry 全组合 | `check_session_expiry_combo`；`clean_start_and_session_expiry_matrix_matches_registry_state`、`clean_start_and_session_expiry_matrix_matches_redb_state` 覆盖 clean_start true/false × 过期缺省/0/60/`u32::MAX` | 已覆盖；redb 重启保留另有专门回归 |
@@ -116,8 +118,9 @@ status: new
 | 按 (ShareName, 完整过滤器) 择一（round-robin/sticky） | `shared_identity_includes_the_full_filter`；Trie 删除测试覆盖不存在退订不分配节点、删除后剪枝 | 已覆盖 |
 | 共享订阅创建时不投递保留消息 | `shared_subscription_skips_retained_delivery_and_receives_live`、`persistent_shared_subscription_is_snapshotted_for_reconnect` | 已覆盖；活流量路由与持久会话快照保持有效 |
 | 订阅选项 No Local 携带 | `no_local_flag_carried_in_result` | 已覆盖 |
+| 非法订阅选项按 Protocol Error 处理 | `protocol_violations_send_specific_disconnect_reasons` | 已覆盖；共享订阅 No Local、QoS 3、Retain Handling 3、Subscription Identifier 为 0 或重复均以 DISCONNECT 0x82 拒绝；保留选项位仍按 Malformed Packet 0x81 处理 |
 | 重连 inflight DUP=1 重放 | `reconnect_replays_inflight_dup1`, `offline_queue_respects_bound`, `backoff_grows_and_caps` | 已覆盖 |
-| Topic Alias 双向（0 非法/超上限/未知别名） | `topic_alias_within_max_delivers`, `topic_alias_exceeds_local_max_closes`, `alias_maps_reset_on_reconnect`（session 双向映射 + 超上限 close，A27）；**broker 接入** `connack_broadcasts_topic_alias_maximum`（CONNACK 广播 `TopicAliasMaximum`）+ `topic_alias_resolved_on_publish`（alias 首映射 + 空主题 alias 解析，ADR-0017）+ `topic_alias_unknown_empty_topic_closes`（未知别名 → 0x82 Protocol Error 关闭）+ `topic_alias_exceeds_max_closes`（alias > 广播 TopicAliasMaximum → 关闭）+ client `client_engine_v5_connect_carries_capability_properties`（CONNECT 带 TopicAliasMaximum/ReceiveMaximum/MaximumPacketSize/SessionExpiryInterval） | 已覆盖（broker 全链路接入，ADR-0017）；仅别名的空主题 PUBLISH 在别名解析后再做 ACL 授权 |
+| Topic Alias 双向（0 非法/超上限/未知别名） | `topic_alias_within_max_delivers`, `topic_alias_exceeds_local_max_closes`, `alias_maps_reset_on_reconnect`（session 双向映射 + 超上限 close，A27）；**broker 接入** `connack_broadcasts_topic_alias_maximum`（CONNACK 广播 `TopicAliasMaximum`）+ `topic_alias_resolved_on_publish`（alias 首映射 + 空主题 alias 解析，ADR-0017）+ `topic_alias_unknown_empty_topic_closes`（未知别名 → 0x82 Protocol Error 关闭）+ `topic_alias_exceeds_max_closes`（0x94 Topic Alias invalid）+ `protocol_violations_send_specific_disconnect_reasons`（零值 → 0x94）+ client `client_engine_v5_connect_carries_capability_properties`（CONNECT 带 TopicAliasMaximum/ReceiveMaximum/MaximumPacketSize/SessionExpiryInterval） | 已覆盖（broker 全链路接入，ADR-0017）；别名零值与超上限以 Topic Alias invalid（0x94）关闭，未知空主题别名以 Protocol Error（0x82）关闭，仅别名的空主题 PUBLISH 在别名解析后再做 ACL 授权 |
 | Message Expiry 排队耗时计入 | `replay_offline` 跳 `om.expiry`；保留索引 `expiry_from_props`；`queued_live_delivery_carries_and_decrements_message_expiry`、`remaining_expiry_rounds_partial_seconds_up`、`zero_message_expiry_expires_retained_and_offline_immediately`、`zero_expiry_retained_publish_deletes_without_consuming_quota`、`zero_expiry_retained_publish_deletes_existing_without_quota_rejection`、`zero_expiry_message_does_not_evict_queued_offline_delivery`、`zero_expiry_publish_does_not_evict_redb_offline_queue`；**后台 sweep** `sweep_once`（`purge_expired_offline`+`purge_expired_retained`，`message_expiry_background_purge`）；redb 重开 `reopened_session_and_retained_expiry_remain_expired`、`reopened_offline_expiry_counts_downtime_and_preserves_live_deadline` | 已覆盖（后台 sweep 已实现，ADR-0012）；值 0 立即过期，在线排队投递携带并递减期限；期限仍在未来时剩余秒数向上取整，立即投递不会报告过期 0；零过期发布在保留/离线入队前即丢弃，删除旧保留值且不占配额，也不会驱逐已排队投递；redb 持久化 wall-clock 期限，停机时间计入过期 |
 | UNSUBACK 逐条目报告删除结果 | `unsubscribe_reports_removed_and_missing_filters_per_entry`、`no_op_unsubscribe_reports_missing_without_snapshot_commit`、`unsubscribe_repairs_snapshot_filtered_by_acl_restore` | MQTT 5 对已删除过滤器返回 `Success`、不存在返回 `NoSubscriptionExisted`；陈旧快照会被修复，订阅集合一致时跳过提交；MQTT 3 线格式不变 |
 | Subscription Identifier 多匹配多标识 | `from_publish` 注入 `Recipient.sub_ids`（`Trie::client_filters` 聚合，A27） | 已覆盖 |
@@ -131,11 +134,11 @@ status: new
 | 首次增强认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/enhanced_auth/` 和 `mqtt-client/src/engine/tests/authentication/` 覆盖零轮／多轮数据、最终证明、回调前方法／原因码／顺序拒绝、固定期限、取消、并发交换、重连，以及接管前按客户端上限检查完整 AUTH／CONNACK 长度 | 本地 TCP 及 Rust broker／client 往返已覆盖。失败保留旧连接、Session 和客户端排队发布。`interop_auth` 已通过 Mosquitto 2.0.18 `mirror` 验证。Python 客户端通过 `set_enhanced_auth` 配置回调。 |
 | 已建立连接的重认证（§3.15 / §4.12） | `mqtt-broker/tests/integration/authentication/`：成功 CONNACK 回显 CONNECT 的认证方法，未提供时省略；每轮 AUTH 必须携带原认证方法；客户端 Success、游离 Continue 和重复发起在调用认证器前拒绝；覆盖多轮成功、拒绝、普通报文流转和重连重置 | 仅本地 TCP。Rust 和 Python 客户端通过 `reauthenticate` 发起交换，`auth_challenge` 通过 `AuthReply` 返回挑战或最终数据。协议错误发送 DISCONNECT 0x82，策略拒绝发送 0x87。 |
 | 不允许属性逐消息拒绝（§3.1.5） | `disallowed_property_on_publish_rejected`（PUBLISH 带 SessionExpiryInterval→`PropertyNotAllowed`）+ `validate_packet_properties`（12 组 OASIS 允许集，A27） | 已覆盖 |
-| Response Topic 属性拒绝通配符 | `property_value_ranges_are_validated`、`response_topic_wildcards_rejected_on_decode` | 已覆盖；`+` 与 `#` 按畸形属性拒绝 |
+| Response Topic 属性拒绝通配符 | `property_value_ranges_are_validated`、`response_topic_wildcards_rejected_on_decode` | 已覆盖；`+` 与 `#` 按协议错误（0x82）拒绝 |
 | 客户端本地校验出站 PUBLISH 属性 | `invalid_publish_properties_never_reach_peer` | 已覆盖；仅限服务端的 Subscription Identifier、非法属性 ID／值及通配 Response Topic 在发包前拒绝 |
 | 客户端本地校验出站 Will 属性 | `invalid_will_properties_fail_before_network` | 已覆盖；非法 Will 属性 ID／值在连接网络前拒绝 |
 | 客户端 PUBLISH 携带仅限服务端的 Subscription Identifier | `client_publish_with_subscription_identifier_is_protocol_error` | 已覆盖；MQTT 5 返回 DISCONNECT 0x82、关闭连接且不路由、不保存保留消息 |
-| Payload Format Indicator 值>1 拒绝 | `payload_format_indicator_gt_1_rejected`（decode PFI>1→Malformed，OASIS §3.2.4.4） | 已覆盖 |
+| Payload Format Indicator 值>1 拒绝 | `payload_format_indicator_gt_1_rejected` | 已覆盖；大于 1 的值按 Protocol Error（0x82）拒绝 |
 
 ### 背压与离线
 
@@ -274,7 +277,7 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 | 退订收到匹配的成功 UNSUBACK 才完成，确认等待上限为十秒 | 客户端引擎区分 SUBACK 与 UNSUBACK 等待项；MQTT 3 接受无原因条目，MQTT 5 接受 Success 或 No Subscription Existed；拒绝、原因条目数不符、写入失败、超时及断连均返回错误 | `mqtt-client/src/engine/tests/subscriptions/unsubscriptions.rs`；Python `test_unsuback.py` 覆盖两种客户端、协议别名、延迟确认、拒绝及并发消息消费 |
 | 接收报文上限与心跳遵循配置和协商结果 | 全部协议版本的接收编解码器使用 `ClientConfig.max_packet_size`；MQTT 5 Server Keep Alive 覆盖请求周期，包含零值 | `mqtt-client/src/engine/tests/negotiation.rs` |
 | 发送上限拒绝新请求并延后已接受消息重放 | CONNACK 独立配置 writer 与 Session，不改变接收编解码器；省略表示 `u32::MAX`，零值非法 | 客户端报文长度与发布重连测试、Session 报文长度测试 |
-| Topic Alias 上限与映射只属于单个连接的单个方向 | CONNECT 与 CONNACK 上限独立；拒绝别名零；入站别名在投递或存储前解析并移除；重连清空双向映射 | `mqtt-session/src/session/tests/aliases.rs`、`mqtt-broker/tests/integration/aliases.rs` 及客户端协商测试 |
+| Topic Alias 上限与映射只属于单个连接的单个方向 | CONNECT 与 CONNACK 上限独立；别名零值与超上限使用 Topic Alias invalid（0x94），未知空主题别名使用 Protocol Error（0x82）；入站别名在投递或存储前解析并移除；重连清空双向映射 | `mqtt-session/src/session/tests/aliases.rs`、`mqtt-broker/tests/integration/aliases.rs` 及客户端协商测试 |
 | WS/WSS 以 `mqtt` 子协议传送 MQTT 二进制数据 | 服务端支持逗号列表与重复头字段，缺少 `mqtt` 返回 HTTP 400；客户端拒绝缺少子协议选择的响应；字节流拒绝文本消息，空读取缓冲立即完成 | transport WebSocket/stream 测试；`mqtt-broker/tests/integration/websocket.rs` 实测本地 WS 与验证证书的 WSS、三个协议版本、QoS 0/1/2、订阅及退订 |
 
 这些检查属于本地回归验证；公网 broker TCP／TLS／WS／WSS 结果见[互操作](interop.md)
