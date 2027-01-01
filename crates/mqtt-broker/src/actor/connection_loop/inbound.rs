@@ -71,6 +71,31 @@ impl ActorState<'_> {
     where
         W: tokio::io::AsyncWrite + Unpin,
     {
+        if publish
+            .props
+            .get(mqtt_proto::properties::PropertyId::SubscriptionIdentifier)
+            .is_some()
+        {
+            // Subscription Identifiers are server-to-client only; a client PUBLISH
+            // carrying one is a protocol error and must not reach routing or storage.
+            if self.version == ProtocolVersion::V5 {
+                let _ = send_packet(
+                    write,
+                    Packet::Disconnect(mqtt_proto::packet::Disconnect {
+                        reason: ReasonCode::ProtocolError,
+                        props: Properties::new(),
+                    }),
+                )
+                .await;
+            }
+            crate::metrics::incr_counter("mqtt_protocol_errors_total", &[]);
+            debug!(
+                client_id = %self.client_id,
+                "client PUBLISH contained a Subscription Identifier property"
+            );
+            self.closed = true;
+            return Ok(());
+        }
         // Ingress rate limit: drop over-budget PUBLISH (fire-and-forget).
         let per_conn_ok = self.per_conn_limiter.try_acquire(now);
         let global_ok = if self.shared.config.publish_rate_limit_global.unwrap_or(0) == 0 {

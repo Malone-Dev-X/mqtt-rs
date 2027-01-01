@@ -194,8 +194,8 @@ zh-CN = "docs/zh-CN/explanation/conformance.md"
 title_en = "Protocol Conformance"
 title_zh = "协议合规"
 section = "explanation"
-source_sha256 = "c8560787ac9c0b2cd67971e4664137846042574b74b32edaa10fda924c91ee72"
-translation_sha256 = "6f9bc422676b2b365e87c6f1131096d86816245557a1deafa766b75e1da19fa1"
+source_sha256 = "cdae1ff88adcf7bf0ee5c20d1c9cfab44b8eb80bfcd5d6a834fc03b584030d98"
+translation_sha256 = "7d59cf58df65f07f823a6540f258580035db17c0def76a34351d5f27dabde62b"
 
 [[pages]]
 id = "security-posture"
@@ -214,8 +214,8 @@ zh-CN = "docs/zh-CN/explanation/interop.md"
 title_en = "Interoperability"
 title_zh = "互操作"
 section = "explanation"
-source_sha256 = "09468be2b72fd9b33d8ec08091e3347985588c7e692f742d4547fff1bb40f5c4"
-translation_sha256 = "53f0e91bce9162615df7d81f01dc19f5db366f1531f65dbc21ef12845270b3ce"
+source_sha256 = "149f95e35f8eb8079cd5c756c5cea1b2d8712191cf2fe7416496cbed9a456c92"
+translation_sha256 = "9b94361d5fb310572f5dccd30087640341c87e37abdebaf91ba4501f54dd3948"
 
 [[pages]]
 id = "comparison"
