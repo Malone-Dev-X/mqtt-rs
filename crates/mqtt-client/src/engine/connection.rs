@@ -149,21 +149,22 @@ async fn handle_inbound(
             apply_or_disconnect(conn, actions, event_tx, cfg).await
         }
         Some(Err(error)) => {
-            let failure = if matches!(error, mqtt_codec::CodecError::Io(_)) {
+            let io_error = matches!(&error, mqtt_codec::CodecError::Io(_));
+            let failure = if io_error {
                 ClientError::NotConnected
             } else {
                 ClientError::ProtocolViolation
             };
             reauthentication::complete(exchange, Err(failure));
-            if matches!(error, mqtt_codec::CodecError::PacketTooLarge { .. })
-                && cfg.protocol_version == ProtocolVersion::V5
-            {
-                let _ = conn
-                    .send_packet(Packet::Disconnect(mqtt_proto::Disconnect {
-                        reason: mqtt_proto::ReasonCode::PacketTooLarge,
+            if !io_error && cfg.protocol_version == ProtocolVersion::V5 {
+                let _ = tokio::time::timeout(
+                    Duration::from_millis(100),
+                    conn.send_packet(Packet::Disconnect(mqtt_proto::Disconnect {
+                        reason: error.v5_reason(),
                         props: Properties::new(),
-                    }))
-                    .await;
+                    })),
+                )
+                .await;
             }
             notify_disconnected(event_tx, None).await;
             false

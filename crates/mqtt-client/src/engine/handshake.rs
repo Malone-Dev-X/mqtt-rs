@@ -131,6 +131,16 @@ fn restore_subscriptions(
 ) -> Result<(), ClientError> {
     for entry in saved {
         let StoredSubscription { filter, options } = entry;
+        // Keep locally saved subscriptions out of the wire when the current CONNACK disables
+        // a feature they require; a later connection with compatible capabilities restores them.
+        if conn
+            .session
+            .server_capabilities()
+            .validate_subscribe(&filter, &options)
+            .is_err()
+        {
+            continue;
+        }
         let props = if cfg.protocol_version == ProtocolVersion::V5 {
             options
                 .subscription_id

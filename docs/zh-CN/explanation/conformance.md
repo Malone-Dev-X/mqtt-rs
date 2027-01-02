@@ -280,6 +280,8 @@ broker 请求断开慢消费者时，`broker.log` 会记录客户端 ID、拒绝
 | 接收报文上限与心跳遵循配置和协商结果 | 全部协议版本的接收编解码器使用 `ClientConfig.max_packet_size`；MQTT 5 Server Keep Alive 覆盖请求周期，包含零值 | `mqtt-client/src/engine/tests/negotiation.rs` |
 | 发送上限拒绝新请求并延后已接受消息重放 | CONNACK 独立配置 writer 与 Session，不改变接收编解码器；省略表示 `u32::MAX`，零值非法 | 客户端报文长度与发布重连测试、Session 报文长度测试 |
 | Topic Alias 上限与映射只属于单个连接的单个方向 | CONNECT 与 CONNACK 上限独立；别名零值与超上限使用 Topic Alias invalid（0x94），未知空主题别名使用 Protocol Error（0x82）；入站别名在投递或存储前解析并移除；重连清空双向映射 | `mqtt-session/src/session/tests/aliases.rs`、`mqtt-broker/tests/integration/aliases.rs` 及客户端协商测试 |
+| 入站畸形／协议错误关闭前发送 MQTT 5 DISCONNECT 原因码 | `malformed_inbound_frame_sends_disconnect_malformed_packet`、`session_protocol_error_sends_disconnect_protocol_error`、`topic_alias_invalid_sends_disconnect_topic_alias_invalid`、`inbound_oversize_sends_disconnect_only_when_the_peer_limit_permits_it` | 已覆盖；codec `v5_reason` 与 session `CloseReason` 映射 DISCONNECT 0x81/0x82/0x94/0x95；对端 Maximum Packet Size 容纳不下关闭包时不发送 |
+| 持久化订阅恢复遵循当前 CONNACK 能力 | `capabilities_omitted_on_reconnect_restore_defaults`、`restore_skips_subscriptions_unsupported_by_current_capabilities` | 已覆盖；CONNACK 关闭共享、通配符或 Subscription Identifier 能力时保留本地订阅，等待后续兼容连接恢复 |
 | WS/WSS 以 `mqtt` 子协议传送 MQTT 二进制数据 | 服务端支持逗号列表与重复头字段，缺少 `mqtt` 返回 HTTP 400；客户端拒绝缺少子协议选择的响应；字节流拒绝文本消息，空读取缓冲立即完成 | transport WebSocket/stream 测试；`mqtt-broker/tests/integration/websocket.rs` 实测本地 WS 与验证证书的 WSS、三个协议版本、QoS 0/1/2、订阅及退订 |
 
 这些检查属于本地回归验证；公网 broker TCP／TLS／WS／WSS 结果见[互操作](interop.md)
