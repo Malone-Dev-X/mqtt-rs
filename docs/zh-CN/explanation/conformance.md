@@ -100,8 +100,10 @@ status: new
 |---|---|---|
 | 会话接管（v5 0x8E / v3 关闭） | `session_takeover_closes_old_connection` | 已覆盖 |
 | 空 client_id 语义与服务端分配唯一 ID（§3.1.3.1） | `anonymous_clients_get_unique_ids`、`invalid_connect_client_ids_receive_connack_before_close`、`connect_validate_client_id_paths` | 已覆盖；MQTT 3.1 拒绝空 ID，MQTT 3.1.1 无 Clean Session 时以 CONNACK `ClientIdNotValid` 拒绝，MQTT 5 返回 Assigned Client Identifier |
+| 客户端在重连时采用 Assigned Client Identifier；非法分配被拒绝 | `reconnect_uses_assigned_client_identifier`、`assigned_identifier_must_match_empty_request_and_be_nonempty` | 已覆盖；空 ID 的 MQTT 5 连接使用服务端分配值重连；非空请求 ID 收到分配或分配值为空时返回 `ProtocolViolation` |
 | 不支持的 CONNECT 协议级别返回 CONNACK 后关闭 | `unsupported_connect_protocol_level_receives_connack_before_close` | 已覆盖；可识别协议名（`MQTT`/`MQIsdp`）返回 v5 前格式的 CONNACK `UnsupportedProtocolVersion`（返回码 0x01），与 Mosquitto 一致；未知协议名无 CONNACK 直接关闭 |
 | MQTT 3 CONNECT 设置 Password Flag 时必须设置 User Name Flag；MQTT 5 允许仅密码凭据 | `password_without_username_is_rejected_only_before_mqtt5`、`password_without_username_is_rejected_before_mqtt5` | 已覆盖；MQTT 3 无 CONNACK 直接关闭；MQTT 5 连接成功 |
+| 客户端拒绝 Clean Start 后返回 Session Present=1 | `session_present_with_clean_start_is_protocol_violation` | 已覆盖；MQTT 3.1.1 与 MQTT 5 握手均以 `ProtocolViolation` 失败 |
 | KeepAlive 服务端 1.5× 超时断开 | `server_keepalive_150x_timeout_closes` | 已覆盖 |
 | CONNECT 启动服务端计时，订阅流量刷新；客户端按出站活动计时并独立等待 PINGRESP | `silent_connection_expires_without_any_post_connect_packet`、`subscription_traffic_refreshes_the_server_keep_alive_clock`、`engine::tests::heartbeat`、`session::tests::timers` | 已覆盖；PINGRESP 超过一个 Keep Alive 周期未返回即断开 |
 | Clean Start / Session Expiry 全组合 | `check_session_expiry_combo`；`clean_start_and_session_expiry_matrix_matches_registry_state`、`clean_start_and_session_expiry_matrix_matches_redb_state` 覆盖 clean_start true/false × 过期缺省/0/60/`u32::MAX` | 已覆盖；redb 重启保留另有专门回归 |
