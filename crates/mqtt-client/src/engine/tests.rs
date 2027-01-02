@@ -28,6 +28,7 @@ mod capacity;
 mod credentials;
 mod heartbeat;
 mod identity;
+mod inbound_errors;
 mod negotiation;
 mod packet_size;
 mod publishing;

@@ -76,6 +76,72 @@ async fn capabilities_offline_replay_waits_for_a_compatible_connection() {
 }
 
 #[tokio::test]
+async fn restore_skips_subscriptions_unsupported_by_current_capabilities() {
+    let dir = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut config = ClientConfig::new(
+        format!("mqtt://{}", listener.local_addr().unwrap()),
+        "restore-capabilities",
+    )
+    .protocol_version(ProtocolVersion::V5)
+    .clean_start(false)
+    .session_expiry_interval(Some(600))
+    .keep_alive(0)
+    .persistence_path(dir.path().join("client.dat"));
+    config.reconnect_initial = Duration::from_millis(10);
+    config.reconnect_max = Duration::from_millis(10);
+
+    let (client, mut events) = Client::connect(config.clone()).await.unwrap();
+    let mut peer = accept(&listener, Properties::new()).await;
+    connected(&mut events).await;
+    let filter = "$share/g/a/+";
+    let options = SubscribeOptions::new(QoS::AtLeastOnce).subscription_id(7);
+    peer::subscribe(&client, &mut peer, filter, options).await;
+    client.disconnect().await;
+    drop(peer);
+
+    let limited = [
+        Property::WildcardSubscriptionAvailable(false),
+        Property::SubscriptionIdentifierAvailable(false),
+        Property::SharedSubscriptionAvailable(false),
+    ]
+    .into_iter()
+    .collect();
+    let (client, mut events) = Client::connect(config.clone()).await.unwrap();
+    let mut peer = accept(&listener, limited).await;
+    connected(&mut events).await;
+    assert!(
+        timeout(Duration::from_millis(80), peer.next())
+            .await
+            .is_err(),
+        "unsupported saved subscription reached the wire"
+    );
+    drop(peer);
+
+    let mut peer = accept(&listener, Properties::new()).await;
+    connected(&mut events).await;
+    let Packet::Subscribe(sub) = peer::next(&mut peer).await else {
+        panic!("expected restored SUBSCRIBE");
+    };
+    assert_eq!(sub.requests[0].filter.as_str(), filter);
+    assert_eq!(
+        sub.props
+            .get(mqtt_proto::PropertyId::SubscriptionIdentifier),
+        Some(&Property::SubscriptionIdentifier(7))
+    );
+    peer.send(Packet::Suback(mqtt_proto::packet::Suback {
+        packet_id: sub.packet_id,
+        entries: vec![mqtt_proto::packet::SubackEntry {
+            reason: ReasonCode::GrantedQoS1,
+        }],
+        props: Properties::new(),
+    }))
+    .await
+    .unwrap();
+    client.disconnect().await;
+}
+
+#[tokio::test]
 async fn capabilities_omitted_on_reconnect_restore_defaults() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let mut config = ClientConfig::new(

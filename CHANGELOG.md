@@ -198,6 +198,10 @@ This is the first release candidate; no public release tag has been created.
 - Adopt the MQTT 5 `AssignedClientIdentifier` from CONNACK for automatic reconnects when
   CONNECT used an empty client ID, reject assignments for non-empty requested IDs or empty
   assigned values, and reject Session Present=1 after Clean Start in the client handshake.
+- Send MQTT 5 DISCONNECT with the mapped codec or session close reason from the Rust client
+  on inbound malformed/protocol errors instead of closing silently, while respecting the
+  peer Maximum Packet Size; restore persisted subscriptions only when the current CONNACK
+  capabilities allow their shared, wildcard and Subscription Identifier features.
 - Send MQTT 5 DISCONNECT before closing on session-level close actions (protocol error,
   keep-alive timeout, receive maximum exceeded, outbound quota full) instead of a silent
   EOF, matching Mosquitto for invalid Topic Alias closes.

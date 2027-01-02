@@ -55,6 +55,7 @@ async fn invalid_packets_never_reach_callbacks() {
     ] {
         let (client, _events, mut peer, trace) = online().await;
         let pending = start(&client, &mut peer).await;
+        let malformed_wire = invalid.is_none();
         if let Some(packet) = invalid {
             peer.send(packet).await.unwrap();
         } else {
@@ -67,6 +68,16 @@ async fn invalid_packets_never_reach_callbacks() {
             pending.await.unwrap(),
             Err(ClientError::ProtocolViolation)
         ));
+        if malformed_wire {
+            assert!(matches!(
+                timeout(Duration::from_secs(2), peer.next())
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .unwrap(),
+                Packet::Disconnect(disconnect) if disconnect.reason == ReasonCode::MalformedPacket
+            ));
+        }
         closed(&mut peer).await;
         assert!(trace.challenges.lock().unwrap().is_empty());
         assert_eq!(trace.final_data.lock().unwrap().len(), 1);
