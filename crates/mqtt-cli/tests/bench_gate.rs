@@ -7,7 +7,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::net::{TcpListener, TcpStream};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 #[path = "bench_gate/completions.rs"]
 mod completions;
@@ -28,30 +29,43 @@ fn free_port() -> u16 {
         .port()
 }
 
-/// Start a quiet broker subprocess.
-fn spawn_broker(port: u16) -> std::process::Child {
-    Command::new(env!("CARGO_BIN_EXE_mqtt"))
-        .args([
-            "broker",
-            "--quiet",
-            "--listen",
-            &format!("mqtt://127.0.0.1:{port}"),
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap()
-}
-
-/// Wait up to ten seconds for the broker listener.
-fn wait_port(port: u16) {
-    for _ in 0..100 {
-        if TcpStream::connect(format!("127.0.0.1:{port}")).is_ok() {
-            return;
+/// Start a quiet broker subprocess on a port that stays bound by this child.
+/// Parallel tests can otherwise race on a probed ephemeral port, causing one
+/// broker to exit and its client to attach to another test's broker before it
+/// is killed mid-benchmark.
+fn start_broker() -> (Child, u16) {
+    for _ in 0..10 {
+        let port = free_port();
+        let mut broker = Command::new(env!("CARGO_BIN_EXE_mqtt"))
+            .args([
+                "broker",
+                "--quiet",
+                "--listen",
+                &format!("mqtt://127.0.0.1:{port}"),
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if broker.try_wait().unwrap().is_some() {
+                break;
+            }
+            if TcpStream::connect(format!("127.0.0.1:{port}")).is_ok()
+                && broker.try_wait().unwrap().is_none()
+            {
+                return (broker, port);
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        let _ = broker.kill();
+        let _ = broker.wait();
     }
-    panic!("broker port {port} not ready");
+    panic!("broker did not start after retrying port allocation");
 }
 
 fn bench_uri(port: u16) -> String {
@@ -61,9 +75,7 @@ fn bench_uri(port: u16) -> String {
 /// A single process emits the report header and counters and exits successfully.
 #[test]
 fn bench_single_process_gate() {
-    let port = free_port();
-    let mut broker = spawn_broker(port);
-    wait_port(port);
+    let (mut broker, port) = start_broker();
 
     let out = mqtt()
         .args([
@@ -106,9 +118,7 @@ fn bench_single_process_gate() {
 /// The parent emits merged worker reports and exits successfully.
 #[test]
 fn bench_multi_process_gate() {
-    let port = free_port();
-    let mut broker = spawn_broker(port);
-    wait_port(port);
+    let (mut broker, port) = start_broker();
 
     let out = mqtt()
         .args([
@@ -163,9 +173,7 @@ fn bench_multi_process_gate() {
 /// Random streams preserve report counters and identify payloads as (random).
 #[test]
 fn bench_generate_random_gate() {
-    let port = free_port();
-    let mut broker = spawn_broker(port);
-    wait_port(port);
+    let (mut broker, port) = start_broker();
 
     let out = mqtt()
         .args([

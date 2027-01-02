@@ -1,4 +1,4 @@
-use super::{bench_uri, free_port, mqtt, spawn_broker, wait_port};
+use super::{bench_uri, mqtt, start_broker};
 use std::io::Read;
 use std::process::Child;
 use std::time::{Duration, Instant};
@@ -13,9 +13,8 @@ impl Drop for Process {
 }
 
 fn assert_benchmark_finishes(qos: &str) -> std::io::Result<()> {
-    let port = free_port();
-    let _broker = Process(spawn_broker(port));
-    wait_port(port);
+    let (broker, port) = start_broker();
+    let _broker = Process(broker);
     let mut benchmark = Process(
         mqtt()
             .args([
