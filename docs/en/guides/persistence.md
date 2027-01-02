@@ -140,7 +140,10 @@ The optional client store is independent from broker redb. Configure
 
 - The store is a versioned, checksummed file written with atomic replacement. It saves
   acknowledged subscriptions (complete options), offline publications, outbound QoS 1/2
-  exchanges with packet ID/phase/order, and inbound QoS 2 exchanges.
+  exchanges with packet ID/phase/order, inbound QoS 2 exchanges, and the MQTT 5
+  Assigned Client Identifier received when the configured client ID is empty. Reconnects
+  and restarts reuse that assigned identity so the broker session can resume with
+  `clean_start=false`.
 - On restart, unacknowledged/queued publications replay in original order and
   acknowledged exchanges are removed from disk before publication completion is reported.
   When CONNACK reports no session (`session_present=false`), persisted outbound exchanges
@@ -151,7 +154,8 @@ The optional client store is independent from broker redb. Configure
 - The file is bound to client ID, broker URI, username, and protocol version. A corrupt
   file, foreign identity, or concurrently active use of the same path fails initialization
   before network access and leaves existing bytes untouched. `clean_start=true` clears
-  saved state; persisted files never contain the password. Opening the store holds an OS
+  saved state, including the remembered assigned identifier; persisted files never contain
+  the password. Opening the store holds an OS
   advisory lock on a sibling `<path>.lock` file for the lifetime of the client, so another
   process using the same path fails with `WouldBlock`; the lock is released on close or
   process crash. The lock file remains on disk and is intentionally not deleted.
@@ -202,11 +206,18 @@ client = pyrs_mqtt.Client(
   cross-process lock exclusion, process abort before sync/rename preserving the previous
   file, process abort after rename keeping the new file, stale temp cleanup and crash lock
   release (`open_enforces_exclusive_lock_across_processes`,
-  `process_crash_at_write_stages_preserves_atomic_state_and_releases_lock`).
+  `process_crash_at_write_stages_preserves_atomic_state_and_releases_lock`). Assigned
+  client identifier round-trip, clean-start clearing, rollback and legacy-store migration
+  are covered by `assigned_client_id_round_trips_and_rolls_back_on_save_failure`,
+  `legacy_v2_store_loads_without_assigned_id_and_migrates`,
+  `persisted_assigned_client_identifier_is_reused_after_restart` and
+  `clean_start_clears_persisted_assigned_client_identifier`.
 - Compatibility: legacy PUBLISH-only exchanges remain readable but cannot recover missing
   phase/order; legacy single-blob offline queues migrate lazily; sessions without a stored
   principal are not restored, and nonempty legacy `queued_outbound` requires explicit
-  migration. Client reconnect state is memory-only unless `persistence_path` is configured.
+  migration. Earlier local store format files load without an assigned client identifier
+  and are rewritten in the current format on open. Client reconnect state is memory-only
+  unless `persistence_path` is configured.
 - Limits: these checks do not prove cross-recipient transaction atomicity for memory or
   custom stores, every crash instruction point, physical filesystem exhaustion or
   SLO-scale durable throughput. Built-in redb batches run through bounded off-thread work;

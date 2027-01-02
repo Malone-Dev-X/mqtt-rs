@@ -219,6 +219,69 @@ fn process_crash_at_write_stages_preserves_atomic_state_and_releases_lock() -> i
 }
 
 #[test]
+fn assigned_client_id_round_trips_and_rolls_back_on_save_failure() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("client.dat");
+    let mut cfg = config(Some(path.clone()));
+    cfg.client_id.clear();
+    let mut store = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    assert_eq!(store.assigned_client_id(), None);
+    store.set_assigned_client_id("assigned-id")?;
+    drop(store);
+    let mut reopened = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    assert_eq!(
+        reopened.assigned_client_id().as_deref(),
+        Some("assigned-id")
+    );
+    reopened.clear_all()?;
+    assert_eq!(reopened.assigned_client_id(), None);
+    drop(reopened);
+    let reopened = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    assert_eq!(reopened.assigned_client_id(), None);
+    drop(reopened);
+
+    let mut store = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    store.set_assigned_client_id("first")?;
+    fs::remove_file(&path)?;
+    fs::create_dir(&path)?;
+    assert!(store.set_assigned_client_id("second").is_err());
+    assert_eq!(store.assigned_client_id().as_deref(), Some("first"));
+    assert!(store.clear_all().is_err());
+    assert_eq!(store.assigned_client_id().as_deref(), Some("first"));
+    Ok(())
+}
+
+#[test]
+fn legacy_v2_store_loads_without_assigned_id_and_migrates() -> io::Result<()> {
+    use super::format::{HEADER_LEN, IDENTITY_LEN, MAGIC, fnv1a};
+
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("client.dat");
+    let cfg = config(Some(path.clone()));
+    let mut store = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    store.push_offline(&message(b"legacy"))?;
+    drop(store);
+    let bytes = fs::read(&path)?;
+    assert_eq!(&bytes[..MAGIC.len()], MAGIC);
+    let payload = &bytes[HEADER_LEN..];
+    assert_eq!(payload.first(), Some(&0), "v3 None tag must start payload");
+    let legacy_payload = &payload[1..];
+    let mut legacy = Vec::new();
+    legacy.extend_from_slice(b"MQTTCS02");
+    legacy.extend_from_slice(&bytes[MAGIC.len()..MAGIC.len() + IDENTITY_LEN]);
+    legacy.extend_from_slice(&fnv1a(legacy_payload).to_le_bytes());
+    legacy.extend_from_slice(legacy_payload);
+    fs::write(&path, &legacy)?;
+
+    let migrated = Persistence::open(cfg.persistence_path.clone(), &cfg)?;
+    assert_eq!(migrated.assigned_client_id(), None);
+    assert_eq!(migrated.offline_messages().len(), 1);
+    let rewritten = fs::read(&path)?;
+    assert_eq!(&rewritten[..MAGIC.len()], MAGIC);
+    Ok(())
+}
+
+#[test]
 fn open_rejects_foreign_identity_and_corruption_without_rewriting() -> io::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("client.dat");

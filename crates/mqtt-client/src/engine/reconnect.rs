@@ -220,6 +220,11 @@ pub(super) async fn run_driver_with_persistence(
     persistence: PersistenceHandle,
 ) {
     let mut active_cfg = (*cfg).clone();
+    if active_cfg.client_id.is_empty()
+        && let Some(saved) = crate::persistence::lock(&persistence).assigned_client_id()
+    {
+        active_cfg.client_id = saved;
+    }
     let mut previous = None;
     let mut offline = Offline::from_persistence(&persistence);
     let mut attempt = 0u32;

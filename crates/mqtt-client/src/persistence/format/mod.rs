@@ -15,7 +15,8 @@ use sha2::{Digest, Sha256};
 use super::StoredSubscription;
 use crate::config::ClientConfig;
 
-pub(super) const MAGIC: &[u8; 8] = b"MQTTCS02";
+pub(super) const LEGACY_MAGIC: &[u8; 8] = b"MQTTCS02";
+pub(super) const MAGIC: &[u8; 8] = b"MQTTCS03";
 pub(super) const IDENTITY_LEN: usize = 32;
 pub(super) const HEADER_LEN: usize = MAGIC.len() + IDENTITY_LEN + 8;
 pub(super) const MAX_TOPIC_LEVELS: usize = 64;
@@ -25,6 +26,7 @@ pub(in crate::persistence) use decode::decode;
 pub(in crate::persistence) use encode::encode;
 
 pub(super) struct Decoded {
+    pub(super) assigned_client_id: Option<String>,
     pub(super) offline: VecDeque<Message>,
     pub(super) subscriptions: Vec<StoredSubscription>,
     pub(super) outbound: Vec<StoredOutbound>,
@@ -55,6 +57,8 @@ pub(super) fn identity_hash(cfg: &ClientConfig) -> [u8; IDENTITY_LEN] {
         hasher.update((value.len() as u64).to_le_bytes());
         hasher.update(value);
     };
+    // Keep the identity schema tag stable across envelope revisions so stores from
+    // earlier formats retain the same hash and migrate in place on open.
     field(b"schema", b"mqtt-client-local-v2");
     field(b"client_id", cfg.client_id.as_bytes());
     field(b"uri", cfg.uri.as_bytes());

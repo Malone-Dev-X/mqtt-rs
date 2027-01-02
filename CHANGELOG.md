@@ -198,6 +198,10 @@ This is the first release candidate; no public release tag has been created.
 - Adopt the MQTT 5 `AssignedClientIdentifier` from CONNACK for automatic reconnects when
   CONNECT used an empty client ID, reject assignments for non-empty requested IDs or empty
   assigned values, and reject Session Present=1 after Clean Start in the client handshake.
+- Persist the adopted MQTT 5 `AssignedClientIdentifier` in client local storage so reconnects
+  and restarts with `clean_start=false` reuse the assigned identity and resume the broker
+  session; `clean_start=true` clears the remembered identifier, failed checkpoints roll back,
+  and earlier local-store files migrate without an assigned identifier on open.
 - Send MQTT 5 DISCONNECT with the mapped codec or session close reason from the Rust client
   on inbound malformed/protocol errors instead of closing silently, while respecting the
   peer Maximum Packet Size; restore persisted subscriptions only when the current CONNACK

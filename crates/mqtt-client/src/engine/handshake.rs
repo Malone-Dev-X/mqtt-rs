@@ -59,6 +59,9 @@ pub(super) async fn connect_once_with_persistence(
         return Err(ClientError::ProtocolViolation);
     }
     let assigned_client_id = adopt_assigned_client_id(cfg, &ack)?;
+    if let Some(client_id) = &assigned_client_id {
+        crate::persistence::lock(persistence).set_assigned_client_id(client_id)?;
+    }
 
     // Continue with the negotiated version (MQTT 5 uses v5 readers/writers; MQTT 3.1.1 retains existing behavior).
     let scfg = session_config(cfg, &ack);

@@ -7,13 +7,14 @@ use mqtt_codec::properties_from_bytes;
 use mqtt_proto::packet::{Publish, SubscribeOptions};
 use mqtt_proto::properties::validate_packet_properties;
 use mqtt_proto::topic::{TopicFilter, TopicName};
-use mqtt_proto::{Message, Packet, PacketId, Properties, QoS};
+use mqtt_proto::{Message, Packet, PacketId, Properties, QoS, checked_str};
 use mqtt_session::{OutboundPhase, StoredOutbound};
 
 use super::super::StoredSubscription;
 use super::reader::Reader;
 use super::{
-    Decoded, HEADER_LEN, IDENTITY_LEN, MAGIC, MAX_SUBSCRIPTION_ID, MAX_TOPIC_LEVELS, fnv1a,
+    Decoded, HEADER_LEN, IDENTITY_LEN, LEGACY_MAGIC, MAGIC, MAX_SUBSCRIPTION_ID, MAX_TOPIC_LEVELS,
+    fnv1a,
 };
 
 fn phase_from_tag(tag: u8) -> Result<OutboundPhase, String> {
@@ -73,9 +74,13 @@ pub(in crate::persistence) fn decode(
     if bytes.len() < HEADER_LEN {
         return Err("file is shorter than the header".into());
     }
-    if &bytes[..MAGIC.len()] != MAGIC {
+    let legacy = if &bytes[..MAGIC.len()] == MAGIC {
+        false
+    } else if &bytes[..MAGIC.len()] == LEGACY_MAGIC {
+        true
+    } else {
         return Err("unrecognized magic or version".into());
-    }
+    };
     let identity = &bytes[MAGIC.len()..MAGIC.len() + IDENTITY_LEN];
     if identity != expected_identity {
         return Err("store belongs to a different client configuration".into());
@@ -91,6 +96,23 @@ pub(in crate::persistence) fn decode(
     }
 
     let mut reader = Reader::new(payload);
+    let assigned_client_id = if legacy {
+        None
+    } else {
+        match reader.u8()? {
+            0 => None,
+            1 => {
+                let id = reader.string()?;
+                if id.is_empty() {
+                    return Err("empty assigned client identifier".into());
+                }
+                checked_str(id.as_bytes())
+                    .map_err(|error| format!("invalid assigned client identifier: {error}"))?;
+                Some(id)
+            }
+            other => return Err(format!("invalid assigned client identifier tag {other}")),
+        }
+    };
     let subscription_count = reader.count()?;
     let mut subscriptions = Vec::new();
     for _ in 0..subscription_count {
@@ -181,6 +203,7 @@ pub(in crate::persistence) fn decode(
         return Err("unexpected trailing data".into());
     }
     Ok(Decoded {
+        assigned_client_id,
         offline,
         subscriptions,
         outbound,

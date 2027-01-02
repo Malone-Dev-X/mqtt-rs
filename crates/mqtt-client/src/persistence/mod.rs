@@ -49,6 +49,7 @@ pub(crate) struct Persistence {
     lock_key: Option<PathBuf>,
     lock_file: Option<std::fs::File>,
     identity: [u8; format::IDENTITY_LEN],
+    assigned_client_id: Option<String>,
     offline: VecDeque<Message>,
     subscriptions: Vec<StoredSubscription>,
     outbound: Vec<StoredOutbound>,
