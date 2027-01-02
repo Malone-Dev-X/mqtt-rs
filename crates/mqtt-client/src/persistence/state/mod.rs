@@ -18,16 +18,36 @@ impl Persistence {
             return Ok(());
         }
         let previous = (
+            std::mem::take(&mut self.assigned_client_id),
             std::mem::take(&mut self.offline),
             std::mem::take(&mut self.subscriptions),
             std::mem::take(&mut self.outbound),
             std::mem::take(&mut self.inbound),
         );
         if let Err(error) = self.save() {
-            self.offline = previous.0;
-            self.subscriptions = previous.1;
-            self.outbound = previous.2;
-            self.inbound = previous.3;
+            self.assigned_client_id = previous.0;
+            self.offline = previous.1;
+            self.subscriptions = previous.2;
+            self.outbound = previous.3;
+            self.inbound = previous.4;
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persisted MQTT 5 assigned client identifier, if the broker assigned one.
+    pub(crate) fn assigned_client_id(&self) -> Option<String> {
+        self.assigned_client_id.clone()
+    }
+
+    /// Remember the broker-assigned client identifier for later connections and restarts.
+    pub(crate) fn set_assigned_client_id(&mut self, client_id: &str) -> io::Result<()> {
+        if self.path.is_none() {
+            return Ok(());
+        }
+        let previous = self.assigned_client_id.replace(client_id.to_owned());
+        if let Err(error) = self.save() {
+            self.assigned_client_id = previous;
             return Err(error);
         }
         Ok(())

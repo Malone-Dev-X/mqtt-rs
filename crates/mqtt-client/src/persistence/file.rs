@@ -123,6 +123,7 @@ impl Persistence {
                 lock_key: None,
                 lock_file: None,
                 identity,
+                assigned_client_id: None,
                 offline: VecDeque::new(),
                 subscriptions: Vec::new(),
                 outbound: Vec::new(),
@@ -175,6 +176,7 @@ impl Persistence {
                     lock_key: Some(key),
                     lock_file: Some(lock_file),
                     identity,
+                    assigned_client_id: decoded.assigned_client_id,
                     offline: decoded.offline,
                     subscriptions: decoded.subscriptions,
                     outbound: decoded.outbound,
@@ -188,6 +190,7 @@ impl Persistence {
                 lock_key: Some(key),
                 lock_file: Some(lock_file),
                 identity,
+                assigned_client_id: None,
                 offline: VecDeque::new(),
                 subscriptions: Vec::new(),
                 outbound: Vec::new(),
@@ -225,6 +228,7 @@ impl Persistence {
             fs::create_dir_all(parent)?;
         }
         let payload = encode(
+            self.assigned_client_id.as_deref(),
             &self.subscriptions,
             &self.offline,
             &self.outbound,

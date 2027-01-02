@@ -55,12 +55,20 @@ fn phase_tag(phase: OutboundPhase) -> u8 {
 }
 
 pub(in crate::persistence) fn encode(
+    assigned_client_id: Option<&str>,
     subscriptions: &[StoredSubscription],
     offline: &VecDeque<Message>,
     outbound: &[StoredOutbound],
     inbound: &[Publish],
 ) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
+    match assigned_client_id {
+        Some(client_id) => {
+            out.push(1);
+            put_blob(&mut out, client_id.as_bytes())?;
+        }
+        None => out.push(0),
+    }
     let sub_count = u32::try_from(subscriptions.len())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "too many subscriptions"))?;
     put_u32(&mut out, sub_count);
