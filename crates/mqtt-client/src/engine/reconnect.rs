@@ -154,7 +154,7 @@ async fn connect_while_serving_commands(
     persistence: &PersistenceHandle,
     initial: bool,
     shutdown: &mut tokio::sync::watch::Receiver<bool>,
-) -> Option<Result<(Connection, Vec<Action>), ClientError>> {
+) -> Option<Result<(Connection, Vec<Action>, Option<String>), ClientError>> {
     let connecting = connect_once_with_persistence(cfg, previous, persistence);
     tokio::pin!(connecting);
     loop {
@@ -219,6 +219,7 @@ pub(super) async fn run_driver_with_persistence(
     auth: tokio::sync::watch::Sender<Option<super::connection::AuthRequests>>,
     persistence: PersistenceHandle,
 ) {
+    let mut active_cfg = (*cfg).clone();
     let mut previous = None;
     let mut offline = Offline::from_persistence(&persistence);
     let mut attempt = 0u32;
@@ -228,7 +229,7 @@ pub(super) async fn run_driver_with_persistence(
             break;
         }
         let connected = match connect_while_serving_commands(
-            &cfg,
+            &active_cfg,
             &mut previous,
             &mut commands,
             &mut offline,
@@ -243,7 +244,10 @@ pub(super) async fn run_driver_with_persistence(
         };
         initial = false;
         match connected {
-            Ok((mut conn, actions)) => {
+            Ok((mut conn, actions, assigned_client_id)) => {
+                if let Some(client_id) = assigned_client_id {
+                    active_cfg.client_id = client_id;
+                }
                 attempt = 0;
                 // Requests submitted on a previous transport must never reach its successor.
                 let (requests, auth_rx) = super::connection::AuthRequests::channel();
@@ -259,10 +263,10 @@ pub(super) async fn run_driver_with_persistence(
                     }
                     stopped = async {
                         let _ = events.send(ClientEvent::Connected).await;
-                        apply_actions(&mut conn, actions, &events, &cfg)
+                        apply_actions(&mut conn, actions, &events, &active_cfg)
                     .await
                     .is_ok()
-                    && run_connection(&mut conn, &mut commands, &events, &cfg, notify.clone(), &mut offline, auth_rx).await
+                    && run_connection(&mut conn, &mut commands, &events, &active_cfg, notify.clone(), &mut offline, auth_rx).await
                     } => stopped,
                 };
                 auth.send_replace(None);
@@ -288,7 +292,11 @@ pub(super) async fn run_driver_with_persistence(
                 }
             }
         }
-        let wait = backoff(attempt, cfg.reconnect_initial, cfg.reconnect_max);
+        let wait = backoff(
+            attempt,
+            active_cfg.reconnect_initial,
+            active_cfg.reconnect_max,
+        );
         attempt = attempt.saturating_add(1);
         tracing::debug!(
             i18n_id = "cli-log-backoff",
@@ -298,7 +306,7 @@ pub(super) async fn run_driver_with_persistence(
         );
         match wait_before_retry(
             wait,
-            &cfg,
+            &active_cfg,
             &mut commands,
             &mut offline,
             &persistence,

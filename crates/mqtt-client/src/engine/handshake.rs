@@ -28,14 +28,16 @@ pub(super) async fn connect_once(
     previous: &mut Option<Session>,
 ) -> Result<(Connection, Vec<Action>), ClientError> {
     let persistence = crate::persistence::disabled_handle();
-    connect_once_with_persistence(cfg, previous, &persistence).await
+    connect_once_with_persistence(cfg, previous, &persistence)
+        .await
+        .map(|(connection, actions, _)| (connection, actions))
 }
 
 pub(super) async fn connect_once_with_persistence(
     cfg: &ClientConfig,
     previous: &mut Option<Session>,
     persistence: &PersistenceHandle,
-) -> Result<(Connection, Vec<Action>), ClientError> {
+) -> Result<(Connection, Vec<Action>, Option<String>), ClientError> {
     validate_config(cfg)?;
     let uri = mqtt_transport::MqttUri::parse(&cfg.uri).map_err(ClientError::from)?;
     let stream = mqtt_transport::connect(&uri, &cfg.transport_config)
@@ -53,6 +55,10 @@ pub(super) async fn connect_once_with_persistence(
         mqtt_codec::MqttCodec::new(cfg.protocol_version, cfg.max_packet_size),
     );
     let ack = perform_handshake(cfg, &uri, &mut read, &mut write).await?;
+    if ack.session_present && cfg.clean_start {
+        return Err(ClientError::ProtocolViolation);
+    }
+    let assigned_client_id = adopt_assigned_client_id(cfg, &ack)?;
 
     // Continue with the negotiated version (MQTT 5 uses v5 readers/writers; MQTT 3.1.1 retains existing behavior).
     let scfg = session_config(cfg, &ack);
@@ -89,7 +95,32 @@ pub(super) async fn connect_once_with_persistence(
         let saved = crate::persistence::lock(persistence).subscriptions();
         restore_subscriptions(&mut connection, saved, &mut actions, cfg)?;
     }
-    Ok((connection, actions))
+    Ok((connection, actions, assigned_client_id))
+}
+
+/// Validate and return an MQTT 5 Assigned Client Identifier for adoption on reconnect.
+fn adopt_assigned_client_id(
+    cfg: &ClientConfig,
+    ack: &Connack,
+) -> Result<Option<String>, ClientError> {
+    if cfg.protocol_version != ProtocolVersion::V5 {
+        return Ok(None);
+    }
+    let assigned = match ack.props.get(PropertyId::AssignedClientIdentifier) {
+        Some(Property::AssignedClientIdentifier(id)) => Some(id),
+        _ => None,
+    };
+    if cfg.client_id.is_empty() {
+        return match assigned {
+            Some(id) if id.is_empty() => Err(ClientError::ProtocolViolation),
+            Some(id) => Ok(Some(id.clone())),
+            None => Ok(None),
+        };
+    }
+    if assigned.is_some() {
+        return Err(ClientError::ProtocolViolation);
+    }
+    Ok(None)
 }
 
 fn restore_subscriptions(

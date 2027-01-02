@@ -27,6 +27,7 @@ mod capabilities;
 mod capacity;
 mod credentials;
 mod heartbeat;
+mod identity;
 mod negotiation;
 mod packet_size;
 mod publishing;
