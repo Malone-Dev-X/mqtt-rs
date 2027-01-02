@@ -108,14 +108,16 @@ PUBCOMP。单个接收者队列配额拒绝只丢弃该接收者；必需保留�
 上使用 `persistence_path`（与 `clean_start` 同为仅关键字参数）。
 
 - 存储文件带版本与校验和，通过原子替换写入。保存已确认订阅（完整选项）、离线发布、
-  带报文 ID／阶段／顺序的出站 QoS 1／2 交换，以及入站 QoS 2 交换。
+  带报文 ID／阶段／顺序的出站 QoS 1／2 交换、入站 QoS 2 交换，以及配置客户端 ID 为空时
+  MQTT 5 返回的 Assigned Client Identifier。重连与重启复用该分配身份，使
+  `clean_start=false` 时能够恢复 broker 会话。
 - 重启后未确认／排队发布按原顺序重放，已在接收端报告中完成的交换从磁盘清除。
   CONNACK 表示 broker 没有会话（`session_present=false`）时，持久化出站交换在一次检查点中
   按原顺序移回离线队列头部并清除陈旧入站交换，使超出新发送窗口的已接受消息仍可跨重启保留；
   已保存订阅自动重新订阅。broker 保留会话时直接恢复交换，不重复订阅。
 - 文件绑定客户端 ID、broker URI、用户名与协议版本。损坏文件、其他身份配置或同一路径
-  并发占用会在网络访问前失败且不改写原文件；`clean_start=true` 清除已保存状态；文件
-  不保存密码。打开存储期间持有同目录 `<path>.lock` 文件的 OS 咨询锁，客户端生命周期内
+  并发占用会在网络访问前失败且不改写原文件；`clean_start=true` 清除已保存状态（包括已记忆的
+  分配客户端 ID）；文件不保存密码。打开存储期间持有同目录 `<path>.lock` 文件的 OS 咨询锁，客户端生命周期内
   有效，因此其他进程使用同一路径会以 `WouldBlock` 失败；关闭或进程崩溃后锁自动释放。
   锁文件保留在磁盘上，不会主动删除。
 - 写入使用同目录临时文件、`sync_all` 与原子重命名。进程在重命名前崩溃保留上一份已提交
@@ -155,10 +157,15 @@ client = pyrs_mqtt.Client(
   `actor::tests::lifecycle_races` 覆盖陈旧过期／替换竞态，`message_expiry_background_purge` 覆盖扫描指标。
   客户端持久化测试覆盖跨进程锁互斥、同步／重命名前进程中止保留旧文件、重命名后中止保留新文件、
   残留临时文件清理与崩溃后锁释放（`open_enforces_exclusive_lock_across_processes`、
-  `process_crash_at_write_stages_preserves_atomic_state_and_releases_lock`）。
+  `process_crash_at_write_stages_preserves_atomic_state_and_releases_lock`）。分配客户端 ID 的
+  往返、Clean Start 清除、失败回滚与旧格式迁移由
+  `assigned_client_id_round_trips_and_rolls_back_on_save_failure`、
+  `legacy_v2_store_loads_without_assigned_id_and_migrates`、
+  `persisted_assigned_client_identifier_is_reused_after_restart` 与
+  `clean_start_clears_persisted_assigned_client_identifier` 覆盖。
 - 兼容性：旧 PUBLISH-only 交换仍可读取，但无法恢复缺失的阶段／顺序；旧单 blob 离线队列惰性迁移；
-  缺少主体的旧会话不恢复，非空旧 `queued_outbound` 需显式迁移；未配置 `persistence_path` 时客户端重连
-  状态仅保留在内存。
+  缺少主体的旧会话不恢复，非空旧 `queued_outbound` 需显式迁移；较早格式的客户端本地存储可无分配
+  ID 读取，并在打开时重写为当前格式；未配置 `persistence_path` 时客户端重连状态仅保留在内存。
 - 限制：这些检查不证明内存／自定义存储的跨接收者事务原子性、所有崩溃指令点、真实文件系统写满或 SLO 级
   持久化吞吐；内置 redb 批次经有界 off-thread 边界执行，参考硬件上的延迟仍需测量。
 
